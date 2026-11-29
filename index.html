@@ -31270,24 +31270,35 @@ if (window.visualViewport) {
    dessous. L'app annonce sa hauteur : la feuille ouverte remonte juste
    au-dessus (--clavier, voir CSS), puis le champ est ramené en vue dans la
    feuille si elle a dû rétrécir. */
+let dernierClavier = 336;   // hauteur du dernier clavier vu (estimation avant qu'il sorte)
 function hauteurClavier(h) {
   h = Math.max(0, Math.round(Number(h) || 0));
+  if (h > 0) dernierClavier = h;
   document.documentElement.style.setProperty('--clavier', h + 'px');
   document.documentElement.classList.toggle('clavier-ouvert', h > 0);
+  document.documentElement.classList.remove('clavier-attendu');
+}
+/* Clavier refermé : la vue est remise exactement en place. Sinon l'iPhone
+   pouvait garder un léger décalage : le champ s'affichait à un endroit et
+   se touchait à un autre. */
+function recalerVue() {
+  const y = typeof defilementGele === 'number' && defilementGele !== null ? defilementGele : window.scrollY;
+  window.scrollTo(0, y);
 }
 window.addEventListener('keyboardWillShow', e => hauteurClavier(e && e.keyboardHeight));
-window.addEventListener('keyboardWillHide', () => hauteurClavier(0));
+window.addEventListener('keyboardWillHide', () => { hauteurClavier(0); recalerVue(); });
+window.addEventListener('keyboardDidHide', () => { recalerVue(); setTimeout(recalerVue, 120); });
 /* Champ touché dans une fenêtre : seule la fenêtre défile pour le montrer,
    jamais la page (scrollIntoView faisait aussi défiler la page, et la
    fenêtre, fixe, partait avec elle). */
 /* La fenêtre reste en place sous le clavier : le bas utile est le haut du
    clavier, ou le bouton collé juste au-dessus (« Enregistrer »), sinon le
    champ venait se cacher derrière l'un ou l'autre. */
-function amenerChampEnVue(champ) {
+function amenerChampEnVue(champ, clavierPrevu) {
   const boite = champ && champ.closest && champ.closest('.modal.show .modal-content, .feuille.show .feuille-contenu');
   if (!boite) return;
   const a = champ.getBoundingClientRect(), b = boite.getBoundingClientRect();
-  const clavier = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clavier')) || 0;
+  const clavier = clavierPrevu || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clavier')) || 0;
   let bas = Math.min(b.bottom, window.innerHeight - clavier);
   boite.querySelectorAll('.fen-enregistrer').forEach(el => {
     if (el.contains(champ) || getComputedStyle(el).position !== 'sticky') return;
@@ -31305,11 +31316,33 @@ window.addEventListener('keyboardDidShow', () => {
   setTimeout(() => { if (document.activeElement === champ) amenerChampEnVue(champ); }, 420);
 });
 // Passage d'un champ à l'autre clavier ouvert : le nouveau champ est montré aussi.
+/* Avant même que le clavier sorte, le champ touché est placé au-dessus de
+   l'endroit où il va arriver (la cale prend la hauteur du dernier clavier) :
+   l'iPhone n'a plus à faire glisser la vue pour le montrer. */
+const CHAMP_A_CLAVIER = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="date"]):not([type="time"]), textarea';
+// Seul un champ touché du doigt fait sortir le clavier (un focus posé par l'appli, non).
+let dernierToucherChamp = 0, cibleToucherChamp = null;
+document.addEventListener('pointerdown', e => { dernierToucherChamp = Date.now(); cibleToucherChamp = e.target; }, true);
+function champTouche(champ) {
+  const c = cibleToucherChamp;
+  if (!c || Date.now() - dernierToucherChamp > 800) return false;
+  const label = c.closest && c.closest('label');
+  return c === champ || champ.contains(c) || (label && (label.control === champ || label.contains(champ)));
+}
 document.addEventListener('focusin', e => {
-  if (!document.documentElement.classList.contains('clavier-ouvert')) return;
-  const champ = e.target;
-  if (champ && champ.matches && champ.matches('input, textarea, select')) setTimeout(() => amenerChampEnVue(champ), 60);
+  const champ = e.target, racine = document.documentElement;
+  if (!champ || !champ.matches || !champ.matches(CHAMP_A_CLAVIER) || !champ.closest('.modal.show, .feuille.show')) return;
+  if (racine.classList.contains('clavier-ouvert')) { setTimeout(() => amenerChampEnVue(champ), 60); return; }
+  if (!racine.classList.contains('app-ios') || !champTouche(champ)) return;
+  racine.style.setProperty('--clavier-prevu', dernierClavier + 'px');
+  racine.classList.add('clavier-attendu');
+  amenerChampEnVue(champ, dernierClavier);
 });
+// Champ quitté sans que le clavier soit sorti : la cale prévue s'en va.
+document.addEventListener('focusout', () => setTimeout(() => {
+  const racine = document.documentElement;
+  if (!racine.classList.contains('clavier-ouvert') && !(document.activeElement && document.activeElement.matches && document.activeElement.matches(CHAMP_A_CLAVIER))) racine.classList.remove('clavier-attendu');
+}, 600));
 /* Fenêtre ouverte : la page derrière ne défile plus du tout. Au toucher d'un
    champ, l'iPhone faisait défiler toute la page pour le montrer au-dessus du
    clavier, alors que la fenêtre y monte déjà d'elle-même : elle montait deux
