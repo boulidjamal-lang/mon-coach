@@ -5096,28 +5096,24 @@ html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content 
 html.app-ios body .feuille { padding: 0 8px 8px; }
 html.app-ios body .feuille-contenu { padding: 8px 18px max(20px, calc(env(safe-area-inset-bottom, 0px) + 2px)) !important; }
 @keyframes feuilleIos { from { transform: translateY(105%); } to { transform: none; } }
-/* Clavier ouvert : l'app ne redimensionne pas la page, le clavier passait
-   donc par-dessus la feuille et cachait le champ tapé. La feuille remonte
-   juste au-dessus du clavier (--clavier, sa hauteur annoncée par l'app),
-   et rétrécit au besoin : son contenu défile. */
-html.app-ios body :is(.modal:not(#manual-modal):not(#modal-dialogue), .feuille) { padding-bottom: calc(8px + var(--clavier, 0px)) !important;
-  transition: padding-bottom .32s cubic-bezier(.32,.72,0,1); }
-html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px)); }
-html.app-ios body .feuille-contenu { max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px))); }
-/* La hauteur suit le clavier au même rythme que la marge du bas : le haut de
-   la feuille reste en place. Sans ça, la feuille rétrécissait d'un coup puis
-   remontait depuis le bas, comme une nouvelle feuille qui s'ouvre. */
-html.app-ios body .feuille-contenu { transition: height .32s cubic-bezier(.32,.72,0,1), max-height .32s cubic-bezier(.32,.72,0,1); }
-html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content { transition: max-height .32s cubic-bezier(.32,.72,0,1); }
-/* Analyse IA et code-barres : courtes et posées en bas, elles remontaient de
-   toute la hauteur du clavier d'un coup (« la fenêtre se rouvre »). Comme la
-   feuille d'ajout, elles prennent presque tout l'écran : au clavier, seul le
-   bas rétrécit, le haut reste en place. Le résultat s'affiche dans la place libre. */
+/* Clavier ouvert : la fenêtre ne change ni de taille ni de place (la faire
+   rétrécir ou remonter dérangeait tout : en-tête qui part, fenêtre qui saute).
+   Le clavier passe par-dessus son bas ; une cale de sa hauteur au bout du
+   contenu permet d'amener n'importe quel champ juste au-dessus de lui, et le
+   bouton collé en bas (« Enregistrer ») se pose sur le clavier. Une fenêtre
+   courte, elle, grandit vers le haut de la hauteur du clavier, en douceur. */
+html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 18px); }
+html.app-ios body .feuille-contenu { max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px)); }
+html.app-ios body :is(.modal:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille-contenu)::after {
+  content: ''; display: block; flex: none; height: 0; pointer-events: none; transition: height .32s cubic-bezier(.32,.72,0,1); }
+html.app-ios.clavier-ouvert body :is(.modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille.show .feuille-contenu)::after { height: var(--clavier, 0px); }
+html.app-ios body .modal-content .fen-enregistrer { transition: bottom .32s cubic-bezier(.32,.72,0,1); }
+html.app-ios.clavier-ouvert body .modal-content .fen-enregistrer { bottom: calc(8px + var(--clavier, 0px)); }
+/* Analyse IA et code-barres : presque tout l'écran, comme la feuille d'ajout. */
 html.app-ios body .modal:is(#ai-modal, #barcode-modal):not(#manual-modal):not(#modal-dialogue) .modal-content {
-  height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px)));
-  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px)));
-  overflow-y: auto; overscroll-behavior: contain;
-  transition: height .32s cubic-bezier(.32,.72,0,1), max-height .32s cubic-bezier(.32,.72,0,1); }
+  height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px));
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px));
+  overflow-y: auto; overscroll-behavior: contain; }
 /* Poignée : en haut de chaque feuille ; on la tire (ou l'en-tête) vers le bas pour fermer. */
 html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px;
   margin-left: -18px; border-radius: 99px; background: var(--t3); }
@@ -5166,8 +5162,8 @@ html.app-ios body .modal-content .ligne-reglage .pilule { background: none !impo
 html.app-ios body .feuille-action .ic { border-radius: 9px !important; color: #fff !important; background: #8e8e93 !important; }
 html.app-ios body .feuille-action .ic :is(.icone-ui, svg) { color: #fff !important; stroke: #fff !important; }
 /* Feuille d'ajout : même langage (rangées sur le verre, outils en couleur). */
-html.app-ios body .feuille-ajout .feuille-contenu { height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px)));
-  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px))); }
+html.app-ios body .feuille-ajout .feuille-contenu { height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px));
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px)); }
 html.app-ios body .feuille-ajout :is(.ajout-liste, .ajout-reprise, .ajout-libre, .ajout-champ) { background: var(--s1) !important; }
 html.app-ios:root[data-theme="dark"] body .feuille-ajout :is(.ajout-liste, .ajout-reprise, .ajout-libre, .ajout-champ) { background: var(--s2) !important; }
 html.app-ios body .feuille-ajout .ajout-entete .feuille-titre { font-size: 1.25rem !important; font-weight: 700 !important; }

@@ -31471,15 +31471,35 @@ window.addEventListener('keyboardWillHide', () => hauteurClavier(0));
 /* Champ touché dans une fenêtre : seule la fenêtre défile pour le montrer,
    jamais la page (scrollIntoView faisait aussi défiler la page, et la
    fenêtre, fixe, partait avec elle). */
-window.addEventListener('keyboardDidShow', () => {
-  const champ = document.activeElement;
+/* La fenêtre reste en place sous le clavier : le bas utile est le haut du
+   clavier, ou le bouton collé juste au-dessus (« Enregistrer »), sinon le
+   champ venait se cacher derrière l'un ou l'autre. */
+function amenerChampEnVue(champ) {
   const boite = champ && champ.closest && champ.closest('.modal.show .modal-content, .feuille.show .feuille-contenu');
   if (!boite) return;
-  setTimeout(() => {
-    const a = champ.getBoundingClientRect(), b = boite.getBoundingClientRect();
-    if (a.bottom > b.bottom - 12) boite.scrollTop += a.bottom - b.bottom + 24;
-    else if (a.top < b.top + 12) boite.scrollTop -= b.top - a.top + 24;
-  }, 120);
+  const a = champ.getBoundingClientRect(), b = boite.getBoundingClientRect();
+  const clavier = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clavier')) || 0;
+  let bas = Math.min(b.bottom, window.innerHeight - clavier);
+  boite.querySelectorAll('.fen-enregistrer').forEach(el => {
+    if (el.contains(champ) || getComputedStyle(el).position !== 'sticky') return;
+    const r = el.getBoundingClientRect();
+    if (r.height && r.top > b.top + 40) bas = Math.min(bas, r.top);
+  });
+  if (a.bottom > bas - 10) boite.scrollTop += a.bottom - bas + 18;
+  else if (a.top < b.top + 10) boite.scrollTop -= b.top - a.top + 18;
+}
+window.addEventListener('keyboardDidShow', () => {
+  const champ = document.activeElement;
+  if (!champ || !champ.closest || !champ.closest('.modal.show, .feuille.show')) return;
+  // Une fois, puis après que la cale et le bouton ont fini de glisser (0,32 s).
+  setTimeout(() => amenerChampEnVue(champ), 120);
+  setTimeout(() => { if (document.activeElement === champ) amenerChampEnVue(champ); }, 420);
+});
+// Passage d'un champ à l'autre clavier ouvert : le nouveau champ est montré aussi.
+document.addEventListener('focusin', e => {
+  if (!document.documentElement.classList.contains('clavier-ouvert')) return;
+  const champ = e.target;
+  if (champ && champ.matches && champ.matches('input, textarea, select')) setTimeout(() => amenerChampEnVue(champ), 60);
 });
 /* Fenêtre ouverte : la page derrière ne défile plus du tout. Au toucher d'un
    champ, l'iPhone faisait défiler toute la page pour le montrer au-dessus du
