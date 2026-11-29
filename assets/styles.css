@@ -5262,3 +5262,55 @@ html:root body .modal-atlas .atlas-fenetre { max-width: none; width: 100%; heigh
 .fiche-bloc .btn-atlas.btn { margin: 10px 0 4px; }
 .hx--pivot > .cp-bouton--atlas { top: 60px; }
 .cp-bouton--atlas svg { width: 14px; height: 14px; }
+
+/* Fiche d'un gymbro (refonte) : semaine, régularité, records, muscles, duel, séances. */
+#gymbro-modal .gsem-verdict { margin: -2px 0 10px; text-align: center; font-size: .92rem; color: var(--text); }
+#gymbro-modal .gsem-verdict b { font-weight: 800; }
+#gymbro-modal .greg-chiffres { display: flex; gap: 14px; margin-bottom: 12px; }
+#gymbro-modal .greg-chiffres > div { flex: 1; min-width: 0; }
+#gymbro-modal .greg-chiffres b { display: block; font: 800 1.25rem 'Manrope', 'Inter', sans-serif; letter-spacing: -.03em; color: var(--text); }
+#gymbro-modal .greg-chiffres small { display: block; font-size: .72rem; line-height: 1.25; color: var(--text-muted); }
+#gymbro-modal .greg { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; align-items: end; height: 92px; margin-bottom: 10px; }
+#gymbro-modal .greg-c { display: grid; grid-template-rows: 1fr auto; gap: 4px; height: 100%; justify-items: center; }
+#gymbro-modal .greg-b { display: flex; align-items: flex-end; gap: 3px; width: 100%; height: 100%; justify-content: center;
+  background: linear-gradient(var(--trait, rgba(0,0,0,.06)) 1px, transparent 1px) 0 100% / 100% 33.3%; border-radius: 6px; }
+#gymbro-modal .greg-b i { width: 38%; max-width: 12px; min-height: 3px; border-radius: 4px 4px 2px 2px; }
+#gymbro-modal .greg-c small { font-size: .66rem; color: var(--text-muted); }
+#gymbro-modal .greg-c.cours small { font-weight: 800; color: var(--text); }
+#gymbro-modal .grec-l { align-items: center; }
+#gymbro-modal .grec-ic { font-size: 1.15rem; margin-right: 2px; }
+#gymbro-modal .gplus-note { margin: 8px 0 2px; font-size: .72rem; color: var(--text-muted); text-align: center; }
+#gymbro-modal .gmuscles { display: grid; grid-template-columns: 70px 1fr; gap: 12px; align-items: center; }
+#gymbro-modal .gmu-sil svg { width: 70px; height: 132px; display: block; }
+#gymbro-modal .gmu-liste { display: grid; gap: 7px; min-width: 0; }
+#gymbro-modal .gmu { display: grid; grid-template-columns: minmax(0, 1fr) 30px 40px 38px; gap: 6px; align-items: center; font-size: .78rem; }
+#gymbro-modal .gmu > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--text); }
+#gymbro-modal .gmu-b { height: 8px; border-radius: 99px; background: var(--piste, rgba(0,0,0,.06)); overflow: hidden; }
+#gymbro-modal .gmu-b i { display: block; height: 100%; border-radius: 99px; }
+#gymbro-modal .gmu b { text-align: right; font-weight: 800; color: var(--text); }
+#gymbro-modal .gmu em { text-align: right; font-style: normal; white-space: nowrap; color: var(--text-muted); }
+#gymbro-modal .gmu b { white-space: nowrap; }
+#gymbro-modal .gmu-tete b, #gymbro-modal .gmu-tete em { font-size: .66rem; font-weight: 700; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gymbro-modal .gduel-bilan { margin-bottom: 12px; font-size: .86rem; color: var(--text); }
+#gymbro-modal .gexo-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#gymbro-modal .gecart { flex: none; padding: 2px 8px; border-radius: 99px; font-size: .72rem; font-weight: 800; }
+#gymbro-modal .gecart.plus { color: #0f766e; background: rgba(20,184,166,.14); }
+#gymbro-modal .gecart.moins { color: #a21caf; background: rgba(192,38,211,.12); }
+html[data-theme="dark"] #gymbro-modal .gecart.plus { color: #5eead4; }
+html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
+#gymbro-modal .gplus { display: block; width: 100%; margin-top: 10px; padding: 9px; border: 0; border-radius: 12px; background: var(--verre-creux, rgba(0,0,0,.05)); color: var(--text); font-weight: 700; font-size: .82rem; }
+#gymbro-modal .gseance-t { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#gymbro-modal .gseance-t b { font-size: .98rem; color: var(--text); }
+#gymbro-modal .gseance > small { display: block; margin-top: 2px; font-size: .76rem; color: var(--text-muted); }
+#gymbro-modal .gseance ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+#gymbro-modal .gseance li { display: flex; justify-content: space-between; gap: 10px; font-size: .82rem; }
+#gymbro-modal .gseance li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+#gymbro-modal .gseance li small { flex: none; font-weight: 700; color: var(--text-muted); }
+#gymbro-modal .fil-exos { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--trait, rgba(0,0,0,.06)); display: grid; gap: 6px; }
+#gymbro-modal .fil-exos li { display: flex; justify-content: space-between; gap: 10px; font-size: .82rem; }
+#gymbro-modal .fil-exos li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+#gymbro-modal .fil-exos li small { flex: none; font-weight: 700; color: var(--text-muted); }
+#gymbro-modal .fil-exos-plus { margin: 6px 0 0; font-size: .72rem; color: var(--text-muted); }
+#gymbro-modal :is(.fil-exos, .gseance ul) li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; }
+#gymbro-modal :is(.fil-exos, .gseance ul) li em { flex: none; min-width: 52px; text-align: right; font-style: normal; font-size: .72rem; color: var(--text-muted); }
+#gymbro-modal :is(.fil-exos, .gseance ul) li small { color: var(--text); }

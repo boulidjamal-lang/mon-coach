@@ -2005,11 +2005,14 @@ test("Gymbros : rangée d'Activité, record du fil, classement de la semaine, li
     res.record = document.querySelector('#fil-gymbros .fil-carte .gcarte-rec')?.textContent;
     res.badge = document.getElementById('gymbro-badge-mes').textContent;
     choisirOngletGymbro('classement');
-    res.classement = textes('#gymbro-vue-classement .gcl-t b');
-    res.valeurs = textes('#gymbro-vue-classement .gcl em');
+    // Le podium montre les trois premiers (la liste en dessous ne reprend que la suite).
+    const podium = sel => ['p1', 'p2', 'p3'].map(c => document.querySelector(`#gymbro-vue-classement .gpod.${c} ${sel}`)).filter(Boolean).map(e => e.textContent.replace(/\s+/g, ''));
+    res.classement = podium('b');
+    res.valeurs = podium('.gpod-v');
+    res.listeSuite = document.querySelectorAll('#gymbro-vue-classement .gcl').length;
     res.defi = document.querySelector('#gymbro-vue-classement .gdefi b').textContent;
     choisirMesureGymbro('seances');
-    res.parSeances = textes('#gymbro-vue-classement .gcl-t b');
+    res.parSeances = podium('b');
     // Lien d'invitation : partagé avec mon nom, lu à l'ouverture puis retiré de l'adresse.
     Object.defineProperty(navigator, 'share', { configurable: true, value: async o => { res.partage = o.url; } });
     await partagerLienGymbro();
@@ -2032,6 +2035,7 @@ test("Gymbros : rangée d'Activité, record du fil, classement de la semaine, li
   assert.equal(r.badge, '1');
   assert.deepEqual(r.classement, ['@carl', 'Toi', '@alice']);
   assert.deepEqual(r.valeurs, ['1t', '800kg', '0kg']);
+  assert.equal(r.listeSuite, 0, 'pas de liste qui répète le podium');
   assert.equal(r.defi, 'Plus que 200 kg');
   assert.deepEqual(r.parSeances, ['Toi', '@carl', '@alice']);
   assert.match(r.partage, /\?gymbro=jamal$/);
@@ -10062,4 +10066,32 @@ test("séance : glisser « Remplacer » ouvre la liste, et le doigt qui se lève
   assert.ok(r.fondEstModale, 'le point (3,3) est bien le fond de la liste');
   assert.ok(r.resteOuverte, 'la liste ouverte par le glissement reste ouverte');
   assert.ok(r.fermee, 'un toucher commencé et fini sur le fond la ferme');
+}));
+
+test("fiche d'un gymbro : qui mène cette semaine, régularité sur 8 semaines, ses records, ce qu'il travaille, duel resserré et séances détaillées", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const bench = toutesLesExercices().find(e => e.nom === 'Développé couché avec barre');
+    const squat = toutesLesExercices().find(e => /squat/i.test(e.nom) && e.materiel === 'barre');
+    const seance = (date, poids, exos) => ({ id: 's' + date + poids, date, programmeNom: 'Push', dureeMin: 55,
+      exercices: exos.map(ex => ({ exerciceId: ex.id, series: [{ poids, reps: 5, fait: true }, { poids, reps: 5, fait: true }] })) });
+    const auj = todayStr();
+    musculationHistorique = [seance(auj, 80, [bench, squat]), seance(decalerJours(auj, -9), 75, [bench])];
+    const siennes = [seance(auj, 100, [bench]), seance(decalerJours(auj, -2), 90, [bench, squat]), seance(decalerJours(auj, -20), 85, [bench, squat])];
+    sessionUtilisateur = { id: 'u', email: 'moi@exemple.fr' }; monPseudo = { pseudo: 'jamal' };
+    gymbroLiensActifs = true; gymbroLiens = [{ pseudo: 'carl', sens: 'envoyee', statut: 'acceptee' }];
+    supa = { rpc: async (nom) => nom === 'gymbro_seances' ? { data: siennes.map(d => ({ donnees: d })), error: null } : { data: [], error: null } };
+    ouvrirModal('gymbro-modal', true);
+    await comparerGymbro('carl');
+    const c = document.getElementById('gymbro-comparaison'), t = sel => [...c.querySelectorAll(sel)].map(e => e.textContent.replace(/\s+/g, ' ').trim());
+    return { sections: t('.gb-sec'), verdict: t('.gsem-verdict')[0], colonnes: c.querySelectorAll('.greg-c').length, records: t('.grec-l b'),
+      muscles: t('.gmu:not(.gmu-tete) > span:first-child'), duel: t('.gduel-bilan')[0], ecart: t('.gecart'), exos: t('.gseance li span') };
+  });
+  assert.deepEqual(r.sections, ['Cette semaine', 'Régularité · 8 semaines', 'Ses records · 30 jours', "Ce qu'il travaille · 30 jours", 'Vos exercices communs', 'Ses dernières séances']);
+  assert.match(r.verdict, /@carl mène/);
+  assert.equal(r.colonnes, 8);
+  assert.ok(r.records.some(x => /Développé couché/.test(x)), 'son record au développé couché : ' + r.records);
+  assert.ok(r.muscles.length >= 1);
+  assert.match(r.duel, /@carl est devant/);
+  assert.ok(r.ecart.every(x => /^−\d+ kg$/.test(x)), 'écart en kg : ' + r.ecart);
+  assert.ok(r.exos.includes('Développé couché avec barre'));
 }));
