@@ -10249,3 +10249,46 @@ test("icônes des aliments : presque toutes les recettes et tous leurs ingrédie
   assert.ok(r.sansIngPoids <= 20, `${r.sansIngPoids} usages d'ingrédients sans icône`);
   assert.deepEqual(r.contenants, ['🐟', '🥩', '🫘', '🥩', '🥛']);
 }));
+
+test("code-barres : ouvert sans clavier ; un code complet collé ou tapé se cherche tout seul ; « Coller » colle le presse-papiers et cherche", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const cherches = [];
+    window.chercherProduitOFFParCode = async c => { cherches.push(c); };
+    window.startScanner = () => {};
+    ouvrirBarcode('lunch');
+    await new Promise(ok => setTimeout(ok, 200));
+    const i = document.getElementById('manual-barcode-input'), b = document.getElementById('btn-code-manuel');
+    const res = { focus: document.activeElement === i, bouton: b.textContent, valides: ['3017620422003', '96385074', '012345678905', '3017620422004', '12345'].map(codeBarreComplet) };
+    i.value = '301762042200'; i.dispatchEvent(new Event('input')); await new Promise(ok => setTimeout(ok, 50));
+    res.incomplet = cherches.length; res.bouton2 = b.textContent;
+    i.value = '3017620422003'; i.dispatchEvent(new Event('input')); await new Promise(ok => setTimeout(ok, 50));
+    res.apresSaisie = cherches.slice();
+    i.value = ''; codeBarreSaisi();
+    Object.defineProperty(navigator, 'clipboard', { value: { readText: async () => ' 5449000000996\n' }, configurable: true });
+    await actionCodeManuel();
+    res.apresCollage = cherches.slice(); res.champ = i.value;
+    return res;
+  });
+  assert.equal(r.focus, false, 'pas de clavier sous la caméra');
+  assert.deepEqual([r.bouton, r.bouton2], ['Coller', 'Chercher']);
+  assert.deepEqual(r.valides, ['3017620422003', '96385074', '012345678905', null, null]);
+  assert.equal(r.incomplet, 0, 'un code incomplet ne part pas');
+  assert.deepEqual(r.apresSaisie, ['3017620422003']);
+  assert.deepEqual([r.apresCollage, r.champ], [['3017620422003', '5449000000996'], '5449000000996']);
+}));
+
+test("app iPhone : la fenêtre d'analyse IA ne remonte plus de toute la hauteur du clavier quand on touche la description", () => avecAppli({ animations: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    document.documentElement.classList.add('app-ios');
+    ouvrirModal('ai-modal', true);
+    await new Promise(ok => setTimeout(ok, 900));
+    const c = document.querySelector('#ai-modal .modal-content'), depart = c.getBoundingClientRect().top;
+    hauteurClavier(336);
+    const hauts = [];
+    for (let k = 0; k < 14; k++) { hauts.push(c.getBoundingClientRect().top); await new Promise(ok => setTimeout(ok, 40)); }
+    hauteurClavier(0);
+    return { depart, hauts, bas: c.getBoundingClientRect().bottom };
+  });
+  assert.ok(Math.max(...r.hauts) <= r.depart + 2, 'elle ne retombe pas : ' + r.hauts.map(Math.round).join(' '));
+  assert.ok(r.depart - Math.min(...r.hauts) < 100, `elle bouge peu (avant : de toute la hauteur du clavier, 336 px) (${Math.round(r.depart)} → ${Math.round(Math.min(...r.hauts))})`);
+}));
