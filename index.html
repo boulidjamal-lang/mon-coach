@@ -31468,11 +31468,36 @@ function hauteurClavier(h) {
 }
 window.addEventListener('keyboardWillShow', e => hauteurClavier(e && e.keyboardHeight));
 window.addEventListener('keyboardWillHide', () => hauteurClavier(0));
+/* Champ touché dans une fenêtre : seule la fenêtre défile pour le montrer,
+   jamais la page (scrollIntoView faisait aussi défiler la page, et la
+   fenêtre, fixe, partait avec elle). */
 window.addEventListener('keyboardDidShow', () => {
   const champ = document.activeElement;
-  if (!champ || !champ.closest || !champ.closest('.modal.show, .feuille.show')) return;
-  setTimeout(() => { try { champ.scrollIntoView({ block: 'nearest' }); } catch (e) {} }, 120);
+  const boite = champ && champ.closest && champ.closest('.modal.show .modal-content, .feuille.show .feuille-contenu');
+  if (!boite) return;
+  setTimeout(() => {
+    const a = champ.getBoundingClientRect(), b = boite.getBoundingClientRect();
+    if (a.bottom > b.bottom - 12) boite.scrollTop += a.bottom - b.bottom + 24;
+    else if (a.top < b.top + 12) boite.scrollTop -= b.top - a.top + 24;
+  }, 120);
 });
+/* Fenêtre ouverte : la page derrière ne défile plus du tout. Au toucher d'un
+   champ, l'iPhone faisait défiler toute la page pour le montrer au-dessus du
+   clavier, alors que la fenêtre y monte déjà d'elle-même : elle montait deux
+   fois, sortait de l'écran puis revenait. Le défilement de la vue est coupé
+   le temps de la fenêtre (les fenêtres gardent le leur), et tout décalage de
+   la page est aussitôt annulé. */
+let defilementGele = null;
+function majDefilementCouche() {
+  const ouvert = document.body.classList.contains('couche-ouverte');
+  if (ouvert === (defilementGele !== null)) return;
+  defilementGele = ouvert ? window.scrollY : null;
+  appelNatif('Keyboard', 'setScroll', { isDisabled: ouvert });
+}
+if (typeof MutationObserver === 'function') new MutationObserver(majDefilementCouche).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+window.addEventListener('scroll', () => {
+  if (defilementGele !== null && document.body.classList.contains('couche-ouverte') && Math.abs(window.scrollY - defilementGele) > 1) window.scrollTo(0, defilementGele);
+}, { passive: true });
 
 /* =====================================================================
    NOUVELLE VERSION EN LIGNE — sur iPhone, l'appli reste ouverte en
