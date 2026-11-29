@@ -6128,7 +6128,8 @@ test("app iPhone, iOS 26 et plus : la barre d'onglets native remplace celle de l
     window.__appelsNatifs.length = 0;
     await initOngletsNatifs();
   });
-  const appels = () => page.evaluate(() => window.__appelsNatifs.filter(a => a[0] === 'Onglets' && a[1] !== 'addListener').map(a => a[1] + ' ' + JSON.stringify(a[2])));
+  const appels = () => page.evaluate(() => window.__appelsNatifs.filter(a => a[0] === 'Onglets' && a[1] !== 'addListener' && a[1] !== 'gelerDefilement').map(a => a[1] + ' ' + JSON.stringify(a[2])));
+  const gels = () => page.evaluate(() => window.__appelsNatifs.filter(a => a[0] === 'Onglets' && a[1] === 'gelerDefilement').map(a => a[2].actif));
   const pause = () => page.evaluate(() => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))));
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.onglets')).display), 'none');
   assert.deepEqual((await appels()).slice(0, 3), ['etat null', 'selectionner {"nom":"repas"}', 'afficher {"visible":true}']);
@@ -6151,6 +6152,8 @@ test("app iPhone, iOS 26 et plus : la barre d'onglets native remplace celle de l
   await page.evaluate(() => { window.__appelsNatifs.length = 0; allerA('repas'); ouvrirFeuilleRepas('lunch'); });
   await pause();
   assert.ok((await appels()).includes('afficher {"visible":false}'), JSON.stringify(await appels()));
+  // La page derrière la feuille est gelée côté iPhone, puis dégelée à la fermeture.
+  assert.deepEqual(await gels(), [true]);
   await page.evaluate(() => { window.__appelsNatifs.length = 0; fermerFeuilles(); });
   await pause();
   assert.deepEqual(await appels(), ['afficher {"visible":true}']);
@@ -10165,4 +10168,26 @@ test("app iPhone : dès qu'on touche un champ, il est déjà placé au-dessus du
   assert.ok(r.un.avant <= r.limite, `avant le clavier, le champ est déjà au-dessus de lui (${Math.round(r.un.avant)} ≤ ${r.limite})`);
   assert.ok(Math.abs(r.un.apres - r.deux.apres) <= 2, `rouvert, le champ revient au même endroit (${Math.round(r.un.apres)} / ${Math.round(r.deux.apres)})`);
   assert.ok(r.deux.apres <= r.limite, 'et toujours au-dessus du clavier');
+}));
+
+test("ajout d'aliment : un code-barres collé dans la recherche principale cherche le produit tout de suite ; un code incomplet propose une ligne", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const cherches = [];
+    chercherProduitOFFParCode = async code => { cherches.push(code); };
+    allerA('repas'); ouvrirFeuilleRepas('lunch');
+    const q = document.getElementById('ajout-q');
+    q.value = '3017620422003'; majRechercheAjout();
+    const ouvert = document.getElementById('barcode-modal').classList.contains('show');
+    const champCode = document.getElementById('manual-barcode-input').value;
+    fermerModal('barcode-modal');
+    q.value = '30176204'; majRechercheAjout();   // 8 chiffres, clé fausse
+    await new Promise(ok => setTimeout(ok, 300));
+    const ligne = [...document.querySelectorAll('#ajout-corps .ajout-ia')].map(e => e.textContent).join(' ');
+    return { cherches, ouvert, champCode, ligne, placeholder: q.placeholder };
+  });
+  assert.deepEqual(r.cherches, ['3017620422003']);
+  assert.ok(r.ouvert, 'le produit s’affiche sans passer par la caméra');
+  assert.equal(r.champCode, '3017620422003');
+  assert.match(r.ligne, /Chercher le code-barres 30176204/);
+  assert.match(r.placeholder, /code-barres/);
 }));

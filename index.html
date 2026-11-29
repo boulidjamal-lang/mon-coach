@@ -908,7 +908,7 @@
     </div>
     <div class="ajout-repas" id="ajout-repas" role="group" aria-label="Repas"></div>
     <div class="ajout-recherche">
-      <label class="ajout-champ"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg><input type="search" id="ajout-q" placeholder="Aliment, plat, recette…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher un aliment ou une recette" oninput="majRechercheAjout()"></label>
+      <label class="ajout-champ"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg><input type="search" id="ajout-q" placeholder="Aliment, recette, code-barres…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Rechercher un aliment, une recette ou un code-barres" oninput="majRechercheAjout()"></label>
       <button type="button" class="ajout-outil" id="opt-barcode" onclick="depuisFeuille('barcode')" aria-label="Scanner un code-barres" title="Code-barres"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M8 7v10" /><path d="M12 7v10" /><path d="M17 7v10" /></svg></button>
       <button type="button" class="ajout-outil ia-seulement" id="opt-photo" onclick="depuisFeuille('photo')" aria-label="Photo ou description : l'IA reconnaît les aliments" title="Photo ou description (IA)"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /><circle cx="12" cy="13" r="3" /></svg></button>
     </div>
@@ -12841,10 +12841,35 @@ function detaillerAliment(produit) { ouvrirManuel(repasFeuille || repasDuMoment(
 
 /* Recherche : déjà mangé, mes recettes, recettes Askēsis, puis la base
    (réseau), et toujours la saisie à la main en dernier recours. */
+/* Un code-barres collé ou tapé dans la recherche (celle des aliments) est
+   cherché tout de suite : plus besoin d'ouvrir le scanner, de passer par
+   « Coller » puis « Chercher ». */
+let dernierCodeRecherche = '';
+function chercherCodeDepuisRecherche(code) {
+  if (!code) return;
+  dernierCodeRecherche = code;
+  activeMealId = repasFeuille || repasDuMoment();
+  document.getElementById('manual-barcode-input').value = code;
+  document.getElementById('barcode-result').classList.add('hidden');
+  const lblUnite = document.getElementById('barcode-grams-unite');
+  if (lblUnite) lblUnite.textContent = 'g ou ml';
+  dernierCodeCherche = code;
+  const champ = document.getElementById('ajout-q');
+  if (champ) champ.blur();
+  ouvrirModal('barcode-modal', true);   // sans caméra : le code est déjà là
+  majBoutonCodeManuel();
+  chercherProduitOFFParCode(code);
+}
 function majRechercheAjout() {
   const champ = document.getElementById('ajout-q');
   const q = champ ? champ.value.trim() : '';
   clearTimeout(minuteurRechercheAjout);
+  const code = codeBarreComplet(q);
+  if (code && /^[\d\s]+$/.test(q)) {
+    // Le même code déjà cherché (fenêtre refermée) : la ligne pour le relancer s'affiche.
+    if (code !== dernierCodeRecherche) { chercherCodeDepuisRecherche(code); return; }
+  }
+  if (!q) dernierCodeRecherche = '';
   if (q.length < 2) { dessinerCorpsAjout(); return; }
   minuteurRechercheAjout = setTimeout(() => afficherResultatsAjout(q), 160);
 }
@@ -12867,6 +12892,14 @@ async function afficherResultatsAjout(q) {
     lignes.forEach(l => bloc.appendChild(l));
     corps.appendChild(bloc);
   };
+  // Que des chiffres (8 ou plus) : sans doute un code-barres, à chercher en un toucher.
+  if (/^\d{8,14}$/.test(q.replace(/\s/g, ''))) {
+    const chiffres = q.replace(/\s/g, '');
+    const lc = ligneAjout({ nom: 'Chercher le code-barres ' + chiffres, meta: codeBarreComplet(chiffres) ? 'Produit dans OpenFoodFacts et tes aliments' : 'Le code semble incomplet : vérifie-le', icone: '🏷️',
+      detailler: () => chercherCodeDepuisRecherche(chiffres) });
+    lc.classList.add('ajout-ia');
+    corps.appendChild(lc);
+  }
   // Plusieurs mots (« 2 œufs et une tartine ») : l'IA peut en faire les aliments et les quantités.
   if (/\s/.test(q) && typeof iaDisponible === 'function' && iaDisponible()) {
     const ia = ligneAjout({ nom: 'Demander à l’IA : « ' + q + ' »', meta: 'Elle trouve les aliments et les quantités', icone: '✨',
