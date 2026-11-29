@@ -10032,3 +10032,34 @@ test("blocage : un verrou d'écran resté sans fenêtre visible se lève au prem
   assert.equal(r.showRetire, true);
   assert.deepEqual(r.notes, ['verrou']);
 }));
+
+test("séance : glisser « Remplacer » ouvre la liste, et le doigt qui se lève sur son fond ne la referme plus ; un vrai toucher sur le fond la ferme", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const exo = toutesLesExercices().find(e => /squat/i.test(e.nom) && e.materiel === 'barre');
+    musculationProgrammes = [{ id: 'p1', nom: 'Jambes', creeLe: Date.now(), maj: Date.now(), exercices: [{ exerciceId: exo.id, series: [{ poids: 60, reps: 8 }] }] }];
+    sauvegarderProgrammes(); allerA('seance'); choisirModeSeance('muscu'); renderApp(); await demarrerSeance('p1');
+    await new Promise(ok => setTimeout(ok, 300));
+    const toucher = (type, cible, x, y) => {
+      const t = new Touch({ identifier: 3, target: cible, clientX: x, clientY: y });
+      cible.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+    };
+    const e = document.querySelector('.session-exo-entete'), b = e.getBoundingClientRect();
+    const x = b.left + 20, y = b.top + b.height / 2, o = { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true };
+    toucher('touchstart', e, x, y);
+    e.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: x, clientY: y }));
+    for (let k = 1; k <= 10; k++) e.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: x + 22 * k, clientY: y }));
+    e.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: x + 220, clientY: y }));
+    const m = document.getElementById('picker-exercices-modal');
+    const fond = document.elementFromPoint(3, 3);
+    // Le doigt se lève : l'iPhone envoie « touchend » à l'élément où il avait commencé.
+    toucher('touchend', e, 3, 3);
+    await new Promise(ok => setTimeout(ok, 100));
+    const resteOuverte = m.classList.contains('show') && pickerMode === 'session-remplacer';
+    // Un vrai toucher sur le fond, lui, la ferme.
+    toucher('touchstart', fond, 3, 3); toucher('touchend', fond, 3, 3);
+    return { fondEstModale: fond === m, resteOuverte, fermee: !m.classList.contains('show') };
+  });
+  assert.ok(r.fondEstModale, 'le point (3,3) est bien le fond de la liste');
+  assert.ok(r.resteOuverte, 'la liste ouverte par le glissement reste ouverte');
+  assert.ok(r.fermee, 'un toucher commencé et fini sur le fond la ferme');
+}));
