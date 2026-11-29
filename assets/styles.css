@@ -5106,8 +5106,10 @@ html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content 
 html.app-ios body .feuille-contenu { max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px)); }
 html.app-ios body :is(.modal:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille-contenu)::after {
   content: ''; display: block; flex: none; height: 0; pointer-events: none; transition: height .32s cubic-bezier(.32,.72,0,1); }
+html.app-ios.clavier-attendu body :is(.modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille.show .feuille-contenu)::after { height: var(--clavier-prevu, 336px); transition: none; }
 html.app-ios.clavier-ouvert body :is(.modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille.show .feuille-contenu)::after { height: var(--clavier, 0px); }
 html.app-ios body .modal-content .fen-enregistrer { transition: bottom .32s cubic-bezier(.32,.72,0,1); }
+html.app-ios.clavier-attendu body .modal-content .fen-enregistrer { bottom: calc(8px + var(--clavier-prevu, 336px)); transition: none; }
 html.app-ios.clavier-ouvert body .modal-content .fen-enregistrer { bottom: calc(8px + var(--clavier, 0px)); }
 /* Analyse IA et code-barres : presque tout l'écran, comme la feuille d'ajout. */
 html.app-ios body .modal:is(#ai-modal, #barcode-modal):not(#manual-modal):not(#modal-dialogue) .modal-content {

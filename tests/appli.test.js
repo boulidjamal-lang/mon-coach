@@ -10432,3 +10432,22 @@ test("app iPhone : ouvrir une fenêtre n'appelle jamais Keyboard.setScroll (il c
   const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
   assert.ok(!/['"]Keyboard['"]\s*,\s*['"]setScroll['"]/.test(html) && !/Keyboard\.setScroll\(/.test(html));
 });
+
+test("app iPhone : dès qu'on touche un champ, il est déjà placé au-dessus du clavier à venir ; clavier refermé puis rouvert, il reste au même endroit", () => avecAppli({ animations: true }, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    document.documentElement.classList.add('app-ios');
+    allerA('seance'); choisirModeSeance('cardio'); renderApp(); ouvrirCardio();
+    await attendre(600);
+    const champ = document.getElementById('cardio-duree');
+    champ.blur(); await attendre(50);
+    const ouvrir = async () => { champ.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); champ.focus(); await attendre(30); const avant = champ.getBoundingClientRect().bottom; hauteurClavier(336); window.dispatchEvent(new Event('keyboardDidShow')); await attendre(700); return { avant, apres: champ.getBoundingClientRect().bottom }; };
+    const fermer = async () => { champ.blur(); hauteurClavier(0); window.dispatchEvent(new Event('keyboardDidHide')); await attendre(700); };
+    const un = await ouvrir(); await fermer(); const deux = await ouvrir(); await fermer();
+    return { un, deux, limite: innerHeight - 336 };
+  });
+  assert.ok(r.un.avant <= r.limite, `avant le clavier, le champ est déjà au-dessus de lui (${Math.round(r.un.avant)} ≤ ${r.limite})`);
+  assert.ok(Math.abs(r.un.apres - r.deux.apres) <= 2, `rouvert, le champ revient au même endroit (${Math.round(r.un.apres)} / ${Math.round(r.deux.apres)})`);
+  assert.ok(r.deux.apres <= r.limite, 'et toujours au-dessus du clavier');
+}));
