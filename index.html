@@ -14828,6 +14828,13 @@ function semainesDAffilee(historique) {
 }
 /* En-tête face-à-face de la fiche d'un gymbro : toi contre lui, sa bio
    et ses chiffres en puces. */
+function palierSaisonGymbro(pseudo) {
+  const r = (saisonsGymbros || []).find(x => x.pseudo.toLowerCase() === String(pseudo).toLowerCase());
+  const sa = saisonDe(todayStr());
+  if (!r || r.saison.id !== sa.id) return '';
+  const xp = Math.max(0, Math.min(1e6, Math.round(Number(r.saison.xp) || 0)));
+  return `<span><span aria-hidden="true">🏅</span> Palier <b>${Math.min(PALIERS, Math.floor(xp / XP_PALIER))}</b> · ${escapeHtml(sa.nom)}</span>`;
+}
 function profilGymbroHTML(pseudo, siennes) {
   const prof = profilsGymbros[String(pseudo).toLowerCase()] || {};
   const debutMois = todayStr().slice(0, 8) + '01';
@@ -14842,6 +14849,7 @@ function profilGymbroHTML(pseudo, siennes) {
     ${prof.bio ? `<p>${escapeHtml(prof.bio)}</p>` : ''}
     <div class="gface-chips profil-gymbro-chiffres">
       ${depuis ? `<small>Membre depuis ${escapeHtml(depuis)}</small>` : ''}
+      ${palierSaisonGymbro(pseudo)}
       <span><b>${ceMois}</b> séance${ceMois > 1 ? 's' : ''} ce mois-ci</span>
       <span><span aria-hidden="true">🔥</span> <b>${serie}</b> semaine${serie > 1 ? 's' : ''} d'affilée</span>
     </div>
@@ -15767,6 +15775,25 @@ function silhouetteSeanceFil(d) {
   return silhouetteSVG(dos > face ? 'dos' : 'face', couleurs);
 }
 function poidsFr(p) { return String(Math.round(p * 10) / 10).replace('.', ','); }
+/* Meilleure série d'un exercice dans une séance, en clair : « 86,5 kg × 8 »,
+   « +10 kg × 6 » (lest), ou « 12 reps » sans charge. */
+function meilleureSerieTexte(e, d) {
+  const exo = trouverExercice(e.exerciceId), m = meilleur1RM(e.exerciceId, [d]);
+  if (m && Number(m.poids) < 1000 && Number(m.reps) < 1000) return mesureExercice(exo).aPart ? texteSerie(exo, m.poids, m.reps) : poidsFr(Number(m.poids)) + ' kg × ' + Math.round(Number(m.reps));
+  const reps = Math.max(0, ...e.series.filter(x => x && x.fait).map(x => Number(x.reps) || 0).filter(r => r < 1000));
+  return reps ? reps + ' reps' : '';
+}
+/* Fil : les exercices de la séance (trois au plus), avec la meilleure série de chacun. */
+function exercicesSeanceFilHTML(d) {
+  const exos = (d.exercices || []).filter(e => e && Array.isArray(e.series) && e.series.some(x => x && x.fait));
+  if (!exos.length) return '';
+  const li = exos.slice(0, 3).map(e => {
+    const exo = trouverExercice(e.exerciceId), n = e.series.filter(x => x && x.fait).length;
+    const nom = exo ? libelleExercice(exo) : (typeof e.nom === 'string' && e.nom ? e.nom.slice(0, 60) : 'Exercice');
+    return `<li><span>${escapeHtml(nom)}</span><small>${escapeHtml(meilleureSerieTexte(e, d))}</small><em>${n} série${n > 1 ? 's' : ''}</em></li>`;
+  }).join('');
+  return `<ul class="fil-exos">${li}</ul>${exos.length > 3 ? `<p class="fil-exos-plus">+ ${exos.length - 3} exercice${exos.length > 4 ? 's' : ''}</p>` : ''}`;
+}
 function renderFilGymbros() {
   renderRangeesGymbros();
   const zone = document.getElementById('fil-gymbros');
@@ -15805,8 +15832,8 @@ function renderFilGymbros() {
           ${record ? '<span class="grec">🏆 Record</span>' : ''}</div>
         <div class="gcarte-corps"><span class="gsil" role="img" aria-label="${escapeHtml(r.muscles.length ? 'Muscles travaillés : ' + r.muscles.join(', ') : 'Muscles travaillés')}">${silhouetteSeanceFil(f.donnees)}</span>
           <div class="fil-stats">${stats}</div></div>
-        ${record ? `<div class="gcarte-rec">A battu son record : <b>${escapeHtml(record.nom)} · ${poidsFr(record.poids)} kg × ${record.reps}</b></div>`
-          : r.meilleure ? `<div class="fil-ligne">Meilleure série : ${escapeHtml(r.meilleure.nom)} · ${escapeHtml(poidsFr(r.meilleure.poids))} kg × ${r.meilleure.reps}</div>` : ''}
+        ${record ? `<div class="gcarte-rec">A battu son record : <b>${escapeHtml(record.nom)} · ${poidsFr(record.poids)} kg × ${record.reps}</b></div>` : ''}
+        ${exercicesSeanceFilHTML(f.donnees)}
         <div class="gcarte-actions">
           <button type="button" class="fil-respect" aria-pressed="${f.monRespect}" onclick="basculerRespectFil(${i})"><span aria-hidden="true">💪</span> Respect${f.respects ? ' · ' + f.respects : ''}</button>
           <button type="button" class="gcomp" onclick="comparerDepuisFil(${argJs(f.pseudo)})">Comparer</button>
@@ -15877,7 +15904,9 @@ function renderClassementGymbros() {
     return `<div class="gpod ${cls}${p.moi ? ' moi' : ''}">${rang === 1 ? '<em class="gcouronne" aria-hidden="true">👑</em>' : ''}${bulle(p, t)}<b>${nom(p)}</b><span class="gpod-v">${v} ${u}</span><span class="gr" aria-label="${rang}e">${rang}</span></div>`;
   }).join('');
   const max = Math.max(1, ...liste.map(p => p.v));
-  const lignes = liste.map((p, i) => {
+  // Le podium montre déjà les trois premiers : la liste ne reprend que la suite.
+  const lignes = liste.slice(3).map((p, j) => {
+    const i = j + 3;
     const { v, u } = val(p);
     return `<div class="gcl${p.moi ? ' moi' : ''}"><span class="grang">${i + 1}</span>${bulle(p, 36)}
       <div class="gcl-t"><b>${nom(p)}</b><span class="gcl-barre"><i style="width:${Math.round(100 * p.v / max)}%"></i></span></div><em>${v}<small>${u}</small></em></div>`;
@@ -15900,7 +15929,7 @@ function renderClassementGymbros() {
   const periode = gymbroMesure === 'saison' ? `Saison ${sa.nom} : jusqu'au ${dateLocale(sa.fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
     : gymbroMesure === 'regularite' ? "Semaines d'affilée avec au moins une séance"
     : `Semaine du lundi ${lundi.getDate()} au dimanche ${dimanche.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
-  html += `<div class="gpodium">${podium}</div><div class="gb-carte gb-classement">${lignes}</div>
+  html += `<div class="gpodium">${podium}</div>${lignes ? `<div class="gb-carte gb-classement">${lignes}</div>` : ''}
     <div class="gdefi"><span aria-hidden="true">🎯</span><div>${defi}<small>${escapeHtml(periode)}</small></div></div>`;
   zone.innerHTML = html;
 }
@@ -16063,16 +16092,137 @@ function retirerGymbroFavori(pseudo) {
   saveData();
   comparerGymbro(pseudo);
 }
-function statsPeriodeMuscu(historique, jours) {
-  const depuis = decalerJours(todayStr(), -jours);
-  const h = historique.filter(x => x.date >= depuis);
-  let series = 0, volume = 0;
-  h.forEach(s => s.exercices.forEach(e => e.series.forEach(x => {
-    if (!x.fait) return;
-    series++;
-    if (x.poids != null && x.reps != null) volume += Number(x.poids) * Number(x.reps);
-  })));
-  return { seances: h.length, series, volume: Math.round(volume) };
+/* Fiche d'un gymbro : ce qui se lit d'un coup d'œil et donne envie de
+   s'y remettre — qui mène cette semaine, sa régularité sur 8 semaines, ses
+   records récents, ce qu'il travaille, un duel resserré sur vos exercices
+   communs et ses dernières séances avec leurs exercices. */
+let gymbroDuelTout = false;
+function seriesFaitesParGroupe(hist) {
+  const n = {};
+  hist.forEach(h => (h.exercices || []).forEach(e => {
+    if (!e || !Array.isArray(e.series)) return;
+    const exo = trouverExercice(e.exerciceId), k = e.series.filter(x => x && x.fait).length;
+    if (exo && GROUPES_MUSCULAIRES[exo.groupe] && k) n[exo.groupe] = (n[exo.groupe] || 0) + k;
+  }));
+  return n;
+}
+function recordsRecentsGymbro(hist, jours) {
+  const tri = hist.filter(h => h && estDateIsoFil(h.date)).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const depuis = decalerJours(todayStr(), -jours), parExo = {};
+  tri.forEach((h, i) => {
+    if (h.date < depuis) return;
+    const avant = tri.slice(0, i).filter(x => x.date < h.date);
+    (h.exercices || []).forEach(e => {
+      if (!e || !Array.isArray(e.series)) return;
+      const ici = meilleur1RM(e.exerciceId, [h]), prec = ici && meilleur1RM(e.exerciceId, avant);
+      const p = ici && Number(ici.poids), r = ici && Number(ici.reps);
+      if (!prec || !(p > 0 && p < 1000 && r > 0 && r < 1000) || ici.valeur <= prec.valeur * 1.001) return;
+      parExo[e.exerciceId] = { id: e.exerciceId, date: h.date, poids: p, reps: Math.round(r), gain: ici.valeur - prec.valeur, nom: e.nom };
+    });
+  });
+  return Object.values(parExo).sort((a, b) => b.date.localeCompare(a.date) || b.gain - a.gain);
+}
+function ficheGymbroHTML(pseudo, siennes, miennes) {
+  const lui = '@' + pseudo, auj = todayStr(), lundi = lundiDeLaSemaine(auj);
+  const nomExo = (id, nom) => { const exo = trouverExercice(id); return exo ? libelleExercice(exo) : (typeof nom === 'string' && nom ? nom.slice(0, 60) : 'Exercice'); };
+  const tonnes = v => v >= 1000 ? (v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' t' : Math.round(v).toLocaleString('fr-FR') + ' kg';
+  let html = '';
+
+  // 1. Cette semaine : le face-à-face, avec un verdict.
+  const sem = hist => {
+    const l = hist.filter(h => h && h.date >= lundi);
+    return l.reduce((t, h) => { const r = resumeSeanceFil(h); t.series += r.series; t.volume += r.volume; t.minutes += r.duree; return t; }, { seances: l.length, series: 0, volume: 0, minutes: 0 });
+  };
+  const a = sem(miennes), b = sem(siennes);
+  const lignes = [['Séances', 'seances', v => String(v)], ['Séries', 'series', v => String(v)], ['Volume', 'volume', tonnes], ['Temps', 'minutes', v => v ? (v >= 60 ? Math.floor(v / 60) + ' h ' + String(v % 60).padStart(2, '0') : v + ' min') : '—']];
+  let moi = 0, eux = 0;
+  const corps = lignes.map(([lib, k, f]) => {
+    if (a[k] > b[k]) moi++; else if (b[k] > a[k]) eux++;
+    return `<div class="gvs-l"><b class="${a[k] > b[k] ? 'gagne' : ''}">${f(a[k])}</b><span>${lib}</span><b class="${b[k] > a[k] ? 'gagne' : ''}">${f(b[k])}</b></div>`;
+  }).join('');
+  const verdict = !a.seances && !b.seances ? 'Personne ne s’est encore entraîné cette semaine'
+    : moi > eux ? `Tu mènes <b>${moi} à ${eux}</b>` : eux > moi ? `${escapeHtml(lui)} mène <b>${eux} à ${moi}</b>` : `<b>Égalité ${moi} partout</b>`;
+  html += `<p class="gb-sec">Cette semaine</p><div class="gb-carte gsem"><div class="gsem-verdict">${verdict}</div>
+    <div class="gvs-tete"><span>Toi</span><span></span><span>${escapeHtml(lui)}</span></div>${corps}</div>`;
+
+  // 2. Régularité : 8 semaines, une colonne par semaine pour chacun.
+  const lundis = Array.from({ length: 8 }, (_, i) => decalerJours(lundi, -7 * (7 - i)));
+  const parSem = hist => lundis.map(l => hist.filter(h => h && h.date >= l && h.date < decalerJours(l, 7)).length);
+  const sm = parSem(miennes), sl = parSem(siennes), maxS = Math.max(3, ...sm, ...sl);
+  const moyL = sl.reduce((t, v) => t + v, 0) / 8, moyM = sm.reduce((t, v) => t + v, 0) / 8;
+  const durees = siennes.filter(h => h.date >= lundis[0]).map(h => resumeSeanceFil(h).duree).filter(d => d > 0);
+  const dureeMoy = durees.length ? Math.round(durees.reduce((t, v) => t + v, 0) / durees.length) : 0;
+  const colonnes = lundis.map((l, i) => `<div class="greg-c${i === 7 ? ' cours' : ''}"><span class="greg-b"><i class="g1" style="height:${Math.round(100 * sm[i] / maxS)}%"></i><i class="g2" style="height:${Math.round(100 * sl[i] / maxS)}%"></i></span><small>${dateLocale(l).getDate()}</small></div>`).join('');
+  html += `<p class="gb-sec">Régularité · 8 semaines</p><div class="gb-carte">
+    <div class="greg-chiffres"><div><b>${nombreFr(moyL, 1)}</b><small>séances / sem. pour ${escapeHtml(lui)}</small></div><div><b>${nombreFr(moyM, 1)}</b><small>pour toi</small></div>${dureeMoy ? `<div><b>${dureeMoy} min</b><small>par séance</small></div>` : ''}</div>
+    <div class="greg">${colonnes}</div>
+    <div class="gduel-leg"><span><i class="g1"></i>Toi</span><span><i class="g2"></i>${escapeHtml(lui)}</span></div></div>`;
+
+  // 3. Records des 30 derniers jours.
+  const recs = recordsRecentsGymbro(siennes, 30);
+  if (recs.length) {
+    html += `<p class="gb-sec">Ses records · 30 jours</p><div class="gb-carte gliste">` + recs.slice(0, 4).map(r => {
+      const exo = trouverExercice(r.id), aPart = mesureExercice(exo).aPart;
+      return `<div class="gli grec-l"><span class="grec-ic" aria-hidden="true">🏆</span><div><b>${escapeHtml(nomExo(r.id, r.nom))}</b><small>${escapeHtml(dateRelativeFil(r.date))}${aPart ? '' : ' · +' + nombreFr(r.gain, 1) + ' kg (1RM)'}</small></div>
+        <span class="gli-top"><b>${escapeHtml(aPart ? texteSerie(exo, r.poids, r.reps) : poidsFr(r.poids) + ' kg × ' + r.reps)}</b></span></div>`;
+    }).join('') + (recs.length > 4 ? `<p class="gplus-note">et ${recs.length - 4} autre${recs.length > 5 ? 's' : ''}</p>` : '') + '</div>';
+  }
+
+  // 4. Ce qu'il travaille (30 jours) : sa répartition, la tienne en regard.
+  const depuis30 = decalerJours(auj, -30);
+  const gl = seriesFaitesParGroupe(siennes.filter(h => h.date >= depuis30)), gm = seriesFaitesParGroupe(miennes.filter(h => h.date >= depuis30));
+  const totL = Object.values(gl).reduce((t, v) => t + v, 0), totM = Object.values(gm).reduce((t, v) => t + v, 0);
+  if (totL) {
+    const groupes = Object.keys(gl).sort((x, y) => gl[y] - gl[x]).slice(0, 6), maxG = Math.max(...groupes.map(g => gl[g]));
+    const couleurs = {};
+    Object.keys(gl).forEach(g => { couleurs[g] = `color-mix(in srgb, var(--corps-cible) ${Math.round(30 + 70 * gl[g] / maxG)}%, var(--corps-neutre))`; });
+    let dos = 0, face = 0;
+    Object.keys(gl).forEach(g => { if (GROUPES_VUE_DOS.includes(g)) dos += gl[g]; else face += gl[g]; });
+    const barres = groupes.map(g => {
+      const pl = Math.round(100 * gl[g] / totL), pm = totM ? Math.round(100 * (gm[g] || 0) / totM) : 0;
+      return `<div class="gmu"><span>${escapeHtml(GROUPES_MUSCULAIRES[g])}</span><span class="gmu-b"><i class="g2" style="width:${Math.max(3, pl)}%"></i></span><b>${pl} %</b><em title="Toi">${pm} %</em></div>`;
+    }).join('');
+    html += `<p class="gb-sec">Ce qu'il travaille · 30 jours</p><div class="gb-carte gmuscles">
+      <span class="gsil gmu-sil" role="img" aria-label="Muscles les plus travaillés">${silhouetteSVG(dos > face ? 'dos' : 'face', couleurs)}</span>
+      <div class="gmu-liste"><div class="gmu gmu-tete"><span></span><span></span><b>Sa part</b><em>Toi</em></div>${barres}</div></div>`;
+  }
+
+  // 5. Duel sur vos exercices communs (90 jours) : l'écart, pas seulement deux barres.
+  const idsMoi = new Set(miennes.flatMap(h => h.exercices.filter(e => e.series.some(x => x.fait)).map(e => e.exerciceId)));
+  const idsLui = new Set(siennes.flatMap(h => h.exercices.filter(e => Array.isArray(e.series) && e.series.some(x => x && x.fait)).map(e => e.exerciceId)));
+  const duels = [...idsMoi].filter(id => idsLui.has(id)).map(id => ({ id, moi: meilleur1RM(id, miennes), lui: meilleur1RM(id, siennes) }))
+    .filter(o => o.moi && o.lui && o.lui.valeur < 2000)
+    .sort((x, y) => (y.moi.valeur + y.lui.valeur) - (x.moi.valeur + x.lui.valeur));
+  if (duels.length) {
+    const gagnes = duels.filter(o => o.moi.valeur > o.lui.valeur * 1.001).length, perdus = duels.filter(o => o.lui.valeur > o.moi.valeur * 1.001).length;
+    const vus = gymbroDuelTout ? duels : duels.slice(0, 4);
+    html += `<p class="gb-sec">Vos exercices communs</p><div class="gb-carte">
+      <div class="gduel-bilan">${!gagnes && !perdus ? `À égalité sur vos <b>${duels.length}</b> exercice${duels.length > 1 ? 's' : ''} communs`
+        : !gagnes ? `${escapeHtml(lui)} est devant sur <b>${perdus === duels.length ? (duels.length > 1 ? 'les ' + duels.length : 'le seul') : perdus + ' sur ' + duels.length}</b>`
+        : `Tu es devant sur <b>${gagnes}</b> exercice${gagnes > 1 ? 's' : ''} sur ${duels.length}${perdus ? `, ${escapeHtml(lui)} sur <b>${perdus}</b>` : ''}`}</div>` + vus.map(o => {
+      const exo = trouverExercice(o.id), aPart = mesureExercice(exo).aPart;
+      const x = o.moi.valeur, y = o.lui.valeur, part = Math.round(100 * x / ((x + y) || 1));
+      const dit = v => aPart ? escapeHtml(texteSerie(exo, v.poids, v.reps)) : nombreFr(Math.round(v.valeur)) + ' kg';
+      const ecart = aPart ? '' : Math.round(x - y);
+      return `<div class="gexo"><div class="gexo-t"><b>${escapeHtml(nomExo(o.id))}</b>${ecart === '' || ecart === 0 ? '' : `<span class="gecart ${ecart > 0 ? 'plus' : 'moins'}">${ecart > 0 ? '+' : '−'}${Math.abs(ecart)} kg</span>`}</div>
+        <div class="gduel" role="img" aria-label="Toi ${dit(o.moi)}, ${escapeHtml(lui)} ${dit(o.lui)}"><span class="g1" style="width:${part}%"></span><span class="g2" style="width:${100 - part}%"></span></div>
+        <div class="gduel-l"><span class="${x > y ? 'gagne' : ''}">${dit(o.moi)}</span><span class="${y > x ? 'gagne' : ''}">${dit(o.lui)}</span></div></div>`;
+    }).join('') + (duels.length > 4 ? `<button type="button" class="gplus" onclick="gymbroDuelTout = !gymbroDuelTout; comparerGymbro(${argJs(pseudo)})">${gymbroDuelTout ? 'Réduire' : 'Voir les ' + (duels.length - 4) + ' autres'}</button>` : '')
+      + `<p class="gplus-note">1RM estimé, meilleure série des 90 derniers jours</p></div>`;
+  }
+
+  // 6. Dernières séances, avec leurs exercices et la meilleure série de chacun.
+  html += `<p class="gb-sec">Ses dernières séances</p>` + siennes.slice(0, 4).map(h => {
+    const r = resumeSeanceFil(h);
+    const exos = (h.exercices || []).filter(e => e && Array.isArray(e.series) && e.series.some(x => x && x.fait)).map(e => {
+      const faites = e.series.filter(x => x && x.fait).length;
+      return `<li><span>${escapeHtml(nomExo(e.exerciceId, e.nom))}</span><small>${escapeHtml(meilleureSerieTexte(e, h))}</small><em>${faites} série${faites > 1 ? 's' : ''}</em></li>`;
+    });
+    const infos = [dateRelativeFil(h.date), r.duree ? r.duree + ' min' : '', r.series + ' série' + (r.series > 1 ? 's' : ''), r.volume ? tonnes(r.volume) : ''].filter(Boolean).join(' · ');
+    return `<div class="gb-carte gseance"><div class="gseance-t"><b>${escapeHtml(r.titre)}</b>${recordSeanceGymbro(pseudo, h) ? '<span class="grec">🏆 Record</span>' : ''}</div><small>${escapeHtml(infos)}</small>
+      <ul>${exos.slice(0, 5).join('')}</ul>${exos.length > 5 ? `<p class="gplus-note">+ ${exos.length - 5} exercice${exos.length > 6 ? 's' : ''}</p>` : ''}</div>`;
+  }).join('');
+  return html;
 }
 async function comparerGymbro(pseudo) {
   directVue = null;
@@ -16122,46 +16272,7 @@ async function comparerGymbro(pseudo) {
     c.innerHTML = html + `<p class="note gb-vide-note">${qui} n'a aucune séance partagée sur les 90 derniers jours (ou a désactivé le partage).</p>` + actionLien + moderationGymbroHTML(pseudo);
     return;
   }
-  // 30 derniers jours, colonne par colonne : le meilleur des deux en gras.
-  const a = statsPeriodeMuscu(miennes, 30), b = statsPeriodeMuscu(siennes, 30);
-  const tonnes = v => v >= 1000 ? [(v / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }), 't'] : [v.toLocaleString('fr-FR'), 'kg'];
-  const vs = (lib, x, y, fmt) => {
-    const [vx, ux] = fmt ? fmt(x) : [x.toLocaleString('fr-FR'), ''], [vy, uy] = fmt ? fmt(y) : [y.toLocaleString('fr-FR'), ''];
-    return `<div class="gvs-l"><b class="${x > y ? 'gagne' : ''}">${vx}${ux ? `<small>${ux}</small>` : ''}</b><span>${lib}</span><b class="${y > x ? 'gagne' : ''}">${vy}${uy ? `<small>${uy}</small>` : ''}</b></div>`;
-  };
-  html += `<p class="gb-sec">30 derniers jours</p><div class="gb-carte">
-    <div class="gvs-tete"><span>Toi</span><span></span><span>${escapeHtml(lui)}</span></div>
-    ${vs('Séances', a.seances, b.seances)}${vs('Séries', a.series, b.series)}${vs('Volume', a.volume, b.volume, tonnes)}</div>`;
-
-  // Exercices en commun : meilleur 1RM estimé de chacun sur 90 jours, en duel.
-  const idsMoi = new Set(miennes.flatMap(h => h.exercices.filter(e => e.series.some(s => s.fait)).map(e => e.exerciceId)));
-  const idsLui = new Set(siennes.flatMap(h => h.exercices.filter(e => Array.isArray(e.series) && e.series.some(s => s && s.fait)).map(e => e.exerciceId)));
-  const communs = [...idsMoi].filter(id => idsLui.has(id));
-  const nomExo = (id, hist) => { const exo = trouverExercice(id); if (exo) return libelleExercice(exo); for (const h of hist) { const e = h.exercices.find(x => x.exerciceId === id); if (e && e.nom) return String(e.nom).slice(0, 60); } return 'Exercice'; };
-  const lignes = communs.map(id => ({ id, moi: meilleur1RM(id, miennes), lui: meilleur1RM(id, siennes) }))
-    .filter(o => o.moi && o.lui && o.lui.valeur < 2000)
-    .sort((x, y) => (y.moi.valeur + y.lui.valeur) - (x.moi.valeur + x.lui.valeur)).slice(0, 8);
-  html += `<p class="gb-sec">Exercices en commun · 1RM estimé</p>`;
-  if (lignes.length) {
-    html += `<div class="gb-carte"><div class="gduel-leg"><span><i class="g1"></i>Toi</span><span><i class="g2"></i>${escapeHtml(lui)}</span></div>` + lignes.map(o => {
-      const x = Math.round(o.moi.valeur), y = Math.round(o.lui.valeur), part = Math.round(100 * x / ((x + y) || 1));
-      const exo = trouverExercice(o.id), aPart = mesureExercice(exo).aPart;
-      const dit = (b, v) => aPart ? escapeHtml(texteSerie(exo, b.poids, b.reps)) : nombreFr(v) + ' kg';
-      return `<div class="gexo"><b>${escapeHtml(nomExo(o.id, siennes))}</b>
-        <div class="gduel" role="img" aria-label="Toi ${dit(o.moi, x)}, ${escapeHtml(lui)} ${dit(o.lui, y)}"><span class="g1" style="width:${part}%"></span><span class="g2" style="width:${100 - part}%"></span></div>
-        <div class="gduel-l"><span class="${x > y ? 'gagne' : ''}">${dit(o.moi, x)}</span><span class="${y > x ? 'gagne' : ''}">${dit(o.lui, y)}</span></div></div>`;
-    }).join('') + '</div>';
-  } else {
-    html += '<p class="note gb-vide-note">Aucun exercice en commun sur les 90 derniers jours.</p>';
-  }
-
-  html += `<p class="gb-sec">Dernières séances de ${escapeHtml(lui)}</p><div class="gb-carte gliste">` + siennes.slice(0, 8).map(h => {
-    const r = resumeSeanceFil(h);
-    const top = h.exercices.map(e => ({ e, b: meilleur1RM(e.exerciceId, [h]) })).filter(o => o.b && Number(o.b.poids) > 0 && Number(o.b.poids) < 1000 && !mesureExercice(trouverExercice(o.e.exerciceId)).aPart).sort((x, y) => y.b.valeur - x.b.valeur)[0];
-    const [v, u] = tonnes(r.volume);
-    return `<div class="gli"><div><b>${escapeHtml(r.titre)}</b><small>${escapeHtml(dateRelativeFil(h.date))} · ${r.series} série${r.series > 1 ? 's' : ''}${r.volume ? ' · ' + v + ' ' + u : ''}</small></div>
-      ${top ? `<span class="gli-top">${escapeHtml(nomExo(top.e.exerciceId, [h]))}<b>${poidsFr(Number(top.b.poids))} kg × ${Math.round(Number(top.b.reps))}</b></span>` : ''}</div>`;
-  }).join('') + '</div>' + actionLien + moderationGymbroHTML(pseudo);
+  html += ficheGymbroHTML(pseudo, siennes, miennes) + actionLien + moderationGymbroHTML(pseudo);
   c.innerHTML = html;
 }
 /* Signaler, bloquer (exigés par Apple pour tout contenu entre personnes) :
@@ -26643,7 +26754,7 @@ function defisHTML() {
   const auj = todayStr();
   const liste = invitationsDefis().concat(defisGymbros.filter(d => d.monStatut === 'accepte' && d.fin >= auj), defisGymbros.filter(d => d.monStatut === 'accepte' && d.fin < auj).slice(0, 3));
   return `<div class="gdfs"><div class="gdfs-t"><h4>Défis</h4><button type="button" class="gbtn gbtn--ok" onclick="ouvrirNouveauDefi()">Lancer un défi</button></div>
-    ${liste.map(carteDefiHTML).join('') || `<p class="gdfs-vide">Un exercice, 7 à 30 jours, la charge, les répétitions ou le tonnage : vos séances font le classement, en direct. Le premier gagne un badge.</p>`}</div>`;
+    ${liste.map(carteDefiHTML).join('') || `<p class="gdfs-vide">Un exercice, 7 à 30 jours : vos séances font le classement en direct, le premier gagne un badge.</p>`}</div>`;
 }
 // Fenêtre « Lancer un défi ».
 // Proposés après les miens : les grands classiques du défi.
