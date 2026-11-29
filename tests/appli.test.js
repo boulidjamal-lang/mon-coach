@@ -10095,3 +10095,24 @@ test("fiche d'un gymbro : qui mène cette semaine, régularité sur 8 semaines, 
   assert.ok(r.ecart.every(x => /^−\d+ kg$/.test(x)), 'écart en kg : ' + r.ecart);
   assert.ok(r.exos.includes('Développé couché avec barre'));
 }));
+
+test("app iPhone : une fenêtre ouverte gèle la page derrière (le clavier ne la fait plus défiler) et le défilement natif est coupé puis rendu", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const appels = [];
+    window.AppNatif = undefined;
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    document.documentElement.classList.add('app-ios');
+    allerA('seance'); choisirModeSeance('cardio'); renderApp();
+    document.body.style.minHeight = '4000px';
+    window.scrollTo(0, 300); await attendre(50);
+    ouvrirModal('modal-cardio', true); await attendre(50);
+    // L'iPhone fait défiler la page pour montrer le champ touché :
+    window.scrollTo(0, 700); await attendre(80);
+    const pendant = window.scrollY;
+    fermerModal('modal-cardio'); await attendre(50);
+    window.scrollTo(0, 900); await attendre(80);
+    return { pendant, apres: window.scrollY };
+  });
+  assert.equal(r.pendant, 300, 'la page reste où elle était tant que la fenêtre est ouverte');
+  assert.equal(r.apres, 900, 'fenêtre fermée, la page défile de nouveau');
+}));
