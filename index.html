@@ -31355,6 +31355,8 @@ function majDefilementCouche() {
   const ouvert = document.body.classList.contains('couche-ouverte');
   if (ouvert === (defilementGele !== null)) return;
   defilementGele = ouvert ? window.scrollY : null;
+  // L'iPhone annule aussi, avant de l'afficher, tout décalage de la vue (sans saut visible).
+  appelNatif('Onglets', 'gelerDefilement', { actif: ouvert });
 }
 if (typeof MutationObserver === 'function') new MutationObserver(majDefilementCouche).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 window.addEventListener('scroll', () => {
