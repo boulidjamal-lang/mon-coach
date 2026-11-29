@@ -31280,10 +31280,17 @@ window.addEventListener('click', (e) => {
    navigateurs mobiles) referme déjà la modale/feuille visée. On empêche
    ensuite le click de synthèse qui suivrait, pour ne pas taper "à travers"
    sur ce qu'il y a derrière une fois la modale masquée. */
+/* Seul un toucher qui a COMMENCÉ sur le fond le referme. Une fenêtre
+   ouverte par la fin d'un geste (glisser « Remplacer » : elle s'ouvre au
+   relâchement) recevait sinon ce même relâchement sur son fond, et se
+   refermait aussitôt : le glissement semblait ne rien faire. */
+let debutToucherSur = null;
+window.addEventListener('touchstart', (e) => { debutToucherSur = e.target; }, { capture: true, passive: true });
 window.addEventListener('touchend', (e) => {
   const t = e.changedTouches && e.changedTouches[0];
   if (!t) return;
   const cible = document.elementFromPoint(t.clientX, t.clientY);
+  if (cible !== debutToucherSur) return;
   if (fermerBackdropSiCible(cible)) e.preventDefault();
 }, { passive: false });
 
