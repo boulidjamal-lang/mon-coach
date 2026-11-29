@@ -31504,15 +31504,15 @@ document.addEventListener('focusin', e => {
 /* Fenêtre ouverte : la page derrière ne défile plus du tout. Au toucher d'un
    champ, l'iPhone faisait défiler toute la page pour le montrer au-dessus du
    clavier, alors que la fenêtre y monte déjà d'elle-même : elle montait deux
-   fois, sortait de l'écran puis revenait. Le défilement de la vue est coupé
-   le temps de la fenêtre (les fenêtres gardent le leur), et tout décalage de
-   la page est aussitôt annulé. */
+   fois, sortait de l'écran puis revenait. Tout décalage de la page est
+   aussitôt annulé. (Pas de Keyboard.setScroll : sur iOS, il remplace le
+   délégué interne de la vue web puis l'efface, et l'appli ne répondait
+   plus à aucun toucher.) */
 let defilementGele = null;
 function majDefilementCouche() {
   const ouvert = document.body.classList.contains('couche-ouverte');
   if (ouvert === (defilementGele !== null)) return;
   defilementGele = ouvert ? window.scrollY : null;
-  appelNatif('Keyboard', 'setScroll', { isDisabled: ouvert });
 }
 if (typeof MutationObserver === 'function') new MutationObserver(majDefilementCouche).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 window.addEventListener('scroll', () => {

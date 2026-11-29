@@ -10427,3 +10427,8 @@ test("app iPhone : le clavier ne rétrécit ni ne déplace la fenêtre cardio ; 
   assert.ok(r.bas <= r.clavier && r.haut >= 0, `le champ est au-dessus du clavier (${Math.round(r.haut)}–${Math.round(r.bas)}, clavier à ${r.clavier})`);
   assert.ok(r.bouge < 2 && r.taille < 2, `la fenêtre ne bouge ni ne rétrécit (déplacement ${Math.round(r.bouge)}, taille ${Math.round(r.taille)})`);
 }));
+
+test("app iPhone : ouvrir une fenêtre n'appelle jamais Keyboard.setScroll (il cassait les touchers de toute l'appli sur iOS)", () => {
+  const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
+  assert.ok(!/['"]Keyboard['"]\s*,\s*['"]setScroll['"]/.test(html) && !/Keyboard\.setScroll\(/.test(html));
+});
