@@ -121,7 +121,7 @@
       // oublie les choix enregistrés.
       ['anqaa_style', 'elite_densite', 'elite_couleurs_perso_v1'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
       var mtc = document.getElementById('meta-theme-color');
-      if (mtc) mtc.setAttribute('content', t === 'dark' ? '#0a0a0b' : '#f2f2f4');
+      if (mtc) mtc.setAttribute('content', t === 'dark' ? '#0c0e13' : '#f2f2f4');
       // Pareil pour le manifest (ses propres background_color/theme_color,
       // lus par le système au lancement d'une icône ajoutée à l'écran
       // d'accueil) : le remettre à jour ici aussi, pas seulement au bascule
@@ -132,7 +132,7 @@
       var mManifest = lienManifest && /^data:application\/manifest\+json;base64,(.+)$/.exec(lienManifest.getAttribute('href') || '');
       if (mManifest) {
         var manifeste = JSON.parse(decodeURIComponent(escape(atob(mManifest[1]))));
-        var couleur = t === 'dark' ? '#0a0a0b' : '#f2f2f4';
+        var couleur = t === 'dark' ? '#0c0e13' : '#f2f2f4';
         manifeste.background_color = couleur;
         manifeste.theme_color = couleur;
         lienManifest.setAttribute('href', 'data:application/manifest+json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(manifeste)))));
@@ -4244,7 +4244,7 @@ function habitudesSeance() {
     res.pause = passees[passees.length - 1] < shiftDate(auj, -PREVUES_PAUSE_JOURS);
     if (duree >= 14 && !res.pause) {
       const occ = [0, 0, 0, 0, 0, 0, 0], faits = [0, 0, 0, 0, 0, 0, 0];
-      for (let d = debut; d < auj; d = shiftDate(d, 1)) {
+      for (let d = debut, g = 0; d < auj && g++ < 4000; d = shiftDate(d, 1)) {
         const w = dateLocale(d).getDay();
         occ[w]++;
         if (dates.has(d)) faits[w]++;
@@ -4611,7 +4611,7 @@ function correctionMaintenance(dateStr) {
   if (debut < limite) debut = limite;
   // On reprend à la dernière semaine déjà calculée, s'il y en a une.
   let prec = 0, ref = null, w = debut;
-  for (let k = shiftDate(lundi, -7); k >= debut; k = shiftDate(k, -7)) {
+  for (let k = shiftDate(lundi, -7), g = 0; k >= debut && g++ < 600; k = shiftDate(k, -7)) {
     if (memo.has(k)) { const m = memo.get(k); prec = m ? m.kcal : 0; ref = m ? m.ref : null; w = shiftDate(k, 7); break; }
   }
   const parJour = new Map();
@@ -4995,7 +4995,7 @@ function renderSemaine() {
     // inactifs : la rangée n'est plus à moitié vide à droite d'aujourd'hui.
     const dimanche = shiftDate(auj, (7 - dateLocale(auj).getDay()) % 7);
     const fin = dimanche > shiftDate(auj, 3) ? dimanche : shiftDate(auj, 3);
-    for (let d = debut; d <= fin; d = shiftDate(d, 1)) jours.push(d);
+    for (let d = debut, g = 0; d <= fin && g++ < 4000; d = shiftDate(d, 1)) jours.push(d);
     const marge = '<span class="semaine-marge" aria-hidden="true"></span>'.repeat(3);
     c.innerHTML = marge + jours.map(d => d > auj
       ? `<button type="button" class="semaine-jour futur" data-date="${d}" disabled aria-disabled="true" tabindex="-1" aria-hidden="true">
@@ -5756,7 +5756,7 @@ function seancesCardio() {
    rattrape pas en mangeant plus. */
 function repriseSemaineKcal(dateStr, cible, plancher) {
   let surplus = 0;
-  for (let d = lundiDe(dateStr); d < dateStr; d = shiftDate(d, 1)) {
+  for (let d = lundiDe(dateStr), g = 0; d < dateStr && g++ < 7; d = shiftDate(d, 1)) {
     if (!appData[d]) continue;
     const jour = getDay(d), mange = sumMeals(jour).kcal, base = computeTargets(jour, d, { sansSemaine: true }).target;
     if (!(base > 0) || mange < base * 0.6) continue;
@@ -7726,6 +7726,68 @@ function majCoucheOuverte() {
   // Une astuce retenue par la fenêtre peut maintenant s'afficher.
   if (!ouvert && typeof afficherAstuce === 'function' && typeof ecranActif !== 'undefined') afficherAstuce();
 }
+
+/* Blocages. « couche-ouverte » fige le défilement et cache la barre
+   d'onglets : restée posée sans fenêtre visible, l'appli paraît gelée et
+   il fallait la relancer. Elle est levée d'elle-même au premier toucher
+   (et au retour dans l'appli), et notée. Un pouls enregistré toutes les
+   2 s signale aussi, au lancement suivant, une appli arrêtée au premier
+   plan (fil JavaScript bloqué, ou plantage), avec les derniers touchers. */
+const dernieresActions = [];
+function decrireCible(el) {
+  if (!el || !el.closest) return '?';
+  const b = el.closest('button, [onclick], a, input, select, label, .meal-card') || el;
+  const txt = (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 28);
+  return (b.id ? '#' + b.id : b.tagName.toLowerCase() + (b.classList[0] ? '.' + b.classList[0] : '')) + (txt ? ' « ' + txt + ' »' : '');
+}
+function couchesOuvertes() { return [...document.querySelectorAll('.modal.show, .feuille.show')].map(el => el.id || el.className).join(', '); }
+function verifierVerrouOrphelin() {
+  if (!document.body || !document.body.classList.contains('couche-ouverte')) return false;
+  const pe = document.getElementById('courbe-plein-ecran');
+  if (pe && !pe.classList.contains('hidden')) return false;
+  const ouvertes = [...document.querySelectorAll('.modal.show, .feuille.show')];
+  const visible = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  if (ouvertes.some(visible)) return false;
+  const detail = 'couches : ' + (couchesOuvertes() || 'aucune') + ' ; derniers touchers : ' + dernieresActions.join(' › ');
+  ouvertes.forEach(el => el.classList.remove('show'));
+  document.body.classList.remove('couche-ouverte');
+  noterErreur('verrou', 'Écran verrouillé sans fenêtre visible (levé tout seul)', detail);
+  return true;
+}
+(function surveillerBlocages() {
+  const CLE = 'anqa_pouls';
+  let precedent = null;
+  try { precedent = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch (e) {}
+  if (precedent && precedent.avant) setTimeout(() => noterErreur('blocage', "L'appli s'est arrêtée au premier plan (gel ou plantage)",
+    `dernier signe de vie ${new Date(precedent.t).toISOString()} sur ${precedent.ecran || '?'} ; couches : ${precedent.couches || 'aucune'}${precedent.verrou ? ' (verrou posé)' : ''} ; derniers touchers : ${(precedent.actions || []).join(' › ')}`), 8000);
+  const battre = avant => {
+    try { localStorage.setItem(CLE, JSON.stringify({ t: Date.now(), avant, ecran: typeof ecranActif !== 'undefined' ? ecranActif : '', actions: dernieresActions,
+      couches: couchesOuvertes(), verrou: !!(document.body && document.body.classList.contains('couche-ouverte')) })); } catch (e) {}
+  };
+  document.addEventListener('pointerdown', e => {
+    dernieresActions.push((typeof ecranActif !== 'undefined' ? ecranActif : '') + ' ' + decrireCible(e.target));
+    if (dernieresActions.length > 8) dernieresActions.shift();
+  }, true);
+  document.addEventListener('touchstart', verifierVerrouOrphelin, { capture: true, passive: true });
+  let dernier = Date.now();
+  setInterval(() => {
+    const t = Date.now();
+    if (document.visibilityState === 'visible' && t - dernier > 5000)
+      noterErreur('lenteur', `L'appli est restée figée ${Math.round((t - dernier) / 1000)} s`, 'derniers touchers : ' + dernieresActions.join(' › '));
+    dernier = t;
+    battre(document.visibilityState === 'visible');
+  }, 2000);
+  document.addEventListener('visibilitychange', () => {
+    dernier = Date.now();
+    battre(document.visibilityState === 'visible');
+    if (document.visibilityState === 'visible') {
+      verifierVerrouOrphelin();
+      // La barre d'onglets native est redemandée telle qu'elle doit être.
+      if (typeof majOngletsNatifs === 'function') { ongletsNatifsVisibles = null; majOngletsNatifs(); }
+    }
+  });
+  window.addEventListener('pagehide', () => battre(false));
+})();
 
 /* =====================================================================
    INSTALLATION SUR L'ÉCRAN D'ACCUEIL (PWA)
@@ -12041,7 +12103,7 @@ function majManifestTheme(t) {
   if (!m) return;
   try {
     const manifeste = JSON.parse(base64VersTexte(m[1]));
-    const couleur = t === 'dark' ? '#0a0a0b' : '#f2f2f4';
+    const couleur = t === 'dark' ? '#0c0e13' : '#f2f2f4';
     manifeste.background_color = couleur;
     manifeste.theme_color = couleur;
     lien.setAttribute('href', 'data:application/manifest+json;base64,' + texteVersBase64(JSON.stringify(manifeste)));
@@ -12058,7 +12120,7 @@ function appliquerTheme(choix) {
   // query CSS sur la balise <meta> ; elle suit maintenant ce même choix
   // explicite, pour ne plus jamais désynchroniser barre et contenu.
   const mtc = document.getElementById('meta-theme-color');
-  if (mtc) mtc.setAttribute('content', t === 'dark' ? '#0a0a0b' : '#f2f2f4');
+  if (mtc) mtc.setAttribute('content', t === 'dark' ? '#0c0e13' : '#f2f2f4');
   appelNatif('StatusBar', 'setStyle', { style: t === 'dark' ? 'DARK' : 'LIGHT' });
   majManifestTheme(t);
   majSegment('segment-theme', ['light', 'dark', 'auto'], pref);
@@ -22771,8 +22833,21 @@ function suivreReordre(y) {
     z.style.transform = d ? `translateY(${d}px)` : '';
   });
 }
+/* Filet : si la liste est redessinée pendant le déplacement (synchro, chrono),
+   le relâchement part de l'élément retiré et n'arrive plus à la liste ; le
+   déplacement restait alors « en cours » pour toujours, la liste ne défilait
+   plus et le défilement automatique continuait seul. Le relâchement est donc
+   aussi écouté sur tout le document, et un nouveau toucher clôt un
+   déplacement resté ouvert. */
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, e => {
+  if (reordreEnCours && e.pointerId === reordreEnCours.pointerId) terminerReordre(t === 'pointerup' && document.body.contains(reordreEnCours.c));
+}, true));
+document.addEventListener('touchstart', e => {
+  if (reordreEnCours && e.touches && e.touches.length === 1) { noterErreur('verrou', 'Déplacement d’exercice resté ouvert (clos au toucher suivant)', dernieresActions.join(' › ')); terminerReordre(false); }
+}, { capture: true, passive: true });
 function terminerReordre(poser) {
   const st = reordreEnCours;
+  if (!st) return;
   reordreEnCours = null;
   if (st.boucle) cancelAnimationFrame(st.boucle);
   reordreVientDeFinir = true;
@@ -25892,7 +25967,7 @@ function statsJoursSaison(s, fin) {
   // Pris sur aujourd'hui tel quel, une séance ajoutée relevait le seuil de
   // toute la saison, et des journées déjà notées perdaient leur XP.
   const cible = Number(computeTargets({ meals: {}, workouts: [], steps: 0 }, auj, { sansSemaine: true }).target) || 2000;
-  for (let d = s.debut; d <= fin; d = shiftDate(d, 1)) {
+  for (let d = s.debut, g = 0; d <= fin && g++ < 4000; d = shiftDate(d, 1)) {
     const j = appData[d];
     if (!j) continue;
     const eau = Number(j.eauMl) || 0, notee = !!j.meals && sumMeals(j).kcal >= cible * 0.6, pesee = Number(j.weight) > 0;
@@ -25937,7 +26012,7 @@ function passeSaison(s) {
       if (j.pesee) detail.pesee += XP_GAINS.pesee;
     });
     const lundiAuj = lundiDe(auj);
-    for (let l = lundiDe(s.debut); l <= fin; l = shiftDate(l, 7)) {
+    for (let l = lundiDe(s.debut), g = 0; l <= fin && g++ < 600; l = shiftDate(l, 7)) {
       const d = defisSemaine(l, st, s, fin);
       detail.defiSemaine += d.filter(x => x.ok).length * XP_GAINS.defiSemaine;
       if (l === lundiAuj) semaine = d;
@@ -26167,7 +26242,7 @@ function bilanSaisonHTML(s, nouvelle) {
   const p = passeSaison(s), d = p.detail, auj = todayStr(), enCours = s.debut <= auj && auj <= s.fin;
   const fin = enCours ? auj : s.fin;
   let semaines = 0;
-  for (let l = lundiDe(s.debut); l <= fin; l = shiftDate(l, 7)) semaines++;
+  for (let l = lundiDe(s.debut), g = 0; l <= fin && g++ < 600; l = shiftDate(l, 7)) semaines++;
   const n = cle => Math.round((d[cle] || 0) / XP_GAINS[cle]);
   const pl = (v, mot) => mot + (v > 1 ? 's' : '');
   const chiffres = [

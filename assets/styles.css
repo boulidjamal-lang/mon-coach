@@ -4222,7 +4222,7 @@ html.app-ios.page-defilee:not(.spl-actif) .bord-haut { opacity: 1; }
    basse) : le sombre est plus marqué en valeur pour paraître pareil à
    l’œil. Les deux réglages sont côte à côte. */
 html.app-ios:root[data-theme="light"] { --grille: rgba(0,0,0,.025); }
-html.app-ios:root[data-theme="dark"] { --grille: rgba(255,255,255,.065); }
+html.app-ios:root[data-theme="dark"] { --grille: rgba(160,180,220,.045); }
 /* App iPhone : pas de sélection de texte ni de loupe au toucher long
    sur l'interface, comme dans une app ; les champs restent sélectionnables. */
 html.app-ios body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -4433,11 +4433,11 @@ html:root, html:root[data-theme="light"] {
   --corps-cible: #db2777; --corps-neutre: #d4d4da; --corps-contour: #e8e8ec; --record: #a16207;
 }
 html:root[data-theme="dark"] {
-  --bg: #0a0a0b;
-  --s1: #161618; --s2: #222225; --s3: #2e2e33; --s-fen: #1c1c1f;
-  --ligne: rgba(255,255,255,.075);
-  --text: #f5f5f7; --text-muted: #9b9ba2; --t3: #62626a;
-  --inv: #f5f5f7; --sur-inv: #0a0a0b;
+  --bg: #0c0e13;
+  --s1: #171a21; --s2: #21252e; --s3: #2c313c; --s-fen: #1b1f27;
+  --ligne: rgba(150,165,195,.12);
+  --text: #eef1f6; --text-muted: #98a1b0; --t3: #5f6775;
+  --inv: #eef1f6; --sur-inv: #0c0e13;
   --protein: #ff6b5e; --carbs: #f5b53d; --fat: #9b93ff; --eau: #5ac8fa;
   --ok: #32d74b; --alerte: #ff453a; --attention: #ff9f0a;
   --ok-t: #32d74b; --alerte-t: #ff6961; --attention-t: #ffb340;
@@ -4445,7 +4445,7 @@ html:root[data-theme="dark"] {
   --ombre-carte: inset 0 0 0 1px var(--ligne);
   --ombre-haute: 0 18px 44px -16px rgba(0,0,0,.8);
   --grille: rgba(255,255,255,.022);
-  --corps-cible: #f472b6; --corps-neutre: #2e2e33; --corps-contour: #1c1c1f; --record: #f5b83d;
+  --corps-cible: #f472b6; --corps-neutre: #2c313c; --corps-contour: #171a21; --record: #f5b83d;
 }
 
 /* Une seule police ; chiffres alignés. Le code (Administration) reste en chasse fixe. */
@@ -4994,12 +4994,14 @@ html.app-ios:root, html.app-ios:root[data-theme="light"] {
   --ombre-carte: none; --ios-accent: #d6246e; --ios-remplir: rgba(120,120,128,.14); --ios-verre: rgba(255,255,255,.86);
   --ios-voile: rgba(0,0,0,.26);
 }
+/* Sombre « ardoise » : un noir bleuté plutôt que le noir pur, des cartes
+   qui se détachent par paliers, un blanc adouci pour le texte. */
 html.app-ios:root[data-theme="dark"] {
-  --bg: #000000; --s1: #1c1c1e; --s2: #2c2c2e; --s3: #3a3a3c; --s-fen: #1c1c1e;
-  --ligne: rgba(84,84,88,.55); --text: #ffffff; --inv: #ffffff; --sur-inv: #000000; --t3: rgba(235,235,245,.32);
+  --bg: #0c0e13; --s1: #171a21; --s2: #21252e; --s3: #2c313c; --s-fen: #171a21;
+  --ligne: rgba(150,165,195,.14); --text: #eef1f6; --inv: #eef1f6; --sur-inv: #0c0e13; --text-muted: #98a1b0; --t3: rgba(200,212,235,.34);
   --ok: #30d158; --alerte: #ff453a; --attention: #ff9f0a; --ok-t: #30d158; --alerte-t: #ff6961; --attention-t: #ffb340;
-  --ombre-carte: none; --ios-accent: #ff6aa9; --ios-remplir: rgba(120,120,128,.3); --ios-verre: rgba(30,30,32,.86);
-  --ios-voile: rgba(0,0,0,.5); --corps-contour: #000000;
+  --ombre-carte: none; --ios-accent: #ff7eb3; --ios-remplir: rgba(140,155,185,.18); --ios-verre: rgba(23,26,33,.86);
+  --ios-voile: rgba(0,0,0,.5); --corps-neutre: #2c313c; --corps-contour: #0c0e13;
 }
 
 /* Typographie : l'interlettrage de SF Pro est celui du système (pas de
@@ -5080,7 +5082,7 @@ html.app-ios:root body :is(.btn, .pilule, .feuille-action, .action-tuile, .ligne
 
 /* Cartes : unies, sans ombre ni liseré. */
 html.app-ios:root[data-theme="dark"] body :is(.summary-card, .fitness-card, .analysis-card, .meal-card, .bloc-verre, .carte-stats, .cle, .niveau, .cg, .carte-badges, .carte-objectifs, .carte-saison, .carte-saison-cl,
-  .carte-liste, .session-exo-bloc, .exo-en-programme, .verre, .action-tuile, .coach-carte, .sdj, .pc, .pg-heros, .pg-tuile, .pg-carte, .pg-constat, .seance-heros) { box-shadow: none !important; }
+  .carte-liste, .session-exo-bloc, .exo-en-programme, .verre, .action-tuile, .coach-carte, .sdj, .pc, .pg-heros, .pg-tuile, .pg-carte, .pg-constat, .seance-heros) { box-shadow: inset 0 1px 0 rgba(255,255,255,.05) !important; }
 
 /* Fenêtres : feuilles qui montent du bas, décollées des bords, aux coins
    qui épousent ceux de l'écran ; seuls la recherche d'aliment (plein

@@ -6180,7 +6180,7 @@ test("barre d'onglets : l'icône de l'onglet actif garde tous ses traits (manche
   assert.deepEqual(r, { unites: 'userSpaceOnUse', actif: true, manche: true, trait: true });
 }));
 
-test('habillage sobre : accent noir (blanc en sombre), silhouettes en couleur avec les muscles travaillés en rose', () => avecAppli({ theme: 'light' }, async ({ page }) => {
+test('habillage sobre : accent noir (blanc adouci en sombre « ardoise »), silhouettes en couleur avec les muscles travaillés en rose', () => avecAppli({ theme: 'light' }, async ({ page }) => {
   const lire = () => page.evaluate(() => {
     const fill = el => el ? getComputedStyle(el).fill : null;
     const vise = sel => document.querySelector(`${sel} path[fill="var(--corps-cible)"]`);
@@ -6199,7 +6199,7 @@ test('habillage sobre : accent noir (blanc en sombre), silhouettes en couleur av
   await page.waitForTimeout(600);
   const sombre = await lire();
   assert.deepEqual(clair, { primaire: '#0b0b0c', sdj: 'rgb(219, 39, 119)', programme: 'rgb(219, 39, 119)', neutre: 'rgb(212, 212, 218)' });
-  assert.deepEqual(sombre, { primaire: '#f5f5f7', sdj: 'rgb(244, 114, 182)', programme: 'rgb(244, 114, 182)', neutre: 'rgb(46, 46, 51)' });
+  assert.deepEqual(sombre, { primaire: '#eef1f6', sdj: 'rgb(244, 114, 182)', programme: 'rgb(244, 114, 182)', neutre: 'rgb(44, 49, 60)' });
 }));
 
 test("image de partage : noir et blanc quel que soit le thème (barres blanches sur fond noir, grille fine)", () => avecAppli({ theme: 'light' }, async ({ page }) => {
@@ -10006,4 +10006,29 @@ test("app iPhone : la fenêtre d'analyse IA ne remonte plus de toute la hauteur 
   });
   assert.ok(Math.max(...r.hauts) <= r.depart + 2, 'elle ne retombe pas : ' + r.hauts.map(Math.round).join(' '));
   assert.ok(r.depart - Math.min(...r.hauts) < 100, `elle bouge peu (avant : de toute la hauteur du clavier, 336 px) (${Math.round(r.depart)} → ${Math.round(Math.min(...r.hauts))})`);
+}));
+
+test("blocage : un verrou d'écran resté sans fenêtre visible se lève au premier toucher, est noté, et la barre d'onglets revient ; une vraie fenêtre ouverte le garde", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const notes = []; const orig = noterErreur; noterErreur = (t, m) => notes.push(t);
+    document.querySelectorAll('.modal.show').forEach(m => fermerModal(m.id)); fermerFeuilles();
+    const res = {};
+    ouvrirModal('ai-modal', true);
+    document.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
+    res.avecFenetre = document.body.classList.contains('couche-ouverte');
+    fermerModal('ai-modal');
+    // La fenêtre disparaît sans passer par fermerModal (cas à risque) :
+    document.body.classList.add('couche-ouverte');
+    const m = document.getElementById('ai-modal'); m.classList.add('show'); m.style.display = 'none';
+    document.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
+    res.leve = !document.body.classList.contains('couche-ouverte');
+    res.showRetire = !m.classList.contains('show');
+    m.style.display = '';
+    res.notes = notes.slice(); noterErreur = orig;
+    return res;
+  });
+  assert.equal(r.avecFenetre, true, 'une fenêtre visible garde le verrou');
+  assert.equal(r.leve, true, 'le verrou orphelin est levé');
+  assert.equal(r.showRetire, true);
+  assert.deepEqual(r.notes, ['verrou']);
 }));
