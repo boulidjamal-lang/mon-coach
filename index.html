@@ -2458,8 +2458,9 @@
     <div class="input-group" style="margin-bottom: 16px;">
       <label for="manual-barcode-input">Saisie manuelle (si la caméra bugue)</label>
       <div style="display: flex; gap: 8px;">
-        <input type="text" id="manual-barcode-input" placeholder="ex : 3017620422003" inputmode="numeric" style="flex: 1;">
-        <button class="btn-action btn-barcode" onclick="rechercherCodeBarreManuel()" style="min-width: 92px; flex: 0 0 auto;">Chercher</button>
+        <input type="text" id="manual-barcode-input" placeholder="ex : 3017620422003" inputmode="numeric" autocomplete="off" style="flex: 1;"
+               oninput="codeBarreSaisi()" onpaste="setTimeout(codeBarreSaisi, 0)">
+        <button class="btn-action btn-barcode" id="btn-code-manuel" onclick="actionCodeManuel()" style="min-width: 92px; flex: 0 0 auto;">Coller</button>
       </div>
     </div>
 
@@ -7897,7 +7898,9 @@ function ouvrirBarcode(mealId) {
   // au scan suivant, avant même que la recherche n'ait répondu.
   const lblUnite = document.getElementById('barcode-grams-unite');
   if (lblUnite) lblUnite.textContent = 'g ou ml';
-  ouvrirModal('barcode-modal');
+  dernierCodeCherche = '';
+  ouvrirModal('barcode-modal', true);   // pas de clavier : la caméra s'ouvre tout de suite
+  majBoutonCodeManuel();
   startScanner();
 }
 
@@ -9352,6 +9355,39 @@ async function startScanner() {
   }
 }
 
+/* Un code-barres complet (EAN-8, UPC-A 12, EAN-13, GTIN-14) dont la clé de
+   contrôle est juste : on peut chercher tout de suite, sans « Chercher ». */
+function codeBarreComplet(v) {
+  const c = String(v || '').replace(/\D/g, '');
+  if (![8, 12, 13, 14].includes(c.length)) return null;
+  const ch = c.split('').map(Number), cle = ch.pop();
+  const somme = ch.reverse().reduce((t, d, i) => t + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - somme % 10) % 10 === cle ? c : null;
+}
+let dernierCodeCherche = '';
+function majBoutonCodeManuel() {
+  const b = document.getElementById('btn-code-manuel'), i = document.getElementById('manual-barcode-input');
+  if (b && i) b.textContent = i.value.trim() ? 'Chercher' : 'Coller';
+}
+function codeBarreSaisi() {
+  const i = document.getElementById('manual-barcode-input');
+  majBoutonCodeManuel();
+  const code = i && codeBarreComplet(i.value);
+  if (code && code !== dernierCodeCherche) { dernierCodeCherche = code; i.value = code; i.blur(); rechercherCodeBarreManuel(); }
+}
+/* Champ vide : le bouton colle le presse-papiers (un toucher, puis la
+   confirmation d'iOS) et cherche aussitôt. Sinon : il cherche. */
+async function actionCodeManuel() {
+  const i = document.getElementById('manual-barcode-input');
+  if (i && !i.value.trim()) {
+    let texte = '';
+    try { texte = await navigator.clipboard.readText(); } catch (e) {}
+    const code = codeBarreComplet(texte) || String(texte || '').replace(/\D/g, '');
+    if (!code) { i.focus(); informer("Le presse-papiers ne contient pas de code-barres : tape-le, ou copie-le d'abord."); return; }
+    i.value = code; dernierCodeCherche = code; majBoutonCodeManuel();
+  }
+  rechercherCodeBarreManuel();
+}
 async function rechercherCodeBarreManuel() {
   const code = document.getElementById('manual-barcode-input').value.trim();
   if (!code) { alert('Veuillez entrer un code-barres valide.'); return; }

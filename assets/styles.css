@@ -5111,6 +5111,15 @@ html.app-ios body .feuille-contenu { max-height: min(85dvh, calc(100dvh - env(sa
    remontait depuis le bas, comme une nouvelle feuille qui s'ouvre. */
 html.app-ios body .feuille-contenu { transition: height .32s cubic-bezier(.32,.72,0,1), max-height .32s cubic-bezier(.32,.72,0,1); }
 html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content { transition: max-height .32s cubic-bezier(.32,.72,0,1); }
+/* Analyse IA et code-barres : courtes et posées en bas, elles remontaient de
+   toute la hauteur du clavier d'un coup (« la fenêtre se rouvre »). Comme la
+   feuille d'ajout, elles prennent presque tout l'écran : au clavier, seul le
+   bas rétrécit, le haut reste en place. Le résultat s'affiche dans la place libre. */
+html.app-ios body .modal:is(#ai-modal, #barcode-modal):not(#manual-modal):not(#modal-dialogue) .modal-content {
+  height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px)));
+  max-height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px - var(--clavier, 0px)));
+  overflow-y: auto; overscroll-behavior: contain;
+  transition: height .32s cubic-bezier(.32,.72,0,1), max-height .32s cubic-bezier(.32,.72,0,1); }
 /* Poignée : en haut de chaque feuille ; on la tire (ou l'en-tête) vers le bas pour fermer. */
 html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px;
   margin-left: -18px; border-radius: 99px; background: var(--t3); }
