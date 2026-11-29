@@ -6066,20 +6066,24 @@ test("app iPhone : verre liquide sur ce qui flotte (Musculation / Cardio, onglet
   assert.equal(theme.fond, 'rgba(0, 0, 0, 0)');
 }));
 
-test("app iPhone : clavier ouvert, la feuille remonte juste au-dessus (le champ reste visible) ; elle redescend quand il se ferme", () => avecAppli({ natif: true }, async ({ page }) => {
+test("app iPhone : clavier ouvert, une fenêtre courte grandit vers le haut, posée en bas, tout son contenu au-dessus du clavier ; elle reprend sa taille quand il se ferme", () => avecAppli({ natif: true }, async ({ page }) => {
   const clavier = h => page.evaluate(h => window.dispatchEvent(Object.assign(new Event(h ? 'keyboardWillShow' : 'keyboardWillHide'), { keyboardHeight: h })), h);
-  const ecart = sel => page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { bas: Math.round(window.innerHeight - r.bottom), haut: Math.round(r.top) }; }, sel);
+  const mesure = sel => page.evaluate(sel => { const c = document.querySelector(sel), r = c.getBoundingClientRect(), d = [...c.children].pop().getBoundingClientRect();
+    return { bas: Math.round(window.innerHeight - r.bottom), haut: Math.round(r.top), dernier: Math.round(window.innerHeight - d.bottom) }; }, sel);
   for (const [ouvrir, sel] of [["ouvrirModal('compte-modal')", '#compte-modal .modal-content'], ["ouvrirSaisieRapide('poids')", '#feuille-saisie-rapide .feuille-contenu']]) {
     await page.evaluate(f => { fermerFeuilles(); document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); (0, eval)(f); }, ouvrir);
     await page.waitForTimeout(700);
-    assert.ok((await ecart(sel)).bas <= 10, sel + ' posée en bas');
+    const avant = await mesure(sel);
+    assert.ok(avant.bas <= 10, sel + ' posée en bas');
     await clavier(336);
     await page.waitForTimeout(600);
-    const e = await ecart(sel);
-    assert.ok(Math.abs(e.bas - 344) <= 2 && e.haut >= 0, sel + ' au-dessus du clavier : ' + JSON.stringify(e));
+    const e = await mesure(sel);
+    assert.ok(e.bas <= 10, sel + ' reste posée en bas (elle ne remonte pas) : ' + JSON.stringify(e));
+    assert.ok(e.dernier >= 336 - 2 && e.haut >= 0, sel + ' son contenu passe au-dessus du clavier : ' + JSON.stringify(e));
     await clavier(0);
     await page.waitForTimeout(600);
-    assert.ok((await ecart(sel)).bas <= 10, sel + ' redescendue');
+    const apres = await mesure(sel);
+    assert.ok(Math.abs(apres.haut - avant.haut) <= 2, sel + ' reprend sa taille : ' + JSON.stringify(apres));
   }
 }));
 
@@ -9849,7 +9853,7 @@ test('atlas 3D : sans WebGL 2, aucun accès ; avec, la fenêtre s\'ouvre, anime 
   } finally { await nav.close(); }
 });
 
-test("app iPhone : quand le clavier s'ouvre ou se ferme, le haut de la feuille d'ajout ne saute pas (pas d'effet « nouvelle feuille »)", () => avecAppli({ animations: true }, async ({ page }) => {
+test("app iPhone : quand le clavier s'ouvre ou se ferme, la feuille d'ajout ne bouge pas (le clavier passe par-dessus son bas)", () => avecAppli({ animations: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     document.documentElement.classList.add('app-ios');
     ouvrirFeuilleRepas('lunch');
@@ -9863,10 +9867,8 @@ test("app iPhone : quand le clavier s'ouvre ou se ferme, le haut de la feuille d
     const descente = await suivre();
     return { depart, montee, descente };
   });
-  // Au clavier, la feuille ne descend jamais sous son point de départ ; à la fermeture, elle ne passe jamais au-dessus de l'écran.
-  assert.ok(Math.max(...r.montee) <= r.depart + 2, 'la feuille retombe avant de remonter : ' + r.montee.map(Math.round).join(' '));
-  assert.ok(Math.min(...r.descente) >= -2, 'la feuille sort par le haut : ' + r.descente.map(Math.round).join(' '));
-  assert.ok(r.montee[r.montee.length - 1] < r.depart, 'la feuille remonte au-dessus du clavier');
+  // Grande feuille : le clavier passe par-dessus son bas, elle ne bouge plus du tout.
+  assert.ok(r.montee.concat(r.descente).every(h => Math.abs(h - r.depart) <= 2), 'le haut de la feuille bouge : ' + r.montee.concat(r.descente).map(Math.round).join(' '));
 }));
 
 test("séance : un glissement arrivé au seuil remplace ou retire l'exercice même si l'iPhone le finit par « pointercancel »", () => avecAppli({}, async ({ page, dialogues }) => {
@@ -10115,4 +10117,28 @@ test("app iPhone : une fenêtre ouverte gèle la page derrière (le clavier ne l
   });
   assert.equal(r.pendant, 300, 'la page reste où elle était tant que la fenêtre est ouverte');
   assert.equal(r.apres, 900, 'fenêtre fermée, la page défile de nouveau');
+}));
+
+test("app iPhone : le clavier ne rétrécit ni ne déplace la fenêtre cardio ; le champ « Durée » vient juste au-dessus de lui et du bouton Enregistrer", () => avecAppli({ animations: true }, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    document.documentElement.classList.add('app-ios');
+    allerA('seance'); choisirModeSeance('cardio'); renderApp();
+    ouvrirCardio();
+    await attendre(500);
+    const champ = document.getElementById('cardio-duree');
+    const fen = document.querySelector('#modal-cardio .modal-content'), avant = fen.getBoundingClientRect();
+    champ.focus();
+    hauteurClavier(336);
+    window.dispatchEvent(new Event('keyboardDidShow'));
+    await attendre(700);
+    const a = champ.getBoundingClientRect(), bouton = document.querySelector('#modal-cardio .fen-enregistrer').getBoundingClientRect();
+    const apres = fen.getBoundingClientRect();
+    hauteurClavier(0);
+    return { bas: a.bottom, haut: a.top, bouton: bouton.top, clavier: innerHeight - 336, bouge: Math.abs(apres.top - avant.top), taille: Math.abs(apres.height - avant.height) };
+  });
+  assert.ok(r.bas <= r.bouton, `le champ (bas ${Math.round(r.bas)}) passe au-dessus du bouton (${Math.round(r.bouton)})`);
+  assert.ok(r.bas <= r.clavier && r.haut >= 0, `le champ est au-dessus du clavier (${Math.round(r.haut)}–${Math.round(r.bas)}, clavier à ${r.clavier})`);
+  assert.ok(r.bouge < 2 && r.taille < 2, `la fenêtre ne bouge ni ne rétrécit (déplacement ${Math.round(r.bouge)}, taille ${Math.round(r.taille)})`);
 }));
