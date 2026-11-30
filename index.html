@@ -2432,6 +2432,8 @@
 
     <button class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="analyserRepasGemini()"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 18V5" /><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" /><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5" /><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77" /><path d="M18 18a4 4 0 0 0 2-7.464" /><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517" /><path d="M6 18a4 4 0 0 1-2-7.464" /><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77" /></svg> Analyser</button>
 
+    <button type="button" id="ai-comparer" class="btn btn-secondaire hidden" style="width:100%; margin-top:8px;" onclick="comparerIA()">Comparer : Gemini, Apple (iPhone), Apple (serveur)</button>
+    <div id="ai-comparaison" class="ia-comp hidden"></div>
     <div id="ai-loader" class="loader hidden"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 18V5" /><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" /><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5" /><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77" /><path d="M18 18a4 4 0 0 0 2-7.464" /><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517" /><path d="M6 18a4 4 0 0 1-2-7.464" /><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77" /></svg> Détection des aliments…</div>
     <div id="error-display" class="error-box hidden"></div>
 
@@ -7950,6 +7952,9 @@ function ouvrirPhoto(mealId) {
   document.getElementById('ai-loader').classList.add('hidden');
   const desc = document.getElementById('ai-description');
   if (desc) desc.value = '';
+  const comp = document.getElementById('ai-comparaison');
+  if (comp) { comp.innerHTML = ''; comp.classList.add('hidden'); }
+  majBoutonComparerIA();
   ouvrirModal('ai-modal');
 }
 function ouvrirBarcode(mealId) {
@@ -10011,6 +10016,56 @@ function margeIA(v) {
 /* Photo, description, ou les deux : les deux champs sont maintenant
    indépendants (avant, seule une photo pouvait déclencher l'analyse — pas
    moyen de dire à l'IA ce qu'on a mangé quand on n'a pas de photo). */
+/* ESSAI : la même photo (et la même consigne) envoyée en même temps à Gemini
+   et aux deux modèles d'Apple Intelligence (celui de l'iPhone et celui des
+   serveurs privés d'Apple), pour comparer sur de vrais repas : aliments,
+   grammes, calories et temps de réponse. Seulement dans l'app iPhone, en
+   iOS 27, quand Apple Intelligence est disponible. */
+let etatIAApple = null;
+async function majBoutonComparerIA() {
+  const b = document.getElementById('ai-comparer');
+  if (!b) return;
+  b.classList.add('hidden');
+  if (!NATIF || !NATIF.IAApple) return;
+  try { etatIAApple = await NATIF.IAApple.etat(); } catch (e) { etatIAApple = null; }
+  if (etatIAApple && (etatIAApple.appareil || etatIAApple.serveur)) b.classList.remove('hidden');
+}
+function totalEstimationIA(texte) {
+  const data = combinerEstimationsIA([parseJsonObject(texte)]);
+  const aliments = data && Array.isArray(data.aliments) ? data.aliments : [];
+  const lignes = aliments.map(a => { const g = a.mesure ? a.mesure.grams : 100; return { nom: a.name || 'Aliment', g: Math.round(g), kcal: Math.round(g * (Number(a.kcal100) || 0) / 100) }; });
+  return { lignes, kcal: lignes.reduce((t, l) => t + l.kcal, 0) };
+}
+async function comparerIA() {
+  const file = document.getElementById('ai-file-input').files[0];
+  const desc = (document.getElementById('ai-description')?.value || '').trim();
+  const zone = document.getElementById('ai-comparaison');
+  if (!file && !desc) { showAiError('Ajoute une photo, une description, ou les deux.'); return; }
+  const prompt = (file ? (desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". " : '') + 'Analyse cette photo de repas. '
+    : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". ") + PROMPT_JSON_ALIMENTS;
+  const image = file ? await photoPourIA(file) : null;
+  const candidats = [['Gemini', null]];
+  if (etatIAApple && etatIAApple.appareil) candidats.push(['Apple · iPhone', 'appareil']);
+  if (etatIAApple && etatIAApple.serveur) candidats.push(['Apple · serveur', 'serveur']);
+  zone.classList.remove('hidden');
+  zone.innerHTML = candidats.map((c, i) => `<div class="ia-comp-col" id="ia-comp-${i}"><b>${escapeHtml(c[0])}</b><small>en cours…</small></div>`).join('');
+  await Promise.all(candidats.map(async ([nom, modele], i) => {
+    const col = document.getElementById('ia-comp-' + i), debut = performance.now();
+    try {
+      let texte;
+      if (!modele) texte = await geminiGenerate([{ text: prompt }].concat(image ? [{ inline_data: image }] : []), 'photo');
+      else texte = (await NATIF.IAApple.analyser({ prompt, image: image ? image.data : '', modele })).texte;
+      const s = ((performance.now() - debut) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+      const t = totalEstimationIA(texte);
+      col.innerHTML = `<b>${escapeHtml(nom)}</b><small>${s} s · ${t.lignes.length} aliment${t.lignes.length > 1 ? 's' : ''}</small><em>${nombreFr(t.kcal, 0)} kcal</em>`
+        + (t.lignes.length ? `<ul>${t.lignes.map(l => `<li><span>${escapeHtml(l.nom)}</span><small>${l.g} g · ${l.kcal} kcal</small></li>`).join('')}</ul>`
+          : `<p class="ia-comp-brut">Réponse illisible : ${escapeHtml(String(texte || '').slice(0, 160))}</p>`);
+    } catch (e) {
+      const s = ((performance.now() - debut) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+      col.innerHTML = `<b>${escapeHtml(nom)}</b><small>${s} s</small><p class="ia-comp-brut">Échec : ${escapeHtml(String((e && e.message) || e).slice(0, 160))}</p>`;
+    }
+  }));
+}
 async function analyserRepasGemini() {
   if (!iaDisponible()) { showAiError("L'IA n'est pas activée sur ton compte."); return; }
   const file = document.getElementById('ai-file-input').files[0];
