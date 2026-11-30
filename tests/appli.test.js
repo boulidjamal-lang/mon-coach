@@ -10366,7 +10366,8 @@ test("fiche d'un gymbro : qui mène cette semaine, régularité sur 8 semaines, 
       exercices: exos.map(ex => ({ exerciceId: ex.id, series: [{ poids, reps: 5, fait: true }, { poids, reps: 5, fait: true }] })) });
     const auj = todayStr();
     musculationHistorique = [seance(auj, 80, [bench, squat]), seance(decalerJours(auj, -9), 75, [bench])];
-    const siennes = [seance(auj, 100, [bench]), seance(decalerJours(auj, -2), 90, [bench, squat]), seance(decalerJours(auj, -20), 85, [bench, squat])];
+    // Deux séances aujourd'hui pour lui : il mène la semaine quel que soit le jour (même un lundi).
+    const siennes = [seance(auj, 100, [bench, squat]), Object.assign(seance(auj, 95, [bench]), { id: 'bis' }), seance(decalerJours(auj, -2), 90, [bench, squat]), seance(decalerJours(auj, -20), 85, [bench, squat])];
     sessionUtilisateur = { id: 'u', email: 'moi@exemple.fr' }; monPseudo = { pseudo: 'jamal' };
     gymbroLiensActifs = true; gymbroLiens = [{ pseudo: 'carl', sens: 'envoyee', statut: 'acceptee' }];
     supa = { rpc: async (nom) => nom === 'gymbro_seances' ? { data: siennes.map(d => ({ donnees: d })), error: null } : { data: [], error: null } };
@@ -10475,4 +10476,19 @@ test("ajout d'aliment : un code-barres collé dans la recherche principale cherc
   assert.equal(r.champCode, '3017620422003');
   assert.match(r.ligne, /Chercher le code-barres 30176204/);
   assert.match(r.placeholder, /code-barres/);
+}));
+
+test("analyse IA : la photo est réduite (1536 px au plus, JPEG) avant l'envoi", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 4032; c.height = 3024;
+    const x = c.getContext('2d'); for (let i = 0; i < 400; i++) { x.fillStyle = `hsl(${i * 7},70%,50%)`; x.fillRect((i * 97) % 4000, (i * 53) % 3000, 120, 90); }
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+    const fichier = new File([blob], 'repas.png', { type: 'image/png' });
+    const p = await photoPourIA(fichier);
+    const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.src = 'data:image/jpeg;base64,' + p.data; });
+    return { mime: p.mime_type, l: img.naturalWidth, h: img.naturalHeight, avant: blob.size, apres: Math.round(p.data.length * 3 / 4) };
+  });
+  assert.equal(r.mime, 'image/jpeg');
+  assert.equal(Math.max(r.l, r.h), 1536);
+  assert.ok(r.apres < r.avant, `plus légère (${r.avant} → ${r.apres} octets)`);
 }));

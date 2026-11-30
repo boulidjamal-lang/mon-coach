@@ -9926,6 +9926,26 @@ function previsualiserPhoto(event) {
   reader.readAsDataURL(file);
 }
 
+/* Photo envoyée à l'IA : réduite à 1536 px de côté au plus, en JPEG. Une
+   photo d'iPhone pèse plusieurs Mo : son envoi (en base64, par le serveur)
+   était la plus grosse part de l'attente, alors que l'IA la ramène de toute
+   façon à cette taille pour l'analyser. Illisible ici : envoyée telle quelle. */
+const IA_PHOTO_COTE = 1536;
+async function photoPourIA(file) {
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    URL.revokeObjectURL(url);
+    const k = Math.min(1, IA_PHOTO_COTE / Math.max(img.naturalWidth, img.naturalHeight));
+    if (!(img.naturalWidth > 0)) throw new Error('image vide');
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.82).split(',')[1];
+    if (data && data.length > 1000) return { mime_type: 'image/jpeg', data };
+  } catch (e) {}
+  return { mime_type: file.type || 'image/jpeg', data: await fichierVersBase64(file) };
+}
 function fichierVersBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -10015,7 +10035,7 @@ async function analyserRepasGemini() {
       prompt = "Aucune photo n'est fournie. Voici uniquement la description par l'utilisateur de ce qu'il/elle a mangé : \"" + desc.replace(/"/g, "'") + "\". A partir de cette seule description, estime les aliments et leurs quantités probables. " + PROMPT_JSON_ALIMENTS;
     }
     const parts = [{ text: prompt }];
-    if (file) parts.push({ inline_data: { mime_type: file.type || 'image/jpeg', data: await fichierVersBase64(file) } });
+    if (file) parts.push({ inline_data: await photoPourIA(file) });
 
     // Trois estimations en une seule demande ; on garde la médiane de chaque poids.
     const textes = await geminiCandidats(parts, 'photo', 3);
