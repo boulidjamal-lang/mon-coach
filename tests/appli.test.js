@@ -4074,6 +4074,30 @@ test("bêta : les fiches montrent la vidéo SmartWorkout (copie dans l'appli, so
   assert.equal(r.lienAdmin.inconnu, null);   // un lien SmartWorkout sans copie dans l'appli n'est jamais lu en ligne
 }));
 
+test("séance : aucune vidéo en boucle ni préchargée pour les exercices SmartWorkout ; cocher une série ne crée aucune balise vidéo (l'iPhone se figeait à chaque toucher)", () => avecAppli({ animations: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const ids = toutesLesExercices().filter(e => !e.perso && estVideoSmartWorkout(videoExercice(e))).slice(0, 4).map(e => e.id);
+    musculationProgrammes.push({ id: 'pvid', nom: 'Vidéos', exercices: ids.map(id => ({ exerciceId: id, series: [{ poids: 20, reps: 10 }, { poids: 20, reps: 10 }] })), maj: Date.now() });
+    const creees = [];
+    const creer = Document.prototype.createElement;
+    document.createElement = function (t, ...a) { if (String(t).toLowerCase() === 'video') creees.push(t); return creer.call(this, t, ...a); };
+    allerA('seance'); demarrerSeance('pvid');
+    await new Promise(ok => setTimeout(ok, 900));
+    const res = { exos: ids.length, videos: document.querySelectorAll('#session-exercices-container video').length,
+      apercus: document.querySelectorAll('#session-exercices-container .exo-ligne-vignette img.vignette-sw').length,
+      bouclesDifferees: document.querySelectorAll('#session-exercices-container img.vignette-differee').length,
+      prechargees: videosHDAttente.length + [...videosHD.keys()].filter(u => u.startsWith(SW_LOCAL)).length };
+    validerPaveSerie(0, 0); validerPaveSerie(0, 1);
+    await new Promise(ok => setTimeout(ok, 900));
+    res.videosApres = document.querySelectorAll('#session-exercices-container video').length;
+    res.creees = creees.length;
+    document.createElement = creer;
+    return res;
+  });
+  assert.equal(r.exos, 4);
+  assert.deepEqual([r.videos, r.apercus, r.bouclesDifferees, r.prechargees, r.videosApres, r.creees], [0, 4, 0, 0, 0, 0]);
+}));
+
 test("bêta : dans les listes, l'aperçu SmartWorkout s'anime (sa vidéo locale en boucle par-dessus, quatre au plus) ; image fixe en mouvement réduit", () => avecAppli({ animations: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const res = { html: medaillonExercice(trouverExercice('sw-crunch-avec-ramene-de-genoux')) };
