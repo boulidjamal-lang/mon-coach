@@ -10492,3 +10492,31 @@ test("analyse IA : la photo est réduite (1536 px au plus, JPEG) avant l'envoi",
   assert.equal(Math.max(r.l, r.h), 1536);
   assert.ok(r.apres < r.avant, `plus légère (${r.avant} → ${r.apres} octets)`);
 }));
+
+test("app iPhone : essai « Comparer » — la même photo part à Gemini et aux deux modèles Apple Intelligence, résultats côte à côte (aliments, grammes, kcal, temps)", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const json = (nom, g, k) => JSON.stringify({ type: 'aliment', aliments: [{ name: nom, grams: g, marge: 10, kcal100: k, p100: 1, c100: 1, f100: 1 }] });
+    window.__reponsesNatives['IAApple.etat'] = { appareil: true, serveur: true, vision: true };
+    const recu = [];
+    window.__reponsesNatives['IAApple.analyser'] = async a => { recu.push([a.modele, a.image.length > 100, /JSON/.test(a.prompt)]); return { texte: a.modele === 'appareil' ? json('Riz', 200, 130) : json('Riz basmati', 180, 120) }; };
+    geminiGenerate = async () => json('Riz blanc', 210, 130);
+    iaDisponible = () => true;
+    ouvrirPhoto('lunch');
+    await new Promise(ok => setTimeout(ok, 50));
+    const visible = !document.getElementById('ai-comparer').classList.contains('hidden');
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.getContext('2d').fillRect(0, 0, 30, 30);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'r.jpg', { type: 'image/jpeg' }));
+    document.getElementById('ai-file-input').files = dt.files;
+    await comparerIA();
+    const cols = [...document.querySelectorAll('#ai-comparaison .ia-comp-col')].map(e => e.textContent.replace(/\s+/g, ' ').trim());
+    return { visible, recu, cols };
+  });
+  assert.ok(r.visible, 'le bouton « Comparer » apparaît quand Apple Intelligence est là');
+  assert.deepEqual(r.recu.map(x => x[0]).sort(), ['appareil', 'serveur']);
+  assert.ok(r.recu.every(x => x[1] && x[2]), 'photo et consigne envoyées aux modèles Apple');
+  assert.equal(r.cols.length, 3);
+  assert.match(r.cols[0], /Gemini.*273 kcal.*Riz blanc/);
+  assert.match(r.cols[1], /Apple · iPhone.*260 kcal/);
+  assert.match(r.cols[2], /Apple · serveur.*216 kcal/);
+}));

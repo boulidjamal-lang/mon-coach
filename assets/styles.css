@@ -5715,3 +5715,15 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 #gymbro-modal :is(.fil-exos, .gseance ul) li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; }
 #gymbro-modal :is(.fil-exos, .gseance ul) li em { flex: none; min-width: 52px; text-align: right; font-style: normal; font-size: .72rem; color: var(--text-muted); }
 #gymbro-modal :is(.fil-exos, .gseance ul) li small { color: var(--text); }
+
+/* Essai de comparaison des IA (Gemini, Apple Intelligence). */
+.ia-comp { display: grid; gap: 8px; margin-top: 10px; }
+.ia-comp-col { padding: 12px; border-radius: 14px; background: var(--s2, var(--verre-creux)); }
+.ia-comp-col > b { display: block; font-size: .95rem; color: var(--text); }
+.ia-comp-col > small { display: block; font-size: .75rem; color: var(--text-muted); }
+.ia-comp-col > em { display: block; margin-top: 4px; font-style: normal; font-weight: 800; font-size: 1.1rem; color: var(--text); }
+.ia-comp-col ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.ia-comp-col li { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; }
+.ia-comp-col li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.ia-comp-col li small { flex: none; color: var(--text-muted); }
+.ia-comp-brut { margin: 6px 0 0; font-size: .75rem; color: var(--text-muted); overflow-wrap: anywhere; }
