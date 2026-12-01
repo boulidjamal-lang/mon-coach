@@ -31575,9 +31575,33 @@ if (window.visualViewport) {
    au-dessus (--clavier, voir CSS), puis le champ est ramené en vue dans la
    feuille si elle a dû rétrécir. */
 let dernierClavier = 336;   // hauteur du dernier clavier vu (estimation avant qu'il sorte)
+/* Hauteur retenue par sorte de clavier (lettres, chiffres) : le pavé numérique est plus bas que le clavier de
+   lettres. Prévue à 336 pour un champ de poids, la cale rétrécissait quand le pavé sortait, la fenêtre descendait,
+   et l'iPhone laissait le curseur à l'ancienne place, au-dessus du champ. Une fois la vraie hauteur connue, elle sert
+   de prévision (gardée d'une ouverture à l'autre) ; la première fois, la cale garde la hauteur prévue tant que le
+   champ est tapé, pour que rien ne bouge sous le curseur. */
+const CLAVIERS_LS = 'anqa_claviers';
+let claviersVus = {};
+try { claviersVus = JSON.parse(localStorage.getItem(CLAVIERS_LS) || '{}') || {}; } catch (e) {}
+let clavierPrevuCourant = 0;
+function sorteClavier(champ) {
+  const t = (champ && champ.getAttribute && (champ.getAttribute('inputmode') || champ.getAttribute('type'))) || '';
+  return /numeric|decimal|number|tel/.test(t) ? 'chiffres' : 'texte';
+}
+function clavierPrevuPour(champ) {
+  return claviersVus[sorteClavier(champ)] || dernierClavier;
+}
 function hauteurClavier(h) {
   h = Math.max(0, Math.round(Number(h) || 0));
-  if (h > 0) dernierClavier = h;
+  if (h > 0) {
+    dernierClavier = h;
+    const champ = document.activeElement;
+    if (champ && champ.matches && champ.matches('input, textarea')) {
+      claviersVus[sorteClavier(champ)] = h;
+      try { localStorage.setItem(CLAVIERS_LS, JSON.stringify(claviersVus)); } catch (e) {}
+    }
+    if (clavierPrevuCourant > h) h = clavierPrevuCourant;
+  } else clavierPrevuCourant = 0;
   document.documentElement.style.setProperty('--clavier', h + 'px');
   document.documentElement.classList.toggle('clavier-ouvert', h > 0);
   document.documentElement.classList.remove('clavier-attendu');
@@ -31612,12 +31636,20 @@ function amenerChampEnVue(champ, clavierPrevu) {
   if (a.bottom > bas - 10) boite.scrollTop += a.bottom - bas + 18;
   else if (a.top < b.top + 10) boite.scrollTop -= b.top - a.top + 18;
 }
+/* Le curseur de l'iPhone ne suit pas toujours son champ quand la fenêtre bouge pendant que le clavier sort (il
+   restait dessiné à l'ancienne place, au-dessus du champ). Remettre la valeur replace le curseur, à la fin du texte. */
+function recalerCurseur(champ) {
+  if (!champ || document.activeElement !== champ || !champ.matches || !champ.matches('input, textarea')) return;
+  if (/^(checkbox|radio|range|file|date|time|button|submit)$/.test(champ.type)) return;
+  const v = champ.value;
+  champ.value = ''; champ.value = v;
+}
 window.addEventListener('keyboardDidShow', () => {
   const champ = document.activeElement;
   if (!champ || !champ.closest || !champ.closest('.modal.show, .feuille.show')) return;
-  // Une fois, puis après que la cale et le bouton ont fini de glisser (0,32 s).
+  // Une fois, puis après que la cale et le bouton ont fini de glisser (0,32 s) ; le curseur est alors recalé.
   setTimeout(() => amenerChampEnVue(champ), 120);
-  setTimeout(() => { if (document.activeElement === champ) amenerChampEnVue(champ); }, 420);
+  setTimeout(() => { if (document.activeElement === champ) { amenerChampEnVue(champ); recalerCurseur(champ); } }, 420);
 });
 // Passage d'un champ à l'autre clavier ouvert : le nouveau champ est montré aussi.
 /* Avant même que le clavier sorte, le champ touché est placé au-dessus de
@@ -31638,9 +31670,11 @@ document.addEventListener('focusin', e => {
   if (!champ || !champ.matches || !champ.matches(CHAMP_A_CLAVIER) || !champ.closest('.modal.show, .feuille.show')) return;
   if (racine.classList.contains('clavier-ouvert')) { setTimeout(() => amenerChampEnVue(champ), 60); return; }
   if (!racine.classList.contains('app-ios') || !champTouche(champ)) return;
-  racine.style.setProperty('--clavier-prevu', dernierClavier + 'px');
+  const prevu = clavierPrevuPour(champ);
+  clavierPrevuCourant = prevu;
+  racine.style.setProperty('--clavier-prevu', prevu + 'px');
   racine.classList.add('clavier-attendu');
-  amenerChampEnVue(champ, dernierClavier);
+  amenerChampEnVue(champ, prevu);
 });
 // Champ quitté sans que le clavier soit sorti : la cale prévue s'en va.
 document.addEventListener('focusout', () => setTimeout(() => {
