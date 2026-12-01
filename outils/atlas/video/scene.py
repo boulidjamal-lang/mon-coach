@@ -29,6 +29,18 @@ SECONDAIRES = {'brachio_radial', 'rond_pronateur_humeral', 'rond_pronateur_ulnai
                'flechisseur_superficiel_doigts_humero_ulnaire', 'flechisseur_superficiel_doigts_radial',
                'flechisseur_ulnaire_carpe_humeral', 'flechisseur_ulnaire_carpe_ulnaire'}
 
+# GROUPES=<groupes de l'appli travaillés en principal> et GROUPES2=<groupes en secondaire> (ex. GROUPES=quadriceps
+# GROUPES2=fessiers,ischios) : les muscles de l'atlas rattachés à ces groupes sont colorés. Sans eux : le curl.
+GROUPES = set(filter(None, os.environ.get('GROUPES', '').split(',')))
+GROUPES2 = set(filter(None, os.environ.get('GROUPES2', '').split(',')))
+def couleur_muscle(p):
+    if not GROUPES:
+        return 'rouge1' if p['nom'] in PRINCIPAUX else 'rouge2' if p['nom'] in SECONDAIRES else 'chair'
+    liens = p.get('app') or []
+    if any(l['groupe'] in GROUPES and l['role'] == 'principal' for l in liens): return 'rouge1'
+    if any(l['groupe'] in GROUPES or (l['groupe'] in GROUPES2 and l['role'] == 'principal') for l in liens): return 'rouge2'
+    return 'chair'
+
 def app_vers_blender(P):  # (x, y, z) de l'appli -> (x, -z, y) de Blender
     return np.stack([P[:, 0], -P[:, 2], P[:, 1]], axis=1)
 
@@ -37,7 +49,7 @@ groupes = {'chair': [], 'rouge1': [], 'rouge2': [], 'os': [], 'peau': []}
 for p in H['pieces']:
     if p['type'] == 'aponevrose' or (os.environ.get('EXCLURE') and re.search(os.environ['EXCLURE'], p['source'], re.I)):
         continue
-    g = 'peau' if p['type'] == 'peau' else 'os' if p['type'] == 'os' else 'rouge1' if p['nom'] in PRINCIPAUX else 'rouge2' if p['nom'] in SECONDAIRES else 'chair'
+    g = 'peau' if p['type'] == 'peau' else 'os' if p['type'] == 'os' else couleur_muscle(p)
     groupes[g].append(p)
 
 def fibres(P, T, tendon):
@@ -272,8 +284,47 @@ def haltere(nom):
         o.parent = racine
     return racine
 
-HALTERES = [haltere('haltere_G'), haltere('haltere_D')]
 B = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)
+AVEC_HALTERES = any(m.get('tenu') == 'haltere' or (m['forme'] == 'cylindre' and abs(m['s'][1] - 0.14) < 1e-3) for m in H['materiel'][0])
+HALTERES = [haltere('haltere_G'), haltere('haltere_D')] if AVEC_HALTERES else []
+
+# Le reste du matériel (barre, disques, banc, machine, câble…) : les formes du moteur, à leur place à chaque image.
+import sys as _sys; _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from formes import forme_maillage
+def est_haltere(m): return AVEC_HALTERES and (m.get('tenu') == 'haltere' or (m['forme'] == 'cylindre' and abs(m['s'][1] - 0.14) < 1e-3))
+MATS_MATERIEL = {}
+def mat_materiel(m):
+    c = tuple(m.get('couleur') or (150, 150, 155)); metal = m.get('metal') or 0
+    cle = (c, round(metal, 2))
+    if cle not in MATS_MATERIEL:
+        sombre = max(c) < 70
+        MATS_MATERIEL[cle] = mat_simple('materiel', srgb('#%02x%02x%02x' % c), metal=min(1.0, metal * 1.15) if metal > 0.4 else metal * 0.5,
+                                        rough=0.22 if metal >= 0.7 else 0.38 if metal >= 0.4 else 0.62 if sombre else 0.5)
+    return MATS_MATERIEL[cle]
+MATERIEL = []
+for i, m in enumerate(H['materiel'][0]):
+    if est_haltere(m): continue
+    me_m, biseau = forme_maillage(m)
+    o = bpy.data.objects.new(f"mat{i}_{m['forme']}", me_m); sc.collection.objects.link(o)
+    me_m.materials.append(mat_materiel(m))
+    if biseau:
+        bv = o.modifiers.new('biseau', 'BEVEL'); bv.width = biseau; bv.segments = 4; bv.limit_method = 'ANGLE'; bv.angle_limit = math.radians(40); bv.harden_normals = True
+    MATERIEL.append((i, o, list(m['s'])))
+def placer_materiel(f):
+    formes = H['materiel'][f]
+    for i, o, s0 in MATERIEL:
+        if i >= len(formes): o.hide_render = True; continue
+        m = formes[i]; x, y, z, w = m['q']
+        R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+        ech = np.array([m['s'][k] / s0[k] if s0[k] > 1e-9 else 1.0 for k in range(3)])
+        if m['forme'] in ('tore', 'arc', 'sphere'): ech = np.array([m['s'][0] / s0[0] if s0[0] > 1e-9 else 1.0] * 3)
+        Rb = B @ (R * ech[None, :]); pb = B @ np.array(m['p'])
+        M4 = Matrix.Identity(4)
+        for a_ in range(3):
+            for b_ in range(3): M4[a_][b_] = Rb[a_, b_]
+            M4[a_][3] = pb[a_]
+        o.matrix_world = M4
+        o.hide_render = bool(m.get('hors'))
 def placer_halteres(f):
     poignees = [m for m in H['materiel'][f] if m['forme'] == 'cylindre' and abs(m['s'][1] - 0.14) < 1e-3]
     for o, m in zip(HALTERES, poignees):
@@ -361,11 +412,42 @@ def appliquer(f):
         Pp = app_vers_blender(poser(G, dq, H['U'][f])).astype(np.float32)
         me = maillages[nom]
         me.vertices.foreach_set('co', Pp.ravel()); me.update()
-    placer_halteres(f)
+    placer_halteres(f); placer_materiel(f)
 
 def liste(s):
     if '-' in s: a, b = map(int, s.split('-')); return list(range(a, b + 1))
     return [int(x) for x in s.split(',')]
+
+# Caméra : la vue du mouvement (az, el du moteur), cadrée sur tout ce que le geste occupe (corps et matériel, sur
+# quelques images de la répétition). CAM=… garde la main ; CADRAGE=0 laisse la caméra du curl.
+if not os.environ.get('CAM') and H.get('vue') and os.environ.get('CADRAGE', '1') == '1':
+    mins, maxs = np.full(3, 1e9), np.full(3, -1e9)
+    for f in sorted(set([0, H['images'] // 4, H['images'] // 2, 3 * H['images'] // 4, H['images'] - 1])):
+        appliquer(f)
+        for nom, me in maillages.items():
+            P = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3)
+            if len(P): mins = np.minimum(mins, P.min(0)); maxs = np.maximum(maxs, P.max(0))
+        for _, o, _ in MATERIEL:
+            if o.hide_render: continue
+            for c in o.bound_box:
+                w = np.array(o.matrix_world @ Vector(c)); mins = np.minimum(mins, w); maxs = np.maximum(maxs, w)
+        for h in HALTERES:
+            w = np.array(h.matrix_world.translation); mins = np.minimum(mins, w - 0.15); maxs = np.maximum(maxs, w + 0.15)
+    centre = (mins + maxs) / 2; rayon = float(np.linalg.norm(maxs - mins)) / 2
+    az, el = math.radians(H['vue'].get('az', 30)), math.radians(H['vue'].get('el', 8))
+    demi = math.atan(cam.sensor_width / 2 / cam.lens)
+    dist = rayon / math.sin(demi) * float(os.environ.get('MARGE', '0.92'))
+    dirc = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+    co.location = Vector(centre) + dirc * dist
+    co.rotation_euler = (Vector(centre) - co.location).to_track_quat('-Z', 'Y').to_euler()
+    # Le studio (fond, lumières) tourne avec la caméra : même éclairage vu de face, de profil ou de dos, et la caméra
+    # reste devant le fond (il a été réglé pour la caméra du curl, à 27° de l'axe).
+    pivot = Vector((centre[0], centre[1], 0))
+    T = Matrix.Translation(pivot) @ Matrix.Rotation(az - math.atan2(2.05, 3.95), 4, 'Z') @ Matrix.Translation(-pivot)
+    bpy.context.view_layer.update()   # matrix_world des lampes posées par location/rotation
+    for o in sc.objects:
+        if o.name == 'cyclo' or o.type == 'LIGHT': o.matrix_world = T @ o.matrix_world
+    print('cadrage', [round(x, 2) for x in centre], round(rayon, 2), 'm', flush=True)
 
 import time
 for f in liste(IMAGES):

@@ -133,12 +133,14 @@ for (let f = 0; f < N; f++) {
   const u = RYTHME ? RYTHME[Math.min(f, RYTHME.length - 1)] : uDe(f / N); U[f] = u;
   const info = corps.poser(MV.poseA(d, 0, u));
   DQ.set(corps.quaternionsDuaux(), f * nb * 8);
-  materiel.push(MV.materielDe(d, info, u, TE, {}).map(m => ({ forme: m.forme, s: Array.from(m.s), p: Array.from(m.p), q: Array.from(m.q) })));
+  // Tout le matériel (barres, bancs, machines, câbles) avec sa couleur et sa matière, pour le rendu (scene.py).
+  materiel.push(MV.materielDe(d, info, u, TE, {}).map(m => ({ forme: m.forme, s: Array.from(m.s), p: Array.from(m.p), q: Array.from(m.q),
+    r: m.r || 0, couleur: m.couleur, metal: m.metal || 0, hors: !!m.hors, tenu: m.tenu || '' })));
 }
 log(`poses : ${N} images`);
 
 // Écriture : en-tête JSON, puis les tableaux de chaque pièce et les poses (coordonnées de l'appli : y en haut).
-const blocs = [], entete = { spec, images: N, fps: 25, U: Array.from(U), squelette: E.squelette.map(a => ({ nom: a.nom, parent: a.parent, centre: a.centre, jumeau: a.jumeau })), materiel, pieces: [] };
+const blocs = [], entete = { spec, vue: d.vue || null, images: N, fps: 25, U: Array.from(U), squelette: E.squelette.map(a => ({ nom: a.nom, parent: a.parent, centre: a.centre, jumeau: a.jumeau })), materiel, pieces: [] };
 let dec = 0;
 const ajouter = (ta) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength); const pad = (4 - b.length % 4) % 4; blocs.push(b, Buffer.alloc(pad)); const o = dec; dec += b.length + pad; return o; };
 for (const p of pieces) entete.pieces.push({ nom: p.nom, source: p.source, type: p.type, region: p.region, pair: p.pair, app: p.app, nv: p.nv, nt: p.nt,
