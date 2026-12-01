@@ -93,9 +93,10 @@ log(`os : ${nbOs} pièces`);
 
 // La peau des mains (comme dans l'appli : la chair des doigts reste dessous) : les régions de Z-Anatomy, soudées en une
 // surface ; attaches mélangées des six sommets allégés les plus proches (muscles et os), sans carrure.
-{
-  const NOMS = ['Anterior region of wrist.l', 'Posterior region of wrist.l', 'Dorsal surfaces of digits of hand.l', 'Dorsum of hand.l', 'Nail plate.l', 'Palmar surfaces of digits of hand.l', 'Palm.l'];
-  const regs = lireBin(path.join(SOURCES, 'regions.bin')).filter(e => NOMS.includes(e.nom));
+// Et la peau du visage et du crâne (vidéos : un visage posé sur le crâne, sans cheveux ni sourcils), de la même façon.
+const REGIONS = lireBin(path.join(SOURCES, 'regions.bin'));
+function peauDeRegions(nomPiece, region, NOMS, entier = false, yeux = false) {
+  const regs = REGIONS.filter(e => NOMS.includes(e.nom));
   const cle = new Map(), Pw = [], Tw = [], ongle = [];
   for (const e of regs) {
     const loc = new Int32Array(e.nv);
@@ -105,6 +106,21 @@ log(`os : ${nbOs} pièces`);
     }
     for (let t = 0; t < e.nt; t++) { Tw.push(loc[e.T[t * 3]], loc[e.T[t * 3 + 1]], loc[e.T[t * 3 + 2]]); ongle.push(e.nom.startsWith('Nail') ? 1 : 0); }
   }
+  if (yeux) {
+    // Les globes des yeux : la région orbitaire est une surface fermée qui se creuse à l'endroit de l'œil (un trou noir au
+    // rendu) ; une sphère de 12 mm y est posée, affleurant le creux, attachée comme la peau qui l'entoure.
+    const orb = regs.find(e => e.nom.startsWith('Orbital region'));
+    if (orb) {
+      const P = orb.P, c = [0, 0, 0];
+      for (let i = 0; i < orb.nv; i++) for (let k = 0; k < 3; k++) c[k] += P[i * 3 + k] / orb.nv;
+      let zf = -Infinity; for (let i = 0; i < orb.nv; i++) if (Math.hypot(P[i * 3] - c[0], P[i * 3 + 1] - c[1]) < 0.008) zf = Math.max(zf, P[i * 3 + 2]);
+      const R = 0.0118; c[2] = zf - R + 0.0015;
+      const v0 = Pw.length / 3, NL = 14, NO = 20;
+      for (let i = 0; i <= NL; i++) for (let j = 0; j < NO; j++) { const th = Math.PI * i / NL, ph = 2 * Math.PI * j / NO; Pw.push(c[0] + R * Math.sin(th) * Math.cos(ph), c[1] + R * Math.cos(th), c[2] + R * Math.sin(th) * Math.sin(ph)); }
+      for (let i = 0; i < NL; i++) for (let j = 0; j < NO; j++) { const a = v0 + i * NO + j, b = v0 + i * NO + (j + 1) % NO, cc = a + NO, d = b + NO; Tw.push(a, b, cc, b, d, cc); ongle.push(1, 1); }
+      log(`œil : centre ${c.map(x => x.toFixed(3)).join(', ')}`);
+    }
+  }
   const nv = Pw.length / 3, tous = []; for (let i = 0; i < Q0.n; i++) tous.push(i);
   const cherche = grille(tous, Q0.P), J = new Uint8Array(nv * 4), W = new Float32Array(nv * 4);
   for (let v = 0; v < nv; v++) {
@@ -113,10 +129,34 @@ log(`os : ${nbOs} pièces`);
     const top = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4), s = top.reduce((a, b) => a + b[1], 0);
     top.forEach(([j, w], k) => { J[v * 4 + k] = j; W[v * 4 + k] = w / s; });
   }
-  pieces.push({ nom: 'peau_main', source: 'regions', type: 'peau', region: 'main', pair: true, app: [], nv, nt: Tw.length / 3, T: Uint32Array.from(Tw), tendon: Uint8Array.from(ongle),
+  if (entier) {
+    // Les deux moitiés en une seule surface (pas de couture au milieu du visage) : l'autre côté en miroir, attaché aux os
+    // jumeaux ; les sommets du plan médian sont partagés.
+    const JUM = E.squelette.map(a => a.jumeau), nvG = nv, image = new Int32Array(nvG), P2 = Array.from(Pw), J2 = Array.from(J), W2 = Array.from(W), T2 = Array.from(Tw), o2 = Array.from(ongle);
+    for (let v = 0; v < nvG; v++) {
+      if (Math.abs(Pw[v * 3]) < 2e-4) { image[v] = v; continue; }
+      image[v] = P2.length / 3; P2.push(-Pw[v * 3], Pw[v * 3 + 1], Pw[v * 3 + 2]);
+      for (let k = 0; k < 4; k++) { J2.push(W[v * 4 + k] > 0 ? JUM[J[v * 4 + k]] : 0); W2.push(W[v * 4 + k]); }
+    }
+    for (let t = 0; t < Tw.length / 3; t++) { T2.push(image[Tw[t * 3]], image[Tw[t * 3 + 2]], image[Tw[t * 3 + 1]]); o2.push(ongle[t]); }
+    const n2 = P2.length / 3;
+    pieces.push({ nom: nomPiece, source: 'regions', type: 'peau', region, pair: false, app: [], nv: n2, nt: T2.length / 3, T: Uint32Array.from(T2), tendon: Uint8Array.from(o2),
+      P: Float32Array.from(P2), J: Uint8Array.from(J2), W: Float32Array.from(W2), Cd: new Float32Array(n2), dmax: 0 });
+    log(`${nomPiece} : ${n2} sommets, ${T2.length / 3} triangles (${regs.length} régions, deux côtés)`);
+    return;
+  }
+  pieces.push({ nom: nomPiece, source: 'regions', type: 'peau', region, pair: true, app: [], nv, nt: Tw.length / 3, T: Uint32Array.from(Tw), tendon: Uint8Array.from(ongle),
     P: Float32Array.from(Pw), J, W, Cd: new Float32Array(nv), dmax: 0 });
-  log(`peau des mains : ${nv} sommets, ${Tw.length / 3} triangles (${regs.length} régions)`);
+  log(`${nomPiece} : ${nv} sommets, ${Tw.length / 3} triangles (${regs.length} régions)`);
 }
+peauDeRegions('peau_main', 'main', ['Anterior region of wrist.l', 'Posterior region of wrist.l', 'Dorsal surfaces of digits of hand.l', 'Dorsum of hand.l', 'Nail plate.l', 'Palmar surfaces of digits of hand.l', 'Palm.l']);
+if (process.env.VISAGE !== '0')
+  peauDeRegions('peau_tete', 'tete', ['Frontal region', 'Parietal region', 'Temporal region', 'Occipital region', 'Orbital region', 'Infra-orbital region',
+    'Nasal region', 'Oral region', 'Buccal region', 'Mental region', 'Angle of mouth', 'Tubercle of upper lip', 'Eyebrow', 'Submental triangle',
+    'Apex of auricle', 'Concha of auricle', 'Lobule of auricle', 'Anterior notch of auricle', 'Philtrum', 'Labial commissure', 'Mentolabial sulcus',
+    'Nasolabial sulcus', 'Zygomatic region', 'Parotideomasseteric region', 'Mastoid region', 'Auricular region', 'Helix', 'Antihelix', 'Antitragus',
+    'Tragus', 'Scapha', 'Triangular fossa', 'Crura of antihelix', 'Cavity of concha', 'Cymba conchae', 'Intertragic incisure', 'Eminentia conchae',
+    'Eminentia fossae triangularis', 'Eminentia scaphae', 'Fossa antihelica', 'Auricular tubercle', 'Posterior auricular groove', 'Submandibular triangle'].map(n => n + '.l'), true, true);
 
 // Les poses, image par image : le tempo d'une vraie répétition (pause en bas, montée, contraction en haut, descente
 // freinée), en profil de secousse minimale ; la boucle se referme sur la première image.
