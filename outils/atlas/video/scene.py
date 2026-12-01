@@ -257,13 +257,16 @@ def cylindre(nom, r, lg, y, mat, cotes=48, biseau=0.0):
     return o
 
 def haltere(nom):
-    parties = [cylindre(nom + '_barre', 0.0150, 0.140, 0, M_CHROME, 64), cylindre(nom + '_poignee', 0.0158, 0.086, 0, M_CHROME, 64)]
+    # Haltère hexagonal : poignée de 11 cm entre deux bagues, têtes à six pans dans l'axe de la poignée, posées à plat
+    # (un pan en bas). Les têtes étaient tournées de 30° hors de l'axe (rotation autour de la verticale au lieu de
+    # l'axe de la barre) : elles partaient de biais.
+    parties = [cylindre(nom + '_barre', 0.0150, 0.170, 0, M_CHROME, 64), cylindre(nom + '_poignee', 0.0162, 0.110, 0, M_CHROME, 64)]
     for s in (1, -1):
-        parties.append(cylindre(nom + '_bague', 0.024, 0.012, s * 0.049, M_CHROME, 48, 0.0015))
-        tete = cylindre(nom + '_tete', 0.062, 0.070, s * 0.090, M_CAOUTCHOUC, 6, 0.006)
-        tete.rotation_euler = (math.pi / 2, 0, math.pi / 6)
+        parties.append(cylindre(nom + '_bague', 0.024, 0.012, s * 0.061, M_CHROME, 48, 0.0015))
+        tete = cylindre(nom + '_tete', 0.060, 0.068, s * 0.101, M_CAOUTCHOUC, 6, 0.006)
+        tete.rotation_euler = (math.pi / 2, math.pi / 6, 0)
         parties.append(tete)
-        parties.append(cylindre(nom + '_embout', 0.030, 0.004, s * 0.1265, M_ACIER, 48, 0.001))
+        parties.append(cylindre(nom + '_embout', 0.028, 0.004, s * 0.137, M_ACIER, 48, 0.001))
     racine = bpy.data.objects.new(nom, None); sc.collection.objects.link(racine)
     for o in parties:
         o.parent = racine
