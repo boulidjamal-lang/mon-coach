@@ -119,14 +119,58 @@ for nom, liste in groupes.items():
                 prof[sl] = np.sin(np.pi * t) ** 1.6 * (1.0 if p['nom'].startswith('biceps') else 0.55)
                 dep += p['nv']
         G.gonfle = Nn * (prof * chair_v)[:, None] * 0.0065
+    if nom in ('chair', 'rouge1', 'rouge2'):
+        AVB = np.array([a['nom'].split('.')[0] in ('ulna', 'radius') for a in H['squelette']])
+        z = np.clip((G.W * AVB[G.J]).sum(1) * 4, 0, 1)   # dès 25 % d'avant-bras : lissage plein ; le bras en fondu
+        G.zone = (np.flatnonzero(z > 0), z[z > 0][:, None])
     objets[nom] = G
     print(nom, len(G.P), 'sommets', len(G.T), 'triangles', flush=True)
 
-def poser(G, dq, u=0.0):
+# ---------- Avant-bras et coude : mélange des os lissé dans l'espace ----------
+# Chaque muscle de l'avant-bras a son propre mélange ulna / radius / bras, qui change vite d'un sommet à l'autre et d'un
+# muscle à son voisin : coude plié, les muscles se froissent, se vrillent et glissent les uns contre les autres (aspect
+# de cordes). La transformation de chaque sommet (son quaternion dual) est remplacée par la moyenne de celles des
+# points proches au repos, tous muscles confondus (rayon ~2 cm) : les muscles voisins bougent ensemble, une zone rigide
+# reste rigide (même transformation partout), seul le passage d'un os à l'autre s'étale. LISSAGE=0 pour s'en passer.
+LISSAGE = os.environ.get('LISSAGE', '1') != '0'
+ZONE = None
+if LISSAGE:
+    from scipy.spatial import cKDTree
+    import scipy.sparse as sp
+    parts = [(nom, G) for nom, G in objets.items() if getattr(G, 'zone', None) is not None and len(G.zone[0])]
+    Pz = np.concatenate([G.P[G.zone[0]] for _, G in parts])
+    h, sigma = 0.007, 0.008
+    cle = np.floor(Pz / h).astype(np.int64)
+    _, cel = np.unique(cle, axis=0, return_inverse=True); cel = cel.ravel(); nc = cel.max() + 1
+    Mc = sp.csr_matrix((np.ones(len(cel)), (cel, np.arange(len(cel)))), shape=(nc, len(cel)))
+    nb = np.asarray(Mc.sum(1)).ravel(); Mc = sp.diags(1 / nb) @ Mc
+    centres = Mc @ Pz
+    paires = cKDTree(Pz).query_ball_tree(cKDTree(centres), r=2.2 * sigma)
+    rr = np.repeat(np.arange(len(Pz)), [len(x) for x in paires]); cc = np.concatenate([np.asarray(x, np.int64) for x in paires])
+    ww = np.exp(-0.5 * (np.linalg.norm(Pz[rr] - centres[cc], axis=1) / sigma) ** 2) * nb[cc]
+    V = sp.csr_matrix((ww, (rr, cc)), shape=(len(Pz), nc)); V = sp.diags(1 / np.asarray(V.sum(1)).ravel()) @ V
+    bornes = np.cumsum([0] + [len(G.zone[0]) for _, G in parts])
+    ZONE = (parts, Mc, V, bornes)
+    print('avant-bras lissés :', len(Pz), 'sommets,', nc, 'cases,', V.nnz, 'liens', flush=True)
+
+def melange(G, dq):
+    W = G.W; R = dq[G.J, 0:4]; D = dq[G.J, 4:8]
+    return (W[..., None] * R).sum(1), (W[..., None] * D).sum(1)
+
+def lisser_avant_bras(Q):
+    parts, Mc, V, bornes = ZONE
+    Z = np.concatenate([np.concatenate([Q[nom][0][G.zone[0]], Q[nom][1][G.zone[0]]], 1) for nom, G in parts])
+    Zl = V @ (Mc @ Z)
+    for k, (nom, G) in enumerate(parts):
+        idx, z = G.zone; zl = Zl[bornes[k]:bornes[k + 1]]
+        Q[nom][0][idx] = Q[nom][0][idx] * (1 - z) + zl[:, :4] * z
+        Q[nom][1][idx] = Q[nom][1][idx] * (1 - z) + zl[:, 4:] * z
+
+def poser(G, dq, u=0.0, q=None):
     """Le programme des sommets du moteur, sur le processeur : mélange en quaternions duaux, puis part par la corde."""
     P0, J, W = (G.P + G.gonfle * u if hasattr(G, 'gonfle') else G.P), G.J, G.W
     R = dq[J, 0:4]; D = dq[J, 4:8]
-    qr = (W[..., None] * R).sum(1); qd = (W[..., None] * D).sum(1)
+    qr, qd = (q[0].copy(), q[1].copy()) if q is not None else melange(G, dq)
     l = 1.0 / np.maximum(np.linalg.norm(qr, axis=1), 1e-9)
     qr *= l[:, None]; qd *= l[:, None]
     v, w = qr[:, :3], qr[:, 3:4]
@@ -408,8 +452,10 @@ sc.view_settings.exposure = float(os.environ.get('EXPO', '-3.3'))
 
 def appliquer(f):
     dq = DQ[f]
+    Q = {nom: melange(G, dq) for nom, G in objets.items()}
+    if ZONE: lisser_avant_bras(Q)
     for nom, G in objets.items():
-        Pp = app_vers_blender(poser(G, dq, H['U'][f])).astype(np.float32)
+        Pp = app_vers_blender(poser(G, dq, H['U'][f], Q[nom])).astype(np.float32)
         me = maillages[nom]
         me.vertices.foreach_set('co', Pp.ravel()); me.update()
     placer_halteres(f); placer_materiel(f)
