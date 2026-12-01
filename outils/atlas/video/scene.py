@@ -45,13 +45,16 @@ def app_vers_blender(P):  # (x, y, z) de l'appli -> (x, -z, y) de Blender
     return np.stack([P[:, 0], -P[:, 2], P[:, 1]], axis=1)
 
 # ---------- Les pièces, rangées par matière ----------
-# OS=1 pour dessiner aussi les os (par défaut : non, seuls les muscles, tendons et la peau des extrémités).
+# OS=1 pour dessiner tous les os. Par défaut, seuls ceux de la tête et des pieds (sans eux, un creux s'y voit).
 OS = os.environ.get('OS', '0') == '1'
+OS_GARDES = re.compile(r'frontal|parietal|occipital|temporal|sphenoid|ethmoid|maxilla|mandible|nasal|zygomatic|lacrimal|palatine|'
+                       r'vomer|concha|tooth|incisor|canine|premolar|incus|malleus|stapes|alar|'
+                       r'calcaneus|talus|navicular|cuboid|cuneiform|metatarsal|of foot', re.I)
 groupes = {'chair': [], 'rouge1': [], 'rouge2': [], 'os': [], 'peau': []}
 for p in H['pieces']:
     if p['type'] == 'aponevrose' or (os.environ.get('EXCLURE') and re.search(os.environ['EXCLURE'], p['source'], re.I)):
         continue
-    if p['type'] == 'os' and not OS:
+    if p['type'] == 'os' and not OS and not OS_GARDES.search(p['nom']):
         continue
     g = 'peau' if p['type'] == 'peau' else 'os' if p['type'] == 'os' else couleur_muscle(p)
     groupes[g].append(p)
