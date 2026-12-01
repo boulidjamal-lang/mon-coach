@@ -21,7 +21,8 @@
       else if (o.hack) { p.bras = pareil(B(0, -14, 0, 6, 0)); r.tenu = [{ t: 'barre', l: 1.6, d: 0.225 }]; }     // barre tenue derrière les jambes
       // (Barre sur la nuque, mains plus larges que les épaules : les coudes restent sous la barre, en arrière, plus près
       // du corps que les mains — l'avant-bras monte en biais, le poignet s'incline de ce qu'il faut.)
-      else barreSur(t.cou.clone().add(dT(0, o.basse ? -0.075 : -0.035, o.basse ? -0.12 : -0.105)), 0.37, s => [s * 0.25, -1, -0.55], 0, 45);
+      // (Posée sur les trapèzes, en contact : 3 cm plus bas qu'avant, elle flottait au-dessus ; plus bas, le coude saute en fente arrière.)
+      else barreSur(t.cou.clone().add(dT(0, o.basse ? -0.075 : -0.066, o.basse ? -0.12 : -0.105)), 0.37, s => [s * 0.25, -1, -0.55], 0, 45);
       if (o.sac) r.tenu = [];
     } else if (o.gobelet || (o.kb && !o.kb2)) {
       // Sur une jambe (pistolet), la charge sert de contrepoids : les bras s'allongent devant à mesure qu'on descend.

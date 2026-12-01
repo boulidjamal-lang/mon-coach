@@ -473,6 +473,10 @@ def liste(s):
 
 # Caméra : la vue du mouvement (az, el du moteur), cadrée sur tout ce que le geste occupe (corps et matériel, sur
 # quelques images de la répétition). CAM=… garde la main ; CADRAGE=0 laisse la caméra du curl.
+# VUE=az,el : l'angle de la référence (la vidéo SmartWorkout du même exercice) ; 0 = de face, 90 = côté gauche du
+# corps (la personne regarde vers la gauche de l'image), -90 = côté droit, 180 = de dos.
+if os.environ.get('VUE'):
+    az_, el_ = [float(x) for x in os.environ['VUE'].split(',')]; H['vue'] = {'az': az_, 'el': el_}
 if not os.environ.get('CAM') and H.get('vue') and os.environ.get('CADRAGE', '1') == '1':
     mins, maxs = np.full(3, 1e9), np.full(3, -1e9)
     for f in sorted(set([0, H['images'] // 4, H['images'] // 2, 3 * H['images'] // 4, H['images'] - 1])):

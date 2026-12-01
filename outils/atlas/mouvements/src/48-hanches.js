@@ -128,11 +128,15 @@
     const xP = xMain + (neutre ? L.creuxBarre : 0), zP = neutre ? 0 : L.creuxBarre;   // du centre de la prise au poignet
     const prises = (p, y, z) => { for (const [kk, s] of COTES) p.bras[kk] = { prise: V(s * xMain, y, z), pole: V(s * 0.3, 0, -1), paume: neutre ? V(-s, 0, 0) : V(0, 0, -1), dirMain: V(0, -1, 0), doigts: 'barre' }; return p; };
     // La charge contre les jambes : la barre les longe, les haltères passent devant de la largeur d'une tête.
-    const marge = o.hal ? 0.067 : rayon + 0.004;
+    // (La peau relue ici enveloppe les muscles de ~8 mm ; seuls les muscles se voient : la barre entre de 4 mm dans
+    // cette peau pour toucher la chair.)
+    const marge = o.hal ? 0.067 : rayon - 0.004;
+    const SOUS_BARRE = 6, TIBIA_ROUMAIN = -2, AV_MAX_HAUT = 0.11, RETOUR_MAX = 0.015;
     // Le devant des jambes à la hauteur y, plus la marge : on ne relit que la peau qui peut s'y trouver.
     const yGenou = y0 + L.chevilleH + L.jambe;
     const symetrique = !(o.unejambe || o.bstance);   // les deux jambes font la même chose : une seule se relit
-    const contact = (p, y) => c.devantJambes(p, y - 0.03, y + 0.03, y < yGenou - 0.13 ? ['jambe'] : y > yGenou + 0.13 ? ['cuisse', 'bassin'] : ['cuisse', 'jambe'], symetrique) + marge;
+    // (Sur la cuisse, la peau est plus loin des muscles que sur le tibia : 1 cm de plus.)
+    const contact = (p, y) => c.devantJambes(p, y - 0.03, y + 0.03, y < yGenou - 0.13 ? ['jambe'] : y > yGenou + 0.13 ? ['cuisse', 'bassin'] : ['cuisse', 'jambe'], symetrique) + marge - (o.hal || y < yGenou ? 0 : 0.01);
     // En haut : la charge pend bras tendus — contre les cuisses à sa hauteur, sur les côtés (barre hexagonale) ou devant
     // le bassin. (Deux temps : sa hauteur dépend un peu de son avancée, et son avancée du devant des cuisses à sa hauteur.)
     const eHaut = c.tronc(haut).epaules.G;
@@ -167,7 +171,7 @@
       const tibia3 = parTrois(o.trapbar ? 9 : o.kb ? (sumo ? 14 : 10) : sumo ? 3 : 6, o.trapbar ? 5 : o.kb ? (sumo ? 6 : 4) : 0, tibiaHaut);
       // Une fois la barre passée au-dessus des genoux, ils reviennent un peu sous elle (4° de tibia au milieu de la
       // montée) : les cuisses la rejoignent, elle remonte contre elles.
-      const sousBarre = o.trapbar || o.kb ? 0 : 4;
+      const sousBarre = o.trapbar || o.kb ? 0 : o.hal ? 4 : SOUS_BARRE;
       const tibiaA = h => tibia3(Math.max(0, h)) + (h > hGenou && h < 1 ? sousBarre * Math.pow(Math.sin(Math.PI * (h - hGenou) / (1 - hGenou)), 2) : 0);
       // Les épaules : un peu en avant de la charge au départ, au-dessus quand elle passe les genoux, et elles n'en
       // reculent qu'à la fin, quand les hanches viennent sous elles. Pieds surélevés : plus en avant encore (dos plus couché).
@@ -193,7 +197,10 @@
             // hanches et les cuisses avec elles, et les genoux se tendent un peu plus tôt (la barre remonte contre les cuisses).
             // (La cuisse n'avance que d'une part de ce dont avancent les épaules : on en demande davantage, sans que les
             // bras partent de plus de 11 cm en arrière.)
-            av = Math.min(0.11, av + 1.7 * (zc - devant)); p = tenir(y + L.main, zc + zP, av, tib, k); devant = contact(p, y); z = Math.max(zc, devant);
+            av = Math.min(AV_MAX_HAUT, av + 1.7 * (zc - devant)); p = tenir(y + L.main, zc + zP, av, tib, k); devant = contact(p, y); z = Math.max(zc, devant);
+            // Ce qui reste d'écart, la barre le reprend en revenant vers les cuisses (de 1,5 cm au plus : elle reste
+            // au-dessus du milieu du pied).
+            if (zc - devant > 0.002) { z = Math.max(devant, zc - RETOUR_MAX); p = tenir(y + L.main, z + zP, av, tib, k); }
           } else z = zc;
         }
         cles.push([i / N, prises(p, y, z)]);
@@ -211,7 +218,7 @@
     const sansCharge = !!(o.charniere || o.ceinture || (o.poulie && !o.roumain));
     // En bas : jambes presque tendues et à peine reculées (jambes tendues, sur une jambe) ; sinon genoux souples, et les
     // hanches reculent franchement quand une charge doit rester contre les jambes (les bras ne partent pas en arrière).
-    const tibiaB = tendues ? -8 : o.unejambe ? -4 : sansCharge ? -7 : -9, genouB = tendues ? 9 : o.unejambe ? 14 : o.poulie && !o.roumain ? 28 : sansCharge ? 24 : 32;
+    const tibiaB = tendues ? -8 : o.unejambe ? -4 : sansCharge ? -7 : o.roumain && !o.hal ? TIBIA_ROUMAIN : -9, genouB = tendues ? 9 : o.unejambe ? 14 : o.poulie && !o.roumain ? 28 : sansCharge ? 24 : 32;
     const jambesA = g => ({ tibia: lerp(jHaut.tibia, tibiaB, g), genou: lerp(jHaut.genou, genouB, g) });
     const pencher = (y, z, av, g) => {
       const jb = jambesA(g);
@@ -243,10 +250,11 @@
     // Avec une charge : elle descend contre les jambes tant que les bras ne partent pas trop en arrière ; au-delà elle
     // s'en écarte et pend sous les épaules (jambes tendues, sur une jambe). Le kettlebell part de devant le bassin ; la
     // corde d'une poulie basse, devant soi, tire les mains vers l'avant ; la barre guidée monte et descend droit.
-    const yBas = (tendues ? 0.3 : 0.43) + y0, avMax = o.smith ? Infinity : tendues ? 0.12 : o.poulie ? -0.02 : o.unejambe ? 0.08 : o.kb ? 0.06 : 0.13;
+    const yBas = (tendues ? 0.3 : o.roumain ? 0.5 : 0.43) + y0, avMax = o.smith ? Infinity : tendues ? 0.12 : o.poulie ? -0.02 : o.unejambe ? 0.08 : o.kb ? 0.06 : 0.2;
     const zFixe = o.smith || o.kb || o.poulie;
-    // Contre les jambes : elle les suit quand les hanches reculent, sans passer en arrière du pied (2 cm devant la cheville).
-    const contre = (p, y) => Math.max(z0 + 0.02, contact(p, y));
+    // Contre les jambes : elle les suit quand les hanches reculent et les cuisses partent en biais (jusqu'à 4 cm en
+    // arrière du repère : elle descend le long des cuisses au lieu de rester devant elles).
+    const contre = (p, y) => Math.max(z0 + (0), contact(p, y));
     let z = zHaut;
     for (let i = 0; i <= N; i++) {
       const g = i / N, y = lerp(yHaut, yBas, g);

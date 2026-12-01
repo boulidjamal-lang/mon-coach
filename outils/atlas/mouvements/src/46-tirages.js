@@ -73,7 +73,7 @@
     const portee = (L.bras + L.prise) * 0.985;
     // Arrivée : au bas des côtes (coudes au corps), à la poitrine (coudes écartés) ou à la hanche.
     const e = o.large ? 0.34 : o.serre || o.landmine || o.tbar ? 0.1 : 0.21;
-    const fin = s => (o.haut && !o.assis && !o.debout && !o.genoux && !o.demigenou && !o.machine ? V(s * Math.max(e, 0.3), -0.13, 0.14) : o.hanche ? V(s * e, -0.44, 0.07) : V(s * Math.max(e, 0.19), -0.33, 0.11));
+    const fin = s => (o.haut && !o.assis && !o.debout && !o.genoux && !o.demigenou && !o.machine ? V(s * Math.max(e, 0.3), -0.13, 0.14) : o.hanche ? V(s * e, -0.44, 0.07) : V(s * Math.max(e, 0.19), -0.33, o.barre ? 0.135 : 0.11));   // (la barre s'arrête contre le ventre, sans y entrer)
     const paume = s => (o.neutre || o.landmine || o.tbar || o.corde ? V(-s, 0, 0) : o.sup ? V(0, 1, 0) : V(0, -1, 0));
     const depart = (k, s) => {
       if (pendante && !(o.poulie || o.elas)) {

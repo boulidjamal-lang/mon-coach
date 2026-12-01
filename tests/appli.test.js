@@ -8809,9 +8809,11 @@ test('atlas 3D : soulevés de terre et squat se déroulent comme le geste réel'
   assert.ok(mini(lu, 'barreDevantCheville') > 0.04 && maxi(lu, 'barreDevantCheville') < 0.125, 'la barre monte droit, le long des jambes');
   // Sans à-coup : d'un instant au suivant, la barre n'avance ni ne recule de plus de 1,5 cm (elle sautait de 4 cm à la fin).
   assert.ok(lu.every((x, i) => !i || Math.abs(x.barreDevantCheville - lu[i - 1].barreDevantCheville) < 0.015), 'la barre monte sans à-coup : ' + lu.map(x => Math.round(x.barreDevantCheville * 1000)).join(', '));
-  // Contre les jambes : jamais dedans, et jamais à plus de 3,5 cm devant elles (peau du modèle relue à la hauteur de la barre).
+  // Contre les jambes : jamais à plus de 3,5 cm devant elles (peau du modèle relue à la hauteur de la barre). Cette peau,
+  // qu'on ne voit pas, enveloppe les muscles de ~8 mm (plus sur la cuisse) : la barre y entre pour toucher la chair,
+  // jamais de plus de 1,5 cm (elle traverserait alors les muscles).
   const jours = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map(u => { const pose = M.poseA(d, 0, u), pr = pose.bras.G.prise; return pr.z - 0.0135 - corps.devantJambes(pose, pr.y - 0.03, pr.y + 0.03); });
-  assert.ok(Math.min(...jours) > -0.001 && Math.max(...jours) < 0.035, 'la barre longe les jambes : jour de ' + jours.map(j => Math.round(j * 1000)).join(', ') + ' mm');
+  assert.ok(Math.min(...jours) > -0.0155 && Math.max(...jours) < 0.035, 'la barre longe les jambes : jour de ' + jours.map(j => Math.round(j * 1000)).join(', ') + ' mm');
 
   // Les variantes depuis le sol plient les genoux elles aussi (elles restaient jambes tendues).
   for (const spec of ['souleve hal', 'souleve kb', 'souleve trapbar', 'souleve sumo', 'souleve deficit']) {

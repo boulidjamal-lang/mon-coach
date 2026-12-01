@@ -65,7 +65,7 @@
     } else {
       // Pushdown : face à la poulie haute, coudes au corps ; les avant-bras descendent.
       P = postureDe(c, o, C, { penche: 8 }); p = P.p; fixe = P.fixe; vue = { az: 55, el: 8 };
-      a = B(20, 14, 0, 118, pron); b = B(20, 9, 0, 6, pron);
+      a = B(20, 14, 0, 118, pron); b = B(20, 11, 0, 6, pron);   // (en bas, la barre s'arrête devant les cuisses, sans y entrer)
       if (o.corde) b = B(40, 9, 12, 4, 90);                       // la corde s'ouvre en bas
       ancre = V(0, 2.02, 0.42);
       if (!r.bout && m === 'GD' && (o.poulie || !o.elas)) r.bout = 'barre';

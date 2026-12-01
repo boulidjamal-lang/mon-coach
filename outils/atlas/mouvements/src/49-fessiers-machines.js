@@ -4,6 +4,8 @@
      grenouille (plantes de pieds jointes) ; kas (petite amplitude) ; genoux (hip thrust à genoux, à la Smith machine). */
   FAM.pont = (c, o, C) => {
     const L = c.L, fixe = [], d = { vue: { az: 48, el: 14 }, tenu: [], fixe };
+    // La barre posée dans le pli des hanches, en contact (elle flottait 7 cm au-dessus du bassin).
+    const BARRE_HANCHES = globalThis.BARRE_HANCHES != null ? globalThis.BARRE_HANCHES : -0.045;
     if (o.genoux) {
       // À genoux, la barre dans le pli des hanches : assis sur les talons, puis hanches poussées vers l'avant.
       const cle = u => { const p = aGenoux(c, { flex: lerp(-52, 0, u) * 0, penche: lerp(34, 0, u) }); p.jambes = pareil(J(lerp(34, 0, u) + lerp(58, 0, u), 6, 0, lerp(148, 90, u), 62)); c.poserSur(p, V(), AY, ['jambe', 'pied']); const t = c.tronc(p); for (const [k, s] of COTES) p.bras[k] = { prise: t.duBassin(V(s * 0.3, -0.02, L.ventre + 0.03)), pole: V(s * 1, 0, -0.4), paume: V(0, 0, -1).applyQuaternion(t.qBassin), dirMain: V(0, -1, 0.2), doigts: 'barre' }; return p; };
@@ -28,7 +30,7 @@
       const t = c.tronc(p);
       for (const [kk, s] of COTES) {
         if (o.hal) p.bras[kk] = { prise: t.duBassin(V(s * 0.152, 0.0, L.ventre + 0.035)), pole: V(s * 1, -0.3, -0.2), paume: V(-s, 0, 0).applyQuaternion(t.qBassin), dirMain: V(0, -1, 0.25).applyQuaternion(t.qBassin), doigts: 'plat' };   // l'haltère en travers des hanches, une main à plat sur chaque tête
-        else if (o.barre || o.smith || o.disque) p.bras[kk] = { prise: t.duBassin(V(s * (o.barre || o.smith ? 0.3 : 0.1), 0.0, L.ventre + 0.035)), pole: V(s * 1, -0.3, -0.2), paume: V(0, -0.3, -1).applyQuaternion(t.qBassin), doigts: 'barre' };
+        else if (o.barre || o.smith || o.disque) p.bras[kk] = { prise: t.duBassin(V(s * (o.barre || o.smith ? 0.3 : 0.1), 0.0, L.ventre + (o.barre || o.smith ? BARRE_HANCHES : 0.035))), pole: V(s * 1, -0.3, -0.2), paume: V(0, -0.3, -1).applyQuaternion(t.qBassin), doigts: 'barre' };
         else if (o.machine) p.bras[kk] = { prise: t.duBassin(V(s * 0.38, 0.02, L.ventre + 0.055)), pole: V(s * 1, -0.3, -0.2), paume: V(0, -0.3, -1).applyQuaternion(t.qBassin), doigts: 'barre' };   // les mains sur les poignées du bras de la machine, de part et d'autre du coussin
         else if (banc) p.bras[kk] = B(92, 62, 0, 70, 180, { doigts: 'detendu' });
         else p.bras[kk] = B(90, 22, 0, 8, 180, { doigts: 'plat' });
