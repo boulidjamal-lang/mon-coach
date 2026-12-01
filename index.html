@@ -32842,9 +32842,30 @@ function basculerAnimationAdmin(btn) {
   document.querySelectorAll('#admin-animations-liste .adm-anim-duo').forEach(d => { d.innerHTML = ''; d.classList.add('hidden'); });
   if (!ouvrir) return;
   const sw = videoSmartWorkout(bloc.dataset.exo), ref = sw && videoSWLocale(sw[0]);
-  const video = (src, titre) => `<figure><video src="${escapeHtml(src)}" autoplay loop muted playsinline preload="auto"></video><figcaption>${titre}</figcaption></figure>`;
+  const video = (src, titre) => `<figure onclick="agrandirAnimationAdmin(this)"><video src="${escapeHtml(src)}" autoplay loop muted playsinline preload="auto"></video><figcaption>${titre} · toucher pour agrandir</figcaption></figure>`;
   duo.innerHTML = video(ANIMATIONS_LOCAL + bloc.dataset.fichier + '.mp4', 'Anqā') + (ref ? video(ref + '.mp4', 'Référence') : '<figure class="adm-anim-vide"><figcaption>Pas de vidéo de référence</figcaption></figure>');
   duo.classList.remove('hidden');
+}
+
+// En grand : la vidéo touchée sur tout l'écran ; un toucher passe de l'une à l'autre (Anqā / Référence), la croix ferme.
+function agrandirAnimationAdmin(fig) {
+  const duo = fig.closest('.adm-anim-duo'), vids = [...duo.querySelectorAll('video')];
+  let i = vids.indexOf(fig.querySelector('video'));
+  if (i < 0) return;
+  document.querySelectorAll('.adm-anim-plein').forEach(e => e.remove());
+  vids.forEach(v => v.pause());
+  const titres = [...duo.querySelectorAll('figcaption')].map(c => c.textContent.split(' · ')[0]);
+  const plein = document.createElement('div');
+  plein.className = 'adm-anim-plein';
+  plein.setAttribute('role', 'dialog'); plein.setAttribute('aria-modal', 'true');
+  const montrer = () => {
+    plein.innerHTML = `<video src="${escapeHtml(vids[i].getAttribute('src'))}" autoplay loop muted playsinline></video><div class="adm-anim-plein-barre"><span>${escapeHtml(titres[i] || '')}</span>${vids.length > 1 ? `<button type="button" class="adm-anim-plein-autre">${escapeHtml(titres[1 - i] || '')}</button>` : ''}<button type="button" class="adm-anim-plein-fermer" aria-label="Fermer">&times;</button></div>`;
+    const autre = plein.querySelector('.adm-anim-plein-autre');
+    if (autre) autre.onclick = () => { i = 1 - i; montrer(); };
+    plein.querySelector('.adm-anim-plein-fermer').onclick = () => { plein.remove(); vids.forEach(v => v.play().catch(() => {})); };
+  };
+  montrer();
+  document.body.appendChild(plein);
 }
 
 async function ouvrirSignalementsAdmin() {
@@ -34964,6 +34985,7 @@ function fermerFeuilles() {
   // Les vidéos de la feuille des animations s'arrêtent avec elle (elles tourneraient en boucle, cachées).
   document.querySelectorAll('#admin-animations-liste .adm-anim-duo').forEach(d => { d.innerHTML = ''; d.classList.add('hidden'); });
   majCoucheOuverte();
+  document.querySelectorAll('.adm-anim-plein').forEach(e => e.remove());
 }
 
 </script>
