@@ -3008,7 +3008,7 @@
     } else {
       // Pushdown : face à la poulie haute, coudes au corps ; les avant-bras descendent.
       P = postureDe(c, o, C, { penche: 8 }); p = P.p; fixe = P.fixe; vue = { az: 55, el: 8 };
-      a = B(20, 14, 0, 118, pron); b = B(20, 11, 0, 6, pron);   // (en bas, la barre s'arrête devant les cuisses, sans y entrer)
+      a = B(20, 14, 0, 118, pron); b = B(20, 9, 0, 6, pron);
       if (o.corde) b = B(40, 9, 12, 4, 90);                       // la corde s'ouvre en bas
       ancre = V(0, 2.02, 0.42);
       if (!r.bout && m === 'GD' && (o.poulie || !o.elas)) r.bout = 'barre';
@@ -3582,7 +3582,7 @@
     const portee = (L.bras + L.prise) * 0.985;
     // Arrivée : au bas des côtes (coudes au corps), à la poitrine (coudes écartés) ou à la hanche.
     const e = o.large ? 0.34 : o.serre || o.landmine || o.tbar ? 0.1 : 0.21;
-    const fin = s => (o.haut && !o.assis && !o.debout && !o.genoux && !o.demigenou && !o.machine ? V(s * Math.max(e, 0.3), -0.13, 0.14) : o.hanche ? V(s * e, -0.44, 0.07) : V(s * Math.max(e, 0.19), -0.33, o.barre ? 0.135 : 0.11));   // (la barre s'arrête contre le ventre, sans y entrer)
+    const fin = s => (o.haut && !o.assis && !o.debout && !o.genoux && !o.demigenou && !o.machine ? V(s * Math.max(e, 0.3), -0.13, 0.14) : o.hanche ? V(s * e, -0.44, 0.07) : V(s * Math.max(e, 0.19), -0.33, 0.11));
     const paume = s => (o.neutre || o.landmine || o.tbar || o.corde ? V(-s, 0, 0) : o.sup ? V(0, 1, 0) : V(0, -1, 0));
     const depart = (k, s) => {
       if (pendante && !(o.poulie || o.elas)) {
@@ -3847,8 +3847,7 @@
       else if (o.hack) { p.bras = pareil(B(0, -14, 0, 6, 0)); r.tenu = [{ t: 'barre', l: 1.6, d: 0.225 }]; }     // barre tenue derrière les jambes
       // (Barre sur la nuque, mains plus larges que les épaules : les coudes restent sous la barre, en arrière, plus près
       // du corps que les mains — l'avant-bras monte en biais, le poignet s'incline de ce qu'il faut.)
-      // (Posée sur les trapèzes, en contact : 3 cm plus bas qu'avant, elle flottait au-dessus ; plus bas, le coude saute en fente arrière.)
-      else barreSur(t.cou.clone().add(dT(0, o.basse ? -0.075 : -0.066, o.basse ? -0.12 : -0.105)), 0.37, s => [s * 0.25, -1, -0.55], 0, 45);
+      else barreSur(t.cou.clone().add(dT(0, o.basse ? -0.075 : -0.035, o.basse ? -0.12 : -0.105)), 0.37, s => [s * 0.25, -1, -0.55], 0, 45);
       if (o.sac) r.tenu = [];
     } else if (o.gobelet || (o.kb && !o.kb2)) {
       // Sur une jambe (pistolet), la charge sert de contrepoids : les bras s'allongent devant à mesure qu'on descend.
@@ -4205,15 +4204,11 @@
     const xP = xMain + (neutre ? L.creuxBarre : 0), zP = neutre ? 0 : L.creuxBarre;   // du centre de la prise au poignet
     const prises = (p, y, z) => { for (const [kk, s] of COTES) p.bras[kk] = { prise: V(s * xMain, y, z), pole: V(s * 0.3, 0, -1), paume: neutre ? V(-s, 0, 0) : V(0, 0, -1), dirMain: V(0, -1, 0), doigts: 'barre' }; return p; };
     // La charge contre les jambes : la barre les longe, les haltères passent devant de la largeur d'une tête.
-    // (La peau relue ici enveloppe les muscles de ~8 mm ; seuls les muscles se voient : la barre entre de 4 mm dans
-    // cette peau pour toucher la chair.)
-    const marge = o.hal ? 0.067 : rayon - 0.004;
-    const SOUS_BARRE = 6, TIBIA_ROUMAIN = -2, AV_MAX_HAUT = 0.11, RETOUR_MAX = 0.015;
+    const marge = o.hal ? 0.067 : rayon + 0.004;
     // Le devant des jambes à la hauteur y, plus la marge : on ne relit que la peau qui peut s'y trouver.
     const yGenou = y0 + L.chevilleH + L.jambe;
     const symetrique = !(o.unejambe || o.bstance);   // les deux jambes font la même chose : une seule se relit
-    // (Sur la cuisse, la peau est plus loin des muscles que sur le tibia : 1 cm de plus.)
-    const contact = (p, y) => c.devantJambes(p, y - 0.03, y + 0.03, y < yGenou - 0.13 ? ['jambe'] : y > yGenou + 0.13 ? ['cuisse', 'bassin'] : ['cuisse', 'jambe'], symetrique) + marge - (o.hal || y < yGenou ? 0 : 0.01);
+    const contact = (p, y) => c.devantJambes(p, y - 0.03, y + 0.03, y < yGenou - 0.13 ? ['jambe'] : y > yGenou + 0.13 ? ['cuisse', 'bassin'] : ['cuisse', 'jambe'], symetrique) + marge;
     // En haut : la charge pend bras tendus — contre les cuisses à sa hauteur, sur les côtés (barre hexagonale) ou devant
     // le bassin. (Deux temps : sa hauteur dépend un peu de son avancée, et son avancée du devant des cuisses à sa hauteur.)
     const eHaut = c.tronc(haut).epaules.G;
@@ -4248,7 +4243,7 @@
       const tibia3 = parTrois(o.trapbar ? 9 : o.kb ? (sumo ? 14 : 10) : sumo ? 3 : 6, o.trapbar ? 5 : o.kb ? (sumo ? 6 : 4) : 0, tibiaHaut);
       // Une fois la barre passée au-dessus des genoux, ils reviennent un peu sous elle (4° de tibia au milieu de la
       // montée) : les cuisses la rejoignent, elle remonte contre elles.
-      const sousBarre = o.trapbar || o.kb ? 0 : o.hal ? 4 : SOUS_BARRE;
+      const sousBarre = o.trapbar || o.kb ? 0 : 4;
       const tibiaA = h => tibia3(Math.max(0, h)) + (h > hGenou && h < 1 ? sousBarre * Math.pow(Math.sin(Math.PI * (h - hGenou) / (1 - hGenou)), 2) : 0);
       // Les épaules : un peu en avant de la charge au départ, au-dessus quand elle passe les genoux, et elles n'en
       // reculent qu'à la fin, quand les hanches viennent sous elles. Pieds surélevés : plus en avant encore (dos plus couché).
@@ -4274,10 +4269,7 @@
             // hanches et les cuisses avec elles, et les genoux se tendent un peu plus tôt (la barre remonte contre les cuisses).
             // (La cuisse n'avance que d'une part de ce dont avancent les épaules : on en demande davantage, sans que les
             // bras partent de plus de 11 cm en arrière.)
-            av = Math.min(AV_MAX_HAUT, av + 1.7 * (zc - devant)); p = tenir(y + L.main, zc + zP, av, tib, k); devant = contact(p, y); z = Math.max(zc, devant);
-            // Ce qui reste d'écart, la barre le reprend en revenant vers les cuisses (de 1,5 cm au plus : elle reste
-            // au-dessus du milieu du pied).
-            if (zc - devant > 0.002) { z = Math.max(devant, zc - RETOUR_MAX); p = tenir(y + L.main, z + zP, av, tib, k); }
+            av = Math.min(0.11, av + 1.7 * (zc - devant)); p = tenir(y + L.main, zc + zP, av, tib, k); devant = contact(p, y); z = Math.max(zc, devant);
           } else z = zc;
         }
         cles.push([i / N, prises(p, y, z)]);
@@ -4295,7 +4287,7 @@
     const sansCharge = !!(o.charniere || o.ceinture || (o.poulie && !o.roumain));
     // En bas : jambes presque tendues et à peine reculées (jambes tendues, sur une jambe) ; sinon genoux souples, et les
     // hanches reculent franchement quand une charge doit rester contre les jambes (les bras ne partent pas en arrière).
-    const tibiaB = tendues ? -8 : o.unejambe ? -4 : sansCharge ? -7 : o.roumain && !o.hal ? TIBIA_ROUMAIN : -9, genouB = tendues ? 9 : o.unejambe ? 14 : o.poulie && !o.roumain ? 28 : sansCharge ? 24 : 32;
+    const tibiaB = tendues ? -8 : o.unejambe ? -4 : sansCharge ? -7 : -9, genouB = tendues ? 9 : o.unejambe ? 14 : o.poulie && !o.roumain ? 28 : sansCharge ? 24 : 32;
     const jambesA = g => ({ tibia: lerp(jHaut.tibia, tibiaB, g), genou: lerp(jHaut.genou, genouB, g) });
     const pencher = (y, z, av, g) => {
       const jb = jambesA(g);
@@ -4327,11 +4319,10 @@
     // Avec une charge : elle descend contre les jambes tant que les bras ne partent pas trop en arrière ; au-delà elle
     // s'en écarte et pend sous les épaules (jambes tendues, sur une jambe). Le kettlebell part de devant le bassin ; la
     // corde d'une poulie basse, devant soi, tire les mains vers l'avant ; la barre guidée monte et descend droit.
-    const yBas = (tendues ? 0.3 : o.roumain ? 0.5 : 0.43) + y0, avMax = o.smith ? Infinity : tendues ? 0.12 : o.poulie ? -0.02 : o.unejambe ? 0.08 : o.kb ? 0.06 : 0.2;
+    const yBas = (tendues ? 0.3 : 0.43) + y0, avMax = o.smith ? Infinity : tendues ? 0.12 : o.poulie ? -0.02 : o.unejambe ? 0.08 : o.kb ? 0.06 : 0.13;
     const zFixe = o.smith || o.kb || o.poulie;
-    // Contre les jambes : elle les suit quand les hanches reculent et les cuisses partent en biais (jusqu'à 4 cm en
-    // arrière du repère : elle descend le long des cuisses au lieu de rester devant elles).
-    const contre = (p, y) => Math.max(z0 + (0), contact(p, y));
+    // Contre les jambes : elle les suit quand les hanches reculent, sans passer en arrière du pied (2 cm devant la cheville).
+    const contre = (p, y) => Math.max(z0 + 0.02, contact(p, y));
     let z = zHaut;
     for (let i = 0; i <= N; i++) {
       const g = i / N, y = lerp(yHaut, yBas, g);
@@ -4359,8 +4350,6 @@
      grenouille (plantes de pieds jointes) ; kas (petite amplitude) ; genoux (hip thrust à genoux, à la Smith machine). */
   FAM.pont = (c, o, C) => {
     const L = c.L, fixe = [], d = { vue: { az: 48, el: 14 }, tenu: [], fixe };
-    // La barre posée dans le pli des hanches, en contact (elle flottait 7 cm au-dessus du bassin).
-    const BARRE_HANCHES = globalThis.BARRE_HANCHES != null ? globalThis.BARRE_HANCHES : -0.045;
     if (o.genoux) {
       // À genoux, la barre dans le pli des hanches : assis sur les talons, puis hanches poussées vers l'avant.
       const cle = u => { const p = aGenoux(c, { flex: lerp(-52, 0, u) * 0, penche: lerp(34, 0, u) }); p.jambes = pareil(J(lerp(34, 0, u) + lerp(58, 0, u), 6, 0, lerp(148, 90, u), 62)); c.poserSur(p, V(), AY, ['jambe', 'pied']); const t = c.tronc(p); for (const [k, s] of COTES) p.bras[k] = { prise: t.duBassin(V(s * 0.3, -0.02, L.ventre + 0.03)), pole: V(s * 1, 0, -0.4), paume: V(0, 0, -1).applyQuaternion(t.qBassin), dirMain: V(0, -1, 0.2), doigts: 'barre' }; return p; };
@@ -4385,7 +4374,7 @@
       const t = c.tronc(p);
       for (const [kk, s] of COTES) {
         if (o.hal) p.bras[kk] = { prise: t.duBassin(V(s * 0.152, 0.0, L.ventre + 0.035)), pole: V(s * 1, -0.3, -0.2), paume: V(-s, 0, 0).applyQuaternion(t.qBassin), dirMain: V(0, -1, 0.25).applyQuaternion(t.qBassin), doigts: 'plat' };   // l'haltère en travers des hanches, une main à plat sur chaque tête
-        else if (o.barre || o.smith || o.disque) p.bras[kk] = { prise: t.duBassin(V(s * (o.barre || o.smith ? 0.3 : 0.1), 0.0, L.ventre + (o.barre || o.smith ? BARRE_HANCHES : 0.035))), pole: V(s * 1, -0.3, -0.2), paume: V(0, -0.3, -1).applyQuaternion(t.qBassin), doigts: 'barre' };
+        else if (o.barre || o.smith || o.disque) p.bras[kk] = { prise: t.duBassin(V(s * (o.barre || o.smith ? 0.3 : 0.1), 0.0, L.ventre + 0.035)), pole: V(s * 1, -0.3, -0.2), paume: V(0, -0.3, -1).applyQuaternion(t.qBassin), doigts: 'barre' };
         else if (o.machine) p.bras[kk] = { prise: t.duBassin(V(s * 0.38, 0.02, L.ventre + 0.055)), pole: V(s * 1, -0.3, -0.2), paume: V(0, -0.3, -1).applyQuaternion(t.qBassin), doigts: 'barre' };   // les mains sur les poignées du bras de la machine, de part et d'autre du coussin
         else if (banc) p.bras[kk] = B(92, 62, 0, 70, 180, { doigts: 'detendu' });
         else p.bras[kk] = B(90, 22, 0, 8, 180, { doigts: 'plat' });
