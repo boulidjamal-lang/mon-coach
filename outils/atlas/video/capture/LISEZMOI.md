@@ -12,3 +12,9 @@
    lue sur la hauteur du poignet), `VUE=face|trois-quarts|profil`, `FORMAT=720,960`, `ECH=24`.
 
 Essai du 1er décembre 2026 : curl aux haltères, 147 images en 25 minutes sur 4 cœurs.
+
+## Avec le corps anatomique (atlas)
+
+`rythme.py <capture.npz> <rythme.json>` tire de la capture la progression de chaque image (0 = départ, 1 = fin du
+geste) ; `RYTHME=<rythme.json> SOURCES=… node ../exporter.mjs "curl hal" 147 <sortie.bin>` pose le corps anatomique
+avec les positions du moteur de l'appli et ce rythme capté, puis `../scene.py` fait le rendu comme avant.

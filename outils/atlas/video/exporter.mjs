@@ -124,11 +124,13 @@ const MV = chargerMouvements(FICHIER_MOUVEMENTS);
 const corps = new MV.Corps(E.squelette, A1.peau), TE = MV.TEINTES.clair;
 const d = MV.definir(spec, corps, TE);
 const lisse = x => x * x * x * (10 - 15 * x + 6 * x * x);
+const RYTHME = process.env.RYTHME ? JSON.parse(fs.readFileSync(process.env.RYTHME, 'utf8')) : null;
 const PHASES = [[0.07, 0, 0], [0.36, 0, 1], [0.11, 1, 1], [0.40, 1, 0], [0.06, 0, 0]];
 function uDe(t) { let a = 0; for (const [dur, u0, u1] of PHASES) { if (t < a + dur) return u0 + (u1 - u0) * lisse((t - a) / dur); a += dur; } return 0; }
 const nb = E.squelette.length, DQ = new Float32Array(N * nb * 8), U = new Float32Array(N), materiel = [];
 for (let f = 0; f < N; f++) {
-  const u = uDe(f / N); U[f] = u;
+  // RYTHME=<fichier JSON> : la progression de chaque image tirée d'un mouvement capté (capture/rythme.py), au lieu du tempo type.
+  const u = RYTHME ? RYTHME[Math.min(f, RYTHME.length - 1)] : uDe(f / N); U[f] = u;
   const info = corps.poser(MV.poseA(d, 0, u));
   DQ.set(corps.quaternionsDuaux(), f * nb * 8);
   materiel.push(MV.materielDe(d, info, u, TE, {}).map(m => ({ forme: m.forme, s: Array.from(m.s), p: Array.from(m.p), q: Array.from(m.q) })));
