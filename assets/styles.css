@@ -5324,3 +5324,11 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-comp-col li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .ia-comp-col li small { flex: none; color: var(--text-muted); }
 .ia-comp-brut { margin: 6px 0 0; font-size: .75rem; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* Administration : animations à valider (vidéo maison à gauche, référence à droite) */
+.adm-anims .adm-anim + .adm-anim { border-top: 1px solid var(--separateur, rgba(127,127,127,.18)); }
+.adm-anim-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; }
+.adm-anim-duo figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.adm-anim-duo video { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 14px; background: #171a21; }
+.adm-anim-duo figcaption { font-size: 12px; text-align: center; color: var(--text-muted); }
+.adm-anim-vide { display: grid; place-items: center; aspect-ratio: 1 / 1; border-radius: 14px; background: var(--piste); }
