@@ -10195,6 +10195,41 @@ test("app iPhone : dès qu'on touche un champ, il est déjà placé au-dessus du
   assert.ok(r.deux.apres <= r.limite, 'et toujours au-dessus du clavier');
 }));
 
+test("app iPhone : le pavé numérique (plus bas que le clavier de lettres) ne fait pas descendre la fenêtre sous le curseur ; sa hauteur est retenue pour la fois suivante", () => avecAppli({ animations: true }, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    document.documentElement.classList.add('app-ios');
+    try { localStorage.removeItem('anqa_claviers'); } catch (e) {}
+    claviersVus = {}; dernierClavier = 336;
+    const el = document.createElement('div'); el.dataset.meal = 'm'; el.dataset.index = '0';
+    getDay(currentDate).meals.m = [{ name: 'Skyr', grams: 170, kcal: 92, p: 15, c: 7, f: 0 }];
+    ouvrirPoidsAliment(el); await attendre(600);
+    const champ = document.getElementById('macros-popup-poids');
+    champ.blur(); await attendre(50);
+    const ouvrir = async () => {
+      champ.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); champ.focus(); await attendre(40);
+      const avant = champ.getBoundingClientRect().top; hauteurClavier(291); window.dispatchEvent(new Event('keyboardDidShow')); await attendre(700);
+      return { avant, apres: champ.getBoundingClientRect().top, prevu: getComputedStyle(document.documentElement).getPropertyValue('--clavier-prevu').trim() };
+    };
+    const fermer = async () => { champ.blur(); hauteurClavier(0); window.dispatchEvent(new Event('keyboardDidHide')); await attendre(700); };
+    const un = await ouvrir(); await fermer(); const deux = await ouvrir(); await fermer();
+    // Le curseur est recalé une fois le pavé sorti (la valeur est gardée).
+    const vrai = window.recalerCurseur, recales = [];
+    window.recalerCurseur = c => { recales.push(c && c.id); vrai(c); };
+    await ouvrir();
+    const curseur = { valeur: champ.value, recales };
+    window.recalerCurseur = vrai; await fermer();
+    fermerModal('macros-popup-modal');
+    return { un, deux, curseur, retenu: JSON.parse(localStorage.getItem('anqa_claviers') || '{}') };
+  });
+  assert.ok(Math.abs(r.un.apres - r.un.avant) <= 2, `première fois : le champ ne bouge pas quand le pavé sort (${Math.round(r.un.avant)} → ${Math.round(r.un.apres)})`);
+  assert.equal(r.retenu.chiffres, 291);
+  assert.equal(r.deux.prevu, '291px', 'la fois suivante, la cale prévue a la hauteur du pavé');
+  assert.ok(Math.abs(r.deux.apres - r.deux.avant) <= 2, `et le champ ne bouge pas non plus (${Math.round(r.deux.avant)} → ${Math.round(r.deux.apres)})`);
+  assert.deepEqual(r.curseur, { valeur: '170', recales: ['macros-popup-poids'] }, 'le curseur est recalé une fois le pavé sorti, la valeur gardée');
+}));
+
 test("ajout d'aliment : un code-barres collé dans la recherche principale cherche le produit tout de suite ; un code incomplet propose une ligne", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const cherches = [];
