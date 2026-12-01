@@ -1758,7 +1758,7 @@ test('Appareil : après une synchro réussie, sa version, sa dernière synchro e
   assert.match(r[0].p_appareil, /^[a-z0-9]{8,}$/);
 }));
 
-test('Administration : les animations à valider, chacune à côté de sa référence, une seule à la fois, et nulle part ailleurs', () => avecAppli({}, async ({ page }) => {
+test('Administration : les animations à valider, chacune à côté de sa référence, en grand d\'un toucher, une seule à la fois, et nulle part ailleurs', () => avecAppli({}, async ({ page }) => {
   await installerFauxAdmin(page);
   const r = await page.evaluate(async () => {
     allerA('admin');
@@ -1767,18 +1767,26 @@ test('Administration : les animations à valider, chacune à côté de sa réfé
     const noms = blocs.map(b => b.querySelector('b').textContent);
     basculerAnimationAdmin(blocs[0].querySelector('button'));
     const v1 = [...blocs[0].querySelectorAll('video')].map(v => v.getAttribute('src'));
+    // En grand : la vidéo touchée sur tout l'écran, puis l'autre, puis fermée.
+    agrandirAnimationAdmin(blocs[0].querySelector('.adm-anim-duo figure'));
+    const grand1 = document.querySelector('.adm-anim-plein video').getAttribute('src');
+    document.querySelector('.adm-anim-plein-autre').click();
+    const grand2 = document.querySelector('.adm-anim-plein video').getAttribute('src');
+    document.querySelector('.adm-anim-plein-fermer').click();
+    const grandFerme = !document.querySelector('.adm-anim-plein');
     basculerAnimationAdmin(blocs[1].querySelector('button'));
     const ouverts = document.querySelectorAll('#admin-animations-liste video').length;
     fermerFeuilles();
     const apresFermeture = document.querySelectorAll('#admin-animations-liste video').length;
     // Hors de cette feuille, aucune page ne lit assets/animations.
     const ailleurs = [...document.querySelectorAll('video, img, source')].filter(e => /assets\/animations\//.test(e.getAttribute('src') || '') && !e.closest('#feuille-admin-animations')).length;
-    return { n: blocs.length, noms, v1, ouverts, apresFermeture, ailleurs, fichiers: ANIMATIONS_A_VALIDER.map(a => a[1]) };
+    return { n: blocs.length, noms, v1, grand1, grand2, grandFerme, ouverts, apresFermeture, ailleurs, fichiers: ANIMATIONS_A_VALIDER.map(a => a[1]) };
   });
   assert.equal(r.n, r.fichiers.length);
   assert.ok(r.n >= 1 && !r.noms.some(n => !n));
   assert.equal(r.v1[0], 'assets/animations/' + r.fichiers[0] + '.mp4', 'la vidéo maison à gauche');
   assert.match(r.v1[1] || '', /^assets\/videos-sw\/.+\.mp4$/, 'la référence à droite');
+  assert.deepEqual([r.grand1, r.grand2, r.grandFerme], [r.v1[0], r.v1[1], true], 'en grand : l\'une, puis l\'autre, puis fermée');
   assert.equal(r.ouverts, 2, 'une seule comparaison ouverte à la fois');
   assert.equal(r.apresFermeture, 0, 'les vidéos s\'arrêtent avec la feuille');
   assert.equal(r.ailleurs, 0);

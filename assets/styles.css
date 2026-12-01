@@ -5332,3 +5332,11 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .adm-anim-duo video { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 14px; background: #171a21; }
 .adm-anim-duo figcaption { font-size: 12px; text-align: center; color: var(--text-muted); }
 .adm-anim-vide { display: grid; place-items: center; aspect-ratio: 1 / 1; border-radius: 14px; background: var(--piste); }
+.adm-anim-duo figure { cursor: zoom-in; }
+.adm-anim-plein { position: fixed; inset: 0; z-index: 10000; display: grid; grid-template-rows: 1fr auto; background: #171a21;
+  padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+.adm-anim-plein video { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.adm-anim-plein-barre { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 600; }
+.adm-anim-plein-barre span { flex: 1; }
+.adm-anim-plein-barre button { border: 0; border-radius: 999px; padding: 10px 16px; background: rgba(255,255,255,.14); color: #fff; font: inherit; }
+.adm-anim-plein-fermer { font-size: 22px !important; line-height: 1; padding: 6px 14px !important; }
