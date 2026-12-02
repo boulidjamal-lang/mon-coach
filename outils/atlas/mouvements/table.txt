@@ -58,7 +58,7 @@ sw-crunch-avec-ramene-de-genoux | abdos genoux | Knee Tuck Crunch
 sw-crunchs-abdominaux-a-genoux-avec-bande | abdos elas | Kneeling Band Abs Crunches
 e199 | abdos poulie | Kneeling Cable Abs Crunches
 sw-rotation-du-tronc-a-la-poulie-en-position-a-genoux | rotation hache poulie genoux | Kneeling Cable Woodchop
-e1101 | gym lsit | L-Sit
+e1101 | gym lsit sol | L-Sit
 sw-rotation-avec-barre-en-t | rotation landmine | Landmine Twist
 sw-flexion-et-extension-des-jambes | abdos inout | Leg In and Out
 sw-pallof-press-horizontal-a-la-poulie-basse | rotation pallof poulie bas genoux | Low Cable Horizontal Pallof Press

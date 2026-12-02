@@ -1,7 +1,7 @@
   /* ---------- Gymnastique au poids du corps ----------
      levier (levier avant, sur le dos sous la barre ; dos : levier arrière, face au sol ; traction : le corps monte
      vers la barre) ; drapeau ; muscleup (anneaux ; leste) ; planche (ecart ; grenouille ; penchee : pieds au sol) ;
-     equilibre (sur les mains ; mur) ; tete (poirier sur la tête et les avant-bras) ; lsit (équerre sur deux barres basses). */
+     equilibre (sur les mains ; mur) ; tete (poirier sur la tête et les avant-bras) ; lsit (équerre sur deux barres basses ; sol : mains au sol). */
   FAM.gym = (c, o, C) => {
     const L = c.L, fixe = [], d = { vue: { az: 62, el: 8 }, tenu: [], fixe, rythme: 'tenue' }, H = 2.42, A = L.bras + L.avantBras, Ap = L.bras + L.prise;
     const epX = c.tronc(debout(c, {})).epaules.G.x;
@@ -90,11 +90,12 @@
     }
     if (o.lsit) {
       // Équerre : en appui bras tendus sur deux barres basses, les jambes tendues à l'horizontale.
-      const yM = 0.22, p = { bassin: { pos: V(0, 1, 0), rot: qX(-3) }, lombaires: 10, thorax: 6, cou: 0, bras: {}, jambes: pareil(J(88, 2, 0, 3, 40)) };
+      // sol : au sol, les mains à plat de part et d'autre des hanches, les fesses juste décollées.
+      const yM = o.sol ? 0 : 0.22, p = { bassin: { pos: V(0, 1, 0), rot: qX(-3) }, lombaires: 10, thorax: 6, cou: 0, bras: {}, jambes: pareil(J(88, 2, 0, 3, 40)) };
       const t = c.tronc(p); p.bassin.pos.y += yM + 0.975 * Ap - t.epaules.G.y;
-      for (const [k, s] of COTES) p.bras[k] = { prise: V(s * 0.27, yM, t.epaules.G.z + 0.02), pole: V(s * 0.3, 0.2, -1), paume: V(-s, 0, 0), doigts: 'barre' };
+      for (const [k, s] of COTES) p.bras[k] = o.sol ? { prise: V(s * 0.24, 0.008, t.epaules.G.z + 0.04), pole: V(s * 0.3, 0.2, -1), paume: V(0, -1, 0), dirMain: V(0, 0, 1), doigts: 'plat' } : { prise: V(s * 0.27, yM, t.epaules.G.z + 0.02), pole: V(s * 0.3, 0.2, -1), paume: V(-s, 0, 0), doigts: 'barre' };
       respire(p);
-      for (const s of [1, -1]) { fixe.push(pret(cyl(0.017, 0.5, s * 0.27, yM, t.epaules.G.z + 0.02, C.metal, 1, LONG_Z))); for (const z of [-0.22, 0.22]) { fixe.push(pret(boite(0.03, yM, 0.03, s * 0.27, yM / 2, t.epaules.G.z + 0.02 + z, C.cadre, 0.5))); fixe.push(pret(boite(0.22, 0.02, 0.04, s * 0.27, 0.01, t.epaules.G.z + 0.02 + z, C.cadre, 0.5))); } }
+      if (!o.sol) for (const s of [1, -1]) { fixe.push(pret(cyl(0.017, 0.5, s * 0.27, yM, t.epaules.G.z + 0.02, C.metal, 1, LONG_Z))); for (const z of [-0.22, 0.22]) { fixe.push(pret(boite(0.03, yM, 0.03, s * 0.27, yM / 2, t.epaules.G.z + 0.02 + z, C.cadre, 0.5))); fixe.push(pret(boite(0.22, 0.02, 0.04, s * 0.27, 0.01, t.epaules.G.z + 0.02 + z, C.cadre, 0.5))); } }
       d.vue = { az: 58, el: 10 }; return d;
     }
     throw new Error('gym : mouvement non décrit');

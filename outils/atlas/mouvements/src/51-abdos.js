@@ -119,7 +119,7 @@
       return d;
     }
     if (o.hollow) {
-      const cle = u => { const p = coucher('tendues'); p.lombaires = 12 + 2 * u; p.thorax = 10; p.cou = 8; p.jambes = pareil(J(20 + 2 * u, 3, 0, 4, 30)); p.bras = pareil(B(6, 160, 0, 6, 90, { doigts: 'detendu' })); return p; };
+      const cle = u => { const p = coucher('tendues'); p.lombaires = 5 + 3 * u; p.thorax = 6 + 2 * u; p.cou = 6; p.jambes = pareil(J(9 + 4 * u, 3, 0, 3, 30)); p.bras = pareil(B(6, 172, 0, 4, 90, { doigts: 'detendu' })); return p; };   // presque à plat : épaules et pieds à peine décollés, léger balancement
       d.a = cle(0); d.b = cle(1); d.rythme = 'tenue'; if (o.leste) d.tenu = [{ t: 'disque', m: 'GD', r: 0.13, axe: AX }]; return d;
     }
     // Crunch : les épaules décollent, le bas du dos reste au sol.
