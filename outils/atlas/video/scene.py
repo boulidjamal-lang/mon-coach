@@ -509,6 +509,7 @@ sc.view_settings.view_transform = 'AgX'
 try: sc.view_settings.look = 'AgX - Medium High Contrast'
 except Exception: pass
 sc.render.threads_mode = 'FIXED'; sc.render.threads = 4
+sc.render.use_persistent_data = os.environ.get('PERSISTANT', '1') == '1'   # garde la scène entre les images (seuls les sommets changent)
 sc.view_settings.exposure = float(os.environ.get('EXPO', '-3.3'))
 
 # ---------- Le grand dorsal reste par-dessus ----------
@@ -617,7 +618,7 @@ if not os.environ.get('CAM') and H.get('vue') and os.environ.get('CADRAGE', '1')
 
 import time
 for f in liste(IMAGES):
-    t = time.time(); appliquer(f)
+    t = time.time(); appliquer(f); ta = time.time() - t
     sc.render.filepath = os.path.join(SORTIE, f'f{f:03d}.png')
     bpy.ops.render.render(write_still=True)
-    print(f'image {f} : {time.time() - t:.1f} s', flush=True)
+    print(f'image {f} : {time.time() - t:.1f} s (pose {ta:.1f} s)', flush=True)
