@@ -110,7 +110,7 @@ sw-elevation-des-jambes-suspendues-avec-poids | suspendu jambes leste | Weighted
 sw-maintien-en-position-creuse-lestee | abdos hollow leste | Weighted Hollow Body Hold
 sw-planche-avec-poids | planche leste | Weighted Plank
 sw-rotation-russe-avec-poids | rotation russe disque | Weighted Russian Twist
-e201 | abdos situp leste | Weighted Sit Up
+e201 | abdos situp tendus | Weighted Sit Up
 sw-crunch-avec-bras-tendus-et-poids | abdos tendus | Weighted Straight Arm Crunch
 sw-coup-de-hache-avec-charge | rotation hache hal | Weighted Woodchopper
 # adduc
@@ -134,7 +134,7 @@ sw-curl-des-poignets-debout-avec-barre | poignet dos barre | Barbell Standing Ba
 sw-curl-poignet-debout-avec-barre | poignet debout barre | Barbell Standing Wrist Curl
 e124 | poignet barre | Barbell Wrist Curl
 sw-enroulement-de-poignet-debout-a-la-cable | poignet rouleau poulie | Cable Standing Wrist Roll
-e312 | poignet poulie | Cable Wrist Curl
+e312 | poignet debout poulie | Cable Wrist Curl
 e127 | traction pendu | Dead Hang
 sw-porte-de-fermier-avec-halteres | cardio marche hal | Dumbbell Farmer Carry
 e341 | poignet pronation couche uni | Dumbbell Lying Pronation

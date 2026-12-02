@@ -4741,7 +4741,7 @@
   FAM.abdos = (c, o, C) => {
     const L = c.L, fixe = [], d = { vue: { az: 68, el: 16 }, tenu: [], fixe };
     // (Bras tendus : le disque est tenu par son bord, une main de chaque côté.)
-    const mainsDe = (p, ou) => { const t = c.tronc(p); if (ou === 'tendus') { p.bras = pareil(B(0, 96, -6, 6, 90)); return mainsEnsemble(c, p, 0.13, 'barre', false, 0.018).bras; } if (ou === 'long') return pareil(B(90, 18, 0, 6, 180, { doigts: 'plat' })); if (ou === 'haut') return pareil(B(10, 168, 0, 6, 180, { doigts: 'detendu' })); return mains(c, t, ou); };
+    const mainsDe = (p, ou, elev) => { const t = c.tronc(p); if (ou === 'tendus') { p.bras = pareil(B(0, elev || 96, -6, 6, 90)); return mainsEnsemble(c, p, 0.13, 'barre', false, 0.018).bras; } if (ou === 'long') return pareil(B(90, 18, 0, 6, 180, { doigts: 'plat' })); if (ou === 'haut') return pareil(B(10, 168, 0, 6, 180, { doigts: 'detendu' })); return mains(c, t, ou); };
     const ou = o.tendus ? 'tendus' : o.leste || o.poitrine ? 'poitrine' : 'oreilles';
     const poids = () => { if (o.tendus) d.tenu = [{ t: 'disque', m: 'GD', r: 0.13, bord: true }]; else if (o.leste) d.tenu = [{ t: 'disque', m: 'GD', r: 0.13, axe: 'buste' }]; };
     if (o.vacuum) {
@@ -4799,7 +4799,7 @@
     if (o.situp) {
       // Relevé de buste : tout le buste se redresse jusqu'à la position assise ; les fesses ne décollent pas.
       const base = coucher(), hanche = c.tronc(base).hanches.G.clone();
-      const cle = u => { const p = cloner(base); p.bassin.rot = qX(lerp(-90 + ang, -18, u)); p.lombaires = 18 * Math.sin(Math.PI * u) + 8 * u; p.thorax = 14 * Math.sin(Math.PI * u) + 4 * u; p.cou = 8 * (1 - u); if (o.torsion) p.torsion = 38 * u; ancrer(c, p, 'femur.G', hanche); p.bras = mainsDe(p, ou); return p; };
+      const cle = u => { const p = cloner(base); p.bassin.rot = qX(lerp(-90 + ang, -18, u)); p.lombaires = 18 * Math.sin(Math.PI * u) + 8 * u; p.thorax = 14 * Math.sin(Math.PI * u) + 4 * u; p.cou = 8 * (1 - u); if (o.torsion) p.torsion = 38 * u; ancrer(c, p, 'femur.G', hanche); p.bras = mainsDe(p, ou, lerp(96, 160, u)); return p; };   // bras tendus : le poids reste au-dessus de la tête quand le buste se redresse
       d.cles = [[0, cle(0)], [0.25, cle(0.25)], [0.5, cle(0.5)], [0.75, cle(0.75)], [1, cle(1)]]; poids(); return d;
     }
     if (o.vup || o.toucher) {
@@ -6406,7 +6406,7 @@
     "abdos hollow leste":["sw-maintien-en-position-creuse-lestee"],
     "planche leste":["sw-planche-avec-poids"],
     "rotation russe disque":["sw-rotation-russe-avec-poids"],
-    "abdos situp leste":["e201"],
+    "abdos situp tendus":["e201"],
     "abdos tendus":["sw-crunch-avec-bras-tendus-et-poids"],
     "rotation hache hal":["sw-coup-de-hache-avec-charge"],
     "etire 9090":["sw-etirement-90-a-90"],
@@ -6428,7 +6428,7 @@
     "poignet debout barre":["sw-curl-poignet-debout-avec-barre"],
     "poignet barre":["e124"],
     "poignet rouleau poulie":["sw-enroulement-de-poignet-debout-a-la-cable"],
-    "poignet poulie":["e312","sw-flexion-des-poignets-a-la-poulie-assis"],
+    "poignet debout poulie":["e312"],
     "traction pendu":["e127"],
     "cardio marche hal":["sw-porte-de-fermier-avec-halteres","sw-marche-du-fermier"],
     "poignet pronation couche uni":["e341"],
@@ -6446,6 +6446,7 @@
     "poignet hal uni":["sw-flexion-du-poignet-a-un-bras-avec-haltere"],
     "curl poulie pro":["sw-curl-inverse-a-la-poulie"],
     "pompe genoux poignets":["sw-pompes-completes-sur-les-poignets","sw-pompes-sur-les-poignets"],
+    "poignet poulie":["sw-flexion-des-poignets-a-la-poulie-assis"],
     "cardio marche kb uni":["sw-marche-du-fermier-unilaterale"],
     "poignet machine":["sw-machine-de-flexion-des-poignets"],
     "poignet rouleau":["e1190"],
