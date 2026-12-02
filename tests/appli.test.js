@@ -1793,7 +1793,7 @@ test('Administration : les animations à valider, chacune à côté de sa réfé
   for (const f of r.fichiers) assert.ok(fs.existsSync(path.join(RACINE, 'assets', 'animations', f + '.mp4')), f + '.mp4 présent');
 }));
 
-test('Administration : la nouvelle 3D — le corps détaillé sur chaque exercice animé, éclairé comme les vidéos, la référence dessous, arrêtée avec la feuille', () => avecAppli({}, async ({ page }) => {
+test('Administration : la nouvelle 3D — le corps détaillé sur chaque exercice animé, éclairé comme les vidéos, la référence dessous, arrêtée avec la feuille', () => avecAppli({ https: true }, async ({ page }) => {
   await installerFauxAdmin(page);
   await page.evaluate(() => { allerA('admin'); ouvrirNouvelle3DAdmin(); listerNouvelle3DAdmin('curl'); });
   const n = await page.evaluate(() => document.querySelectorAll('#admin-3d-liste button').length);
