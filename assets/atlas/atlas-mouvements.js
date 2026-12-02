@@ -5518,11 +5518,17 @@
       d.vue = { az: 30, el: 10 }; return d;
     }
     const tourne = o.pronation || o.supination;
-    let p, bras;
+    let p, bras, surCote = false;
     if (o.debout || o.dos) {
       p = debout(c, { ecart: 0.11, ouv: 8 });
       bras = u => (o.dos ? B(0, -12, 0, 8, 180, { poignet: lerp(-8, 52, u) }) : o.inverse ? B(0, 8, 0, 10, 180, { poignet: lerp(34, -42, u) }) : B(0, 8, 0, 10, 0, { poignet: lerp(-30, 48, u) }));
       d.vue = o.dos ? { az: 150, el: 8 } : { az: 30, el: 8 };
+    } else if (o.couche && m !== 'GD') {
+      // Un bras, couché sur le côté : la tête posée sur la main du dessous ; le coude du dessus contre le flanc, plié à
+      // angle droit, l'avant-bras devant le ventre tourne la barre tenue à la verticale.
+      p = surLeCote(c, { cote: m === 'G' ? 'D' : 'G', jambes: J(40, 0, 0, 70, 20) });
+      bras = u => B(90, 6, -20, 90, o.supination ? lerp(150, 10, u) : lerp(10, 150, u));
+      surCote = true; d.vue = { az: 0, el: 22 };
     } else if (o.couche) {
       // Sur le dos, coude au sol plié à angle droit : l'avant-bras à la verticale tourne sur lui-même.
       p = allonge(c, { h: 0, angle: 0, jambes: 'plies' });
@@ -5535,7 +5541,7 @@
         : o.neutre ? B(-4, 36, 0, 92, 90, { deviation: lerp(-22, 26, u) })
         : o.inverse ? B(-4, 36, 0, 92, 180, { poignet: lerp(36, -44, u) }) : B(-4, 36, 0, 92, 0, { poignet: lerp(-34, 50, u) }));
     }
-    const cle = u => { const q = cloner(p); for (const [k] of COTES) q.bras[k] = (m === 'GD' || m === k) ? bras(u) : (o.debout || o.dos || o.couche ? brasRepos() : B(-4, 36, 0, 92, 150, { doigts: 'detendu' })); return q; };
+    const cle = u => { const q = cloner(p); for (const [k] of COTES) q.bras[k] = (m === 'GD' || m === k) ? bras(u) : surCote ? B(0, 150, 0, 125, 90, { doigts: 'detendu' }) : (o.debout || o.dos || o.couche ? brasRepos() : B(-4, 36, 0, 92, 150, { doigts: 'detendu' })); return q; };
     d.a = cle(0); d.b = cle(1); d.periode = 2.2;
     const anc = V(0, 0.12, 0.95);
     d.tenu = o.barre ? [{ t: 'barre', l: 1.2, d: 0.11 }] : o.ez ? [{ t: 'barre', l: 1.1, d: 0.09 }] : o.poulie ? [{ t: 'cable', de: anc, m: 'GD', bout: 'barre', l: 0.5 }] : o.machine ? [] : [{ t: 'haltere', m, k: tourne ? 0.8 : 1 }];
