@@ -507,7 +507,7 @@ sw-hang-power-clean | halt suspendu | Hang Power Clean
 e1226 | etire bebe | Happy Baby Pose
 e1085 | souleve jefferson hal | Jefferson Curl
 sw-souleve-de-terre-avec-kettlebell | souleve kb | Kettlebell Deadlift
-e1229 | etire genoupoitrine | Knee To Chest Stretch
+e1229 | etire genoupoitrine couche | Knee To Chest Stretch
 sw-etirement-des-ischio-jambiers-a-genoux | etire ischios | Kneeling Hamstring Stretch
 sw-balancements-de-jambes | hanche balancement | Leg Swings
 sw-etirement-en-fente | etire fente | Lunge Stretch
