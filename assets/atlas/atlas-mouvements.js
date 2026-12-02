@@ -3827,7 +3827,7 @@
 
   /* Comment la charge est portée (squats, fentes, mollets, good morning) : place les bras de la pose p et renvoie le
      matériel { tenu, objets }. Options : barre (sur les trapèzes ; basse ; avant ; zercher ; tete : bras tendus
-     au-dessus de la tête), smith, sac, gobelet (haltère ou kettlebell contre la poitrine), hal (un haltère dans
+     au-dessus de la tête), smith, sac, gobelet (haltère ou kettlebell contre la poitrine), pendu (un haltère à deux mains entre les jambes), hal (un haltère dans
      chaque main, bras le long du corps), kb, landmine, elas, hanches (mains sur les hanches), sinon bras devant. */
   function porter(c, p, o, C, u) {
     const t = c.tronc(p), dT = (x, y, z) => V(x, y, z).applyQuaternion(t.qThorax), r = { tenu: [], objets: null };
@@ -3850,6 +3850,11 @@
       // (Posée sur les trapèzes, en contact : 3 cm plus bas qu'avant, elle flottait au-dessus ; plus bas, le coude saute en fente arrière.)
       else barreSur(t.cou.clone().add(dT(0, o.basse ? -0.075 : -0.066, o.basse ? -0.12 : -0.105)), 0.37, s => [s * 0.25, -1, -0.55], 0, 45);
       if (o.sac) r.tenu = [];
+    } else if (o.pendu) {
+      // Un haltère tenu à deux mains par sa tête du haut, bras tendus, qui pend à la verticale entre les jambes (squat sumo).
+      const L = c.L, portee = (L.bras + L.prise) * 0.97, m = t.epaules.G.clone().add(t.epaules.D).multiplyScalar(0.5);
+      for (const [k, s] of COTES) p.bras[k] = { prise: V(m.x + s * 0.035, m.y - portee, m.z + 0.06), pole: V(s * 1, 0, -0.4), paume: V(0, -1, 0), dirMain: V(0, 0, 1), doigts: 'plat', aplomb: false };
+      r.objets = (info, uu, sortie) => { const h = info.prises.G.clone().add(info.prises.D).multiplyScalar(0.5); poserObjet(MAT.haltere(C, 1.25), h.add(V(0, -0.13, 0)), qTenu(AY, AZ), sortie); };
     } else if (o.gobelet || (o.kb && !o.kb2)) {
       // Sur une jambe (pistolet), la charge sert de contrepoids : les bras s'allongent devant à mesure qu'on descend.
       const loin = o.pistolet ? 0.24 * (u || 0) : 0;
@@ -6951,7 +6956,7 @@
     "fente hal":["sw-fente-avec-halteres"],
     "squat hal":["sw-squat-avec-halteres"],
     "fente step hal":["e91"],
-    "squat sumo gobelet":["e105"],
+    "squat sumo pendu":["e105"],
     "fente marchee hal":["e85"],
     "squat barre avant":["e80"],
     "etire quadriceps":["sw-etirement-du-quadriceps-en-demi-agenouillement"],

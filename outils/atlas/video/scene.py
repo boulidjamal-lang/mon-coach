@@ -432,6 +432,10 @@ def placer_materiel(f):
         o.hide_render = bool(m.get('hors'))
 def placer_halteres(f):
     poignees = [m for m in H['materiel'][f] if m['forme'] == 'cylindre' and abs(m['s'][1] - 0.14) < 1e-3]
+    # Un seul haltère tenu (squat gobelet, à deux mains) : l'autre est caché, il restait posé au sol au centre.
+    for i, o in enumerate(HALTERES):
+        o.hide_render = i >= len(poignees)
+        for c in o.children: c.hide_render = o.hide_render
     for o, m in zip(HALTERES, poignees):
         q = Quaternion((m['q'][3], m['q'][0], m['q'][1], m['q'][2])).to_matrix()
         R = B @ np.array(q)
@@ -599,6 +603,7 @@ if not os.environ.get('CAM') and H.get('vue') and os.environ.get('CADRAGE', '1')
             for c in o.bound_box:
                 w = np.array(o.matrix_world @ Vector(c)); mins = np.minimum(mins, w); maxs = np.maximum(maxs, w)
         for h in HALTERES:
+            if h.hide_render: continue
             w = np.array(h.matrix_world.translation); mins = np.minimum(mins, w - 0.15); maxs = np.maximum(maxs, w + 0.15)
     centre = (mins + maxs) / 2; rayon = float(np.linalg.norm(maxs - mins)) / 2
     az, el = math.radians(H['vue'].get('az', 30)), math.radians(H['vue'].get('el', 8))

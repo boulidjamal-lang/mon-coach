@@ -698,7 +698,7 @@ sw-fentes-laterales-avec-halteres | fente laterale hal | Dumbbell Side Lunges
 sw-fente-avec-halteres | fente hal | Dumbbell Split Squat
 sw-squat-avec-halteres | squat hal | Dumbbell Squat
 e91 | fente step hal | Dumbbell Step-Up
-e105 | squat sumo gobelet | Dumbbell Sumo Squat
+e105 | squat sumo pendu | Dumbbell Sumo Squat
 e85 | fente marchee hal | Dumbbell Walking Lunges
 e80 | squat barre avant | Front Squat
 sw-squat-gobelet | squat gobelet | Goblet Squat
