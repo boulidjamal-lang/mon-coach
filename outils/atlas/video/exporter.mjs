@@ -167,11 +167,34 @@ const lisse = x => x * x * x * (10 - 15 * x + 6 * x * x);
 const RYTHME = process.env.RYTHME ? JSON.parse(fs.readFileSync(process.env.RYTHME, 'utf8')) : null;
 const PHASES = [[0.07, 0, 0], [0.36, 0, 1], [0.11, 1, 1], [0.40, 1, 0], [0.06, 0, 0]];
 function uDe(t) { let a = 0; for (const [dur, u0, u1] of PHASES) { if (t < a + dur) return u0 + (u1 - u0) * lisse((t - a) / dur); a += dur; } return 0; }
+// Le grand dorsal, bras levé, s'accroche au bas de l'épaule : son attache (attache.dorsal, tendon.dorsal) suit le point
+// de l'humérus pris à INSERTION de l'écart entre l'épaule et l'insertion du fichier (7,5 cm sous l'épaule ; 1 = comme
+// le moteur). Avec l'insertion du fichier, bras au-dessus de la tête, le muscle remontait jusqu'au tiers du bras.
+const INSERTION = process.env.INSERTION == null ? 0.35 : +process.env.INSERTION;
+function rapprocherInsertions() {
+  if (INSERTION === 1) return;
+  const { tete, pw, qw, virtuel } = corps;
+  for (let b = 0; b < corps.nb; b++) {
+    const vi = virtuel[b]; if (!vi) continue;
+    const c = tete[b], j = tete[vi.vers], c2 = c.clone().sub(j).multiplyScalar(INSERTION).add(j);
+    const w = c2.clone().sub(j).applyQuaternion(qw[vi.vers]).add(pw[vi.vers]);
+    const l = w.clone().sub(pw[vi.de]).applyQuaternion(qw[vi.de].clone().invert()).add(tete[vi.de]);
+    const t = Math.max(0, Math.min(1, (l.y - c2.y - 0.015) / 0.045)), suit = t * t * (3 - 2 * t);
+    const cA = c.clone().sub(tete[vi.de]).applyQuaternion(qw[vi.de]).add(pw[vi.de]);
+    pw[b].copy(cA).lerp(w, suit);
+    if (vi.tendon) { qw[b].copy(qw[vi.de]).slerp(qw[vi.vers], suit); continue; }
+    let an = Math.atan2(l.x - vi.axe[0], l.z - vi.axe[1]) - Math.atan2(c2.x - vi.axe[0], c2.z - vi.axe[1]);
+    if (an > Math.PI) an -= 2 * Math.PI; else if (an < -Math.PI) an += 2 * Math.PI;
+    const AY = c.clone().set(0, 1, 0), r = qw[b].clone().setFromAxisAngle(AY, suit * an);
+    qw[b].copy(qw[vi.de]).multiply(r);
+  }
+}
 const nb = E.squelette.length, DQ = new Float32Array(N * nb * 8), U = new Float32Array(N), materiel = [];
 for (let f = 0; f < N; f++) {
   // RYTHME=<fichier JSON> : la progression de chaque image tirée d'un mouvement capté (capture/rythme.py), au lieu du tempo type.
   const u = RYTHME ? RYTHME[Math.min(f, RYTHME.length - 1)] : uDe(f / N); U[f] = u;
   const info = corps.poser(MV.poseA(d, 0, u));
+  rapprocherInsertions();
   DQ.set(corps.quaternionsDuaux(), f * nb * 8);
   // Tout le matériel (barres, bancs, machines, câbles) avec sa couleur et sa matière, pour le rendu (scene.py).
   materiel.push(MV.materielDe(d, info, u, TE, {}).map(m => ({ forme: m.forme, s: Array.from(m.s), p: Array.from(m.p), q: Array.from(m.q),

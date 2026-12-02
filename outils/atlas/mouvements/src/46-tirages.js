@@ -242,7 +242,7 @@
         // Le coude : sur le côté en pronation ; devant le corps en prise serrée ; un peu en avant en supination. En prise
         // neutre (poignées parallèles, paumes face à face), il descend devant le buste et le long des côtes au lieu de
         // s'ouvrir sur les côtés (le dos faisait des « ailes ») : le poignet s'incline un peu plus autour de la poignée.
-        p.bras[k] = { prise: V(s * ecart, H, 0.02), pole: o.neutre ? V(s * 0.3, -0.7, 0.65) : o.serre ? V(s * 0.35, -0.6, 0.8) : V(s * 1, -0.2, o.sup ? 0.5 : -0.25), ...(o.neutre ? { aplomb: 30 } : {}), paume: o.neutre ? V(-s, 0, 0) : o.sup ? V(0, 0, -1) : V(0, 0, 1), dirMain: V(0, 1, 0), doigts: 'barre' };
+        p.bras[k] = { prise: V(s * ecart, H, 0.02), pole: o.neutre ? V(s * 0.3, -0.7, 0.65) : o.serre ? V(s * 0.35, -0.6, 0.8) : V(s * 1, -0.2, o.sup ? 0.5 : o.autour ? -0.25 : u < 0.5 ? lerp(-0.25, -0.025, borne(u / 0.2, 0, 1)) : lerp(-0.025, -0.08, borne((u - 0.5) / 0.25, 0, 1))), ...(o.neutre ? { aplomb: 30 } : {}), paume: o.neutre ? V(-s, 0, 0) : o.sup ? V(0, 0, -1) : V(0, 0, 1), dirMain: V(0, 1, 0), doigts: 'barre' };
         if (o.scapulaire) p.bras[k].hausse = lerp(22, -6, u * 8);
       }
       // La barre est fixe : les mains tombent juste dessus (une main en pronation arrive sinon 2 à 3 cm à côté).

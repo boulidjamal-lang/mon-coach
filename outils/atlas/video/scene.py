@@ -78,6 +78,35 @@ def fibres(P, T, tendon):
 class Groupe:
     pass
 
+# Pronation : le radius tourne jusqu'à 170° autour de l'ulna (prise en pronation, depuis la paume en avant du repos).
+# Les poids du fichier font passer de l'ulna au radius en ligne droite du coude au poignet : toute la longueur de
+# l'avant-bras tournait en spirale et les corps musculaires se vrillaient. La part du radius (dans ce que l'avant-bras
+# porte, ulna + radius) ne monte qu'à partir de PRONATION_T0 de la longueur, jusqu'au poignet : les corps musculaires
+# restent droits (premier quart), la torsion s'étale ensuite en douceur jusqu'au poignet, sans croisement en X des
+# faisceaux. PRONATION_T0=1 : les poids du fichier.
+PRONATION_T0 = float(os.environ.get('PRONATION_T0', '0.25'))
+def repartir_pronation(G):
+    sq = H['squelette']; ix = {a['nom']: i for i, a in enumerate(sq)}
+    for c in 'GD':
+        iu, ir, im = ix['ulna.' + c], ix['radius.' + c], ix['main.' + c]
+        cu, cm = np.array(sq[iu]['centre']), np.array(sq[im]['centre']); a = cm - cu
+        mu, mr = G.J == iu, G.J == ir
+        wu, wr = (G.W * mu).sum(1), (G.W * mr).sum(1); wf = wu + wr
+        v = np.flatnonzero(wf > 1e-4)
+        if not len(v): continue
+        t = np.clip(((G.P[v] - cu) @ a / (a @ a) - PRONATION_T0) / (1 - PRONATION_T0), 0, 1)
+        g = t * t * (3 - 2 * t)
+        nu, nr = wf[v] * (1 - g), wf[v] * g
+        # Une case de poids pour chaque os : on garde les cases existantes, on en prend une libre (poids nul) au besoin.
+        for k, (msk, nouveau, j) in enumerate(((mu, nu, iu), (mr, nr, ir))):
+            for n_, vv in enumerate(v):
+                cases = np.flatnonzero(msk[vv])
+                if len(cases):
+                    G.W[vv, cases] = 0; G.W[vv, cases[0]] = nouveau[n_]
+                elif nouveau[n_] > 1e-4:
+                    libres = np.flatnonzero(G.W[vv] <= 1e-6)
+                    if len(libres): G.J[vv, libres[0]] = j; G.W[vv, libres[0]] = nouveau[n_]; msk[vv, libres[0]] = True
+
 objets = {}
 for nom, liste in groupes.items():
     Ps, Ts, Ms, Js, Ws, Cs, Fs, cotes = [], [], [], [], [], [], [], []
@@ -126,6 +155,8 @@ for nom, liste in groupes.items():
                 prof[sl] = np.sin(np.pi * t) ** 1.6 * (1.0 if p['nom'].startswith('biceps') else 0.55)
                 dep += p['nv']
         G.gonfle = Nn * (prof * chair_v)[:, None] * 0.0065
+    if nom in ('chair', 'rouge1', 'rouge2') and PRONATION_T0 < 1:
+        repartir_pronation(G)
     if nom in ('chair', 'rouge1', 'rouge2'):
         AVB = np.array([a['nom'].split('.')[0] in ('ulna', 'radius') for a in H['squelette']])
         z = np.clip((G.W * AVB[G.J]).sum(1) * 4, 0, 1)   # dès 25 % d'avant-bras : lissage plein ; le bras en fondu
