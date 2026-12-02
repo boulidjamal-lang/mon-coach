@@ -650,6 +650,7 @@
       <button type="button" class="action-tuile" onclick="afficherFeuillExercicesAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z" /><path d="m2.5 21.5 1.4-1.4" /><path d="m20.1 3.9 1.4-1.4" /><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z" /><path d="m9.6 14.4 4.8-4.8" /></svg></span><b>Exercices</b><small>Vidéos, muscles, faisceaux</small></button>
       <button type="button" class="action-tuile" onclick="ouvrirMessageAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg></span><b>Message à tous</b><small>Un bandeau chez chacun</small></button>
       <button type="button" class="action-tuile" onclick="ouvrirAnimationsAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="m10 8 6 4-6 4z" /></svg></span><b>Animations</b><small>À valider, visibles ici seulement</small></button>
+      <button type="button" class="action-tuile" onclick="ouvrirNouvelle3DAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></svg></span><b>Nouvelle 3D</b><small>Corps détaillé, à valider</small></button>
     </div>
 
     <div class="vitrine-sec"><h3>Outils</h3></div>
@@ -1325,6 +1326,21 @@
     </div>
     <p class="note note-explicative">Les nouvelles vidéos du corps anatomique, à côté de la vidéo de référence. Elles ne s'affichent nulle part ailleurs : les autres comptes ne les voient pas.</p>
     <div class="carte-liste adm-anims" id="admin-animations-liste"></div>
+  </div>
+</div>
+
+<div class="feuille" id="feuille-admin-3d" role="dialog" aria-modal="true" aria-labelledby="feuille-admin-3d-titre">
+  <div class="feuille-contenu">
+    <div class="feuille-poignee"></div>
+    <div class="feuille-entete">
+      <div class="feuille-titre" id="feuille-admin-3d-titre">Nouvelle 3D</div>
+      <button class="feuille-fermer" type="button" onclick="fermerFeuilles()" aria-label="Fermer">&times;</button>
+    </div>
+    <p class="note note-explicative">Le corps détaillé des vidéos, en direct, éclairé comme elles, sur chaque exercice ; la vidéo de référence dessous. Visible ici seulement : les autres comptes gardent la 3D actuelle.</p>
+    <div class="adm-3d-vue hidden" id="admin-3d-vue"></div>
+    <div class="adm-3d-ref" id="admin-3d-ref"></div>
+    <input type="search" class="champ" id="admin-3d-recherche" placeholder="Chercher un exercice" autocomplete="off" oninput="listerNouvelle3DAdmin(this.value)">
+    <div class="carte-liste" id="admin-3d-liste"></div>
   </div>
 </div>
 <div class="feuille" id="feuille-admin-maintenance" role="dialog" aria-modal="true" aria-labelledby="feuille-admin-maintenance-titre">
@@ -32637,6 +32653,74 @@ const ANIMATIONS_A_VALIDER = [
   ['e338', 'curl']
 ];
 const ANIMATIONS_LOCAL = 'assets/animations/';
+/* Nouvelle 3D (Administration) : le corps détaillé (assets/atlas/atlas-detail.bin, même chaîne que atlas.bin avec un
+   allègement de 0,05 mm au lieu de 0,5 : trois à quatre fois plus de détails), l'écorché couleur argile des vidéos, les
+   muscles travaillés en rouge, la peau de la tête, des mains et des pieds seulement (niveau 2), l'éclairage « studio ».
+   Chargé à la demande, ici seulement : l'appli garde sa 3D tant que celle-ci n'est pas validée. */
+const ATLAS_DETAIL = 'assets/atlas/atlas-detail.bin';
+const STUDIO_ATLAS = { muscle: '#d6d2cb', tendon: '#ece8e0', os: '#e6dfd0', peau: '#d9d4cc', poil: '#b9b2a6', rouge: '#c3302a' };
+let atlasDetailTampon = null, admin3D = null, admin3DJeton = 0;
+async function chargerAtlasDetail() {
+  if (!atlasDetailTampon) {
+    const r = await fetch(ATLAS_DETAIL);
+    if (!r.ok) throw new Error('atlas détaillé : ' + r.status);
+    atlasDetailTampon = await r.arrayBuffer();
+  }
+  return atlasDetailTampon;
+}
+// Les couleurs d'un exercice sur l'écorché argile : chaque muscle prend le rouge à la mesure de sa part dans l'exercice.
+function carteStudioAtlas(exo, structures) {
+  const S = STUDIO_ATLAS, c = { exo }, couleurs = {}, coiffe = coiffeExercice(exo);
+  structures.forEach(s => {
+    let k = 0;
+    if (coiffe && coiffe.muscles.includes(s.id)) k = 1;
+    else s.app.forEach(lien => { const t = teinteExerciceAtlas(c, lien); if (t) k = Math.max(k, t.k * POIDS_ROLE_ATLAS[lien.role]); });
+    if (k > 0) couleurs[s.id] = melangerCouleurs(S.muscle, S.rouge, Math.max(0.3, Math.min(1, k)));
+  });
+  return { couleurs, muscle: S.muscle, tendon: S.tendon, os: S.os, peau: S.peau, poil: S.poil, tendons: 0.3, estompe: 0 };
+}
+function fermerNouvelle3DAdmin() {
+  admin3DJeton++;
+  if (admin3D) { try { admin3D.detruire(); } catch (err) { /* contexte graphique déjà perdu */ } admin3D = null; }
+  const ref = document.getElementById('admin-3d-ref'); if (ref) ref.innerHTML = '';
+  const vue = document.getElementById('admin-3d-vue'); if (vue) { vue.innerHTML = ''; vue.classList.add('hidden'); }
+}
+function ouvrirNouvelle3DAdmin() {
+  ouvrirFeuille('feuille-admin-3d');
+  const q = document.getElementById('admin-3d-recherche');
+  listerNouvelle3DAdmin(q ? q.value : '');
+}
+function listerNouvelle3DAdmin(texte) {
+  const liste = document.getElementById('admin-3d-liste');
+  if (!liste) return;
+  const q = normaliserRecherche(texte || '');
+  const exos = toutesLesExercices().filter(e => mouvementExercice(e.id) && (!q || normaliserRecherche(e.nom).includes(q)));
+  liste.innerHTML = exos.length ? exos.slice(0, 80).map(e => `<button type="button" class="ligne-reglage ligne-reglage--bouton" onclick="montrerNouvelle3DAdmin(${argJs(e.id)})"><span class="ligne-txt"><b>${escapeHtml(e.nom)}</b></span><span class="ligne-chevron"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></span></button>`).join('')
+    + (exos.length > 80 ? `<p class="note">${exos.length - 80} autres : affine la recherche.</p>` : '')
+    : '<p class="note">Aucun exercice animé ne correspond.</p>';
+}
+async function montrerNouvelle3DAdmin(id) {
+  fermerNouvelle3DAdmin();
+  const jeton = admin3DJeton, exo = trouverExercice(id), vue = document.getElementById('admin-3d-vue'), ref = document.getElementById('admin-3d-ref');
+  if (!exo || !vue) return;
+  vue.classList.remove('hidden');
+  vue.innerHTML = '<div class="atlas-attente" role="status"><i aria-hidden="true"></i>Chargement du corps détaillé…</div>';
+  vue.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  try {
+    const [tampon, [, peau]] = await Promise.all([chargerAtlasDetail(), chargerModeleAtlas(), chargerScriptAtlas(ATLAS_FICHIERS.moteur), chargerScriptAtlas(ATLAS_FICHIERS.mouvements)]);
+    if (jeton !== admin3DJeton) return;
+    vue.innerHTML = `<div class="adm-3d-titre">${escapeHtml(exo.nom)}</div>`;
+    const ap = admin3D = AnqaAtlas.apercu(vue, tampon, { clair: false, accent: STUDIO_ATLAS.rouge, peau, niveauPeau: 2, studio: true, carte: s => carteStudioAtlas(exo, s), exercice: { exercice: mouvementExercice(id) } });
+    if (!ap.anime) throw new Error('animation');
+    ap.lecture(true);
+    const sw = videoSmartWorkout(id), loc = sw && videoSWLocale(sw[0]);
+    if (ref) ref.innerHTML = loc ? `<figure><video src="${escapeHtml(loc + '.mp4')}" autoplay loop muted playsinline preload="auto"></video><figcaption>Référence</figcaption></figure>` : '<p class="note">Pas de vidéo de référence pour cet exercice.</p>';
+  } catch (err) {
+    if (jeton !== admin3DJeton) return;
+    console.warn('[Atlas] nouvelle 3D', err && err.message);
+    vue.innerHTML = '<p class="note">Le corps détaillé n’a pas pu s’afficher sur cet appareil.</p>';
+  }
+}
 function ouvrirAnimationsAdmin() {
   const liste = document.getElementById('admin-animations-liste');
   if (!liste) return;
@@ -34796,6 +34880,8 @@ function fermerFeuilles() {
   document.querySelectorAll('.feuille.show').forEach(f => f.classList.remove('show'));
   // Les vidéos de la feuille des animations s'arrêtent avec elle (elles tourneraient en boucle, cachées).
   document.querySelectorAll('#admin-animations-liste .adm-anim-duo').forEach(d => { d.innerHTML = ''; d.classList.add('hidden'); });
+  // La nouvelle 3D aussi : elle tournerait cachée.
+  fermerNouvelle3DAdmin();
   majCoucheOuverte();
   document.querySelectorAll('.adm-anim-plein').forEach(e => e.remove());
 }

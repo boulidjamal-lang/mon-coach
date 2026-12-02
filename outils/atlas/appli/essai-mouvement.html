@@ -11,7 +11,7 @@ const exoDe = () => q.get('spec') ? { spec: q.get('spec') } : q.get('ex') ? { ex
 // &ecarts=1 peint l'écart entre le film et les muscles (vert : collé ; jaune à rouge : le muscle dépasse ; bleu : le film flotte) ;
 // &film=0.5,0.86 : ce que le film laisse voir d'un muscle au repos, puis coloré.
 Promise.all([fetch('../donnees/atlas.bin').then(r => r.arrayBuffer()), q.get('peau') ? fetch('../donnees/atlas-peau.bin').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]).then(([t, peau]) => {
-  const a = window.atlas = AnqaAtlas.creer(document.getElementById('scene'), t, { clair: !!q.get('clair'), ppMax: +(q.get('pp') || 2), peau, niveauPeau: +(q.get('peau') || 0), carrure: q.get('carrure') == null ? 1 : +q.get('carrure'), ecarts: !!q.get('ecarts'), ...(q.get('film') ? { film: q.get('film').split(',').map(Number) } : {}) });
+  const a = window.atlas = AnqaAtlas.creer(document.getElementById('scene'), t, { clair: !!q.get('clair'), ppMax: +(q.get('pp') || 2), peau, niveauPeau: +(q.get('peau') || 0), carrure: q.get('carrure') == null ? 1 : +q.get('carrure'), ecarts: !!q.get('ecarts'), studio: !!q.get('studio'), ...(q.get('film') ? { film: q.get('film').split(',').map(Number) } : {}) });
   window.changer = (exo, titre, vue) => {
     if (window.anim) window.anim.quitter();
     document.getElementById('titre').textContent = titre || '';
