@@ -169,11 +169,14 @@ const PHASES = [[0.07, 0, 0], [0.36, 0, 1], [0.11, 1, 1], [0.40, 1, 0], [0.06, 0
 function uDe(t) { let a = 0; for (const [dur, u0, u1] of PHASES) { if (t < a + dur) return u0 + (u1 - u0) * lisse((t - a) / dur); a += dur; } return 0; }
 // Le grand dorsal, bras levé, s'accroche au bas de l'épaule : son attache (attache.dorsal, tendon.dorsal) suit le point
 // de l'humérus pris à INSERTION de l'écart entre l'épaule et l'insertion du fichier (7,5 cm sous l'épaule ; 1 = comme
-// le moteur). Avec l'insertion du fichier, bras au-dessus de la tête, le muscle remontait jusqu'au tiers du bras.
-const INSERTION = process.env.INSERTION == null ? 0.35 : +process.env.INSERTION;
+// le moteur ; 0 = le centre de l'épaule ; négatif = au-dessus, côté tronc). Avec l'insertion du fichier, bras au-dessus
+// de la tête, le muscle remontait jusqu'au tiers du bras ; à -0,3 il s'arrête au bas de l'épaule (0 à 2 cm dans le bras).
+// L'évasement et le déport (le muscle qui s'écarte du flanc en montant, voir le moteur) sont recalculés pour ce point.
+const INSERTION = process.env.INSERTION == null ? -0.3 : +process.env.INSERTION;
+const EVASE = process.env.EVASE == null ? 1 : +process.env.EVASE;
 function rapprocherInsertions() {
   if (INSERTION === 1) return;
-  const { tete, pw, qw, virtuel } = corps;
+  const { tete, pw, qw, virtuel, evase, deport } = corps;
   for (let b = 0; b < corps.nb; b++) {
     const vi = virtuel[b]; if (!vi) continue;
     const c = tete[b], j = tete[vi.vers], c2 = c.clone().sub(j).multiplyScalar(INSERTION).add(j);
@@ -182,7 +185,11 @@ function rapprocherInsertions() {
     const t = Math.max(0, Math.min(1, (l.y - c2.y - 0.015) / 0.045)), suit = t * t * (3 - 2 * t);
     const cA = c.clone().sub(tete[vi.de]).applyQuaternion(qw[vi.de]).add(pw[vi.de]);
     pw[b].copy(cA).lerp(w, suit);
+    evase[b] = 0; deport[b * 2] = 0; deport[b * 2 + 1] = 0;
     if (vi.tendon) { qw[b].copy(qw[vi.de]).slerp(qw[vi.vers], suit); continue; }
+    evase[b] = EVASE * suit * (vi.evase || 0) * Math.max(0, l.y - c2.y);
+    const rI = Math.hypot(l.x - vi.axe[0], l.z - vi.axe[1]), kD = rI > 1e-6 ? suit * (1 - Math.hypot(c2.x - vi.axe[0], c2.z - vi.axe[1]) / rI) : 0;
+    deport[b * 2] = (l.x - vi.axe[0]) * kD; deport[b * 2 + 1] = (l.z - vi.axe[1]) * kD;
     let an = Math.atan2(l.x - vi.axe[0], l.z - vi.axe[1]) - Math.atan2(c2.x - vi.axe[0], c2.z - vi.axe[1]);
     if (an > Math.PI) an -= 2 * Math.PI; else if (an < -Math.PI) an += 2 * Math.PI;
     const AY = c.clone().set(0, 1, 0), r = qw[b].clone().setFromAxisAngle(AY, suit * an);
@@ -190,12 +197,14 @@ function rapprocherInsertions() {
   }
 }
 const nb = E.squelette.length, DQ = new Float32Array(N * nb * 8), U = new Float32Array(N), materiel = [];
+const EV = new Float32Array(N * nb), DP = new Float32Array(N * nb * 2);   // évasement et déport des attaches, par image
 for (let f = 0; f < N; f++) {
   // RYTHME=<fichier JSON> : la progression de chaque image tirée d'un mouvement capté (capture/rythme.py), au lieu du tempo type.
   const u = RYTHME ? RYTHME[Math.min(f, RYTHME.length - 1)] : uDe(f / N); U[f] = u;
   const info = corps.poser(MV.poseA(d, 0, u));
   rapprocherInsertions();
   DQ.set(corps.quaternionsDuaux(), f * nb * 8);
+  for (let b = 0; b < nb; b++) { EV[f * nb + b] = corps.evase[b] || 0; DP[(f * nb + b) * 2] = corps.deport[b * 2] || 0; DP[(f * nb + b) * 2 + 1] = corps.deport[b * 2 + 1] || 0; }
   // Tout le matériel (barres, bancs, machines, câbles) avec sa couleur et sa matière, pour le rendu (scene.py).
   materiel.push(MV.materielDe(d, info, u, TE, {}).map(m => ({ forme: m.forme, s: Array.from(m.s), p: Array.from(m.p), q: Array.from(m.q),
     r: m.r || 0, couleur: m.couleur, metal: m.metal || 0, hors: !!m.hors, tenu: m.tenu || '' })));
@@ -203,12 +212,12 @@ for (let f = 0; f < N; f++) {
 log(`poses : ${N} images`);
 
 // Écriture : en-tête JSON, puis les tableaux de chaque pièce et les poses (coordonnées de l'appli : y en haut).
-const blocs = [], entete = { spec, vue: d.vue || null, images: N, fps: 25, U: Array.from(U), squelette: E.squelette.map(a => ({ nom: a.nom, parent: a.parent, centre: a.centre, jumeau: a.jumeau })), materiel, pieces: [] };
+const blocs = [], entete = { spec, vue: d.vue || null, images: N, fps: 25, U: Array.from(U), squelette: E.squelette.map(a => ({ nom: a.nom, parent: a.parent, centre: a.centre, jumeau: a.jumeau, ...(a.virtuel ? { virtuel: a.virtuel } : {}) })), materiel, pieces: [] };
 let dec = 0;
 const ajouter = (ta) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength); const pad = (4 - b.length % 4) % 4; blocs.push(b, Buffer.alloc(pad)); const o = dec; dec += b.length + pad; return o; };
 for (const p of pieces) entete.pieces.push({ nom: p.nom, source: p.source, type: p.type, region: p.region, pair: p.pair, app: p.app, nv: p.nv, nt: p.nt,
   P: ajouter(p.P), T: ajouter(p.T), tendon: ajouter(p.tendon), J: ajouter(p.J), W: ajouter(p.W), C: ajouter(p.Cd) });
-entete.DQ = ajouter(DQ);
+entete.DQ = ajouter(DQ); entete.EV = ajouter(EV); entete.DP = ajouter(DP);
 const h = Buffer.from(JSON.stringify(entete)); const hp = Buffer.concat([h, Buffer.alloc((4 - h.length % 4) % 4, 32)]);
 const tete = Buffer.alloc(4); tete.writeUInt32LE(hp.length);
 fs.writeFileSync(sortie, Buffer.concat([tete, hp, ...blocs]));

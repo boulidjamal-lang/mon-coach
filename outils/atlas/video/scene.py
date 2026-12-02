@@ -22,6 +22,16 @@ def tab(off, dt, cnt): return np.frombuffer(raw, dtype=dt, count=cnt, offset=B0 
 NB = len(H['squelette'])
 JUMEAU = np.array([a['jumeau'] for a in H['squelette']], dtype=np.int64)
 DQ = tab(H['DQ'], np.float32, H['images'] * NB * 8).reshape(H['images'], NB, 8).astype(np.float64)
+# Les attaches (grand dorsal) : évasement et déport du muscle qui monte avec le bras, par image (voir le moteur et
+# exporter.mjs) ; sans eux, bras levé, le muscle rentrait dans le flanc (dentelé, côtes).
+SQ = H['squelette']
+VIRT = np.array([bool(a.get('virtuel')) and not a['virtuel'].get('tendon') for a in SQ])
+AXE = np.array([a['virtuel']['axe'] if a.get('virtuel') and a['virtuel'].get('axe') else [0.0, 0.0] for a in SQ], dtype=np.float64)
+TETE_Y = np.array([a['centre'][1] for a in SQ], dtype=np.float64)
+EV = tab(H['EV'], np.float32, H['images'] * NB).reshape(H['images'], NB).astype(np.float64) if 'EV' in H else None
+DP = tab(H['DP'], np.float32, H['images'] * NB * 2).reshape(H['images'], NB, 2).astype(np.float64) if 'DP' in H else None
+IMAGE = [0]
+def lisse01(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 
 # Les muscles qui travaillent (données de l'appli : biceps en principal, avant-bras en secondaire).
 PRINCIPAUX = {'biceps_court', 'biceps_long', 'brachial'}
@@ -110,6 +120,7 @@ def repartir_pronation(G):
 objets = {}
 for nom, liste in groupes.items():
     Ps, Ts, Ms, Js, Ws, Cs, Fs, cotes = [], [], [], [], [], [], [], []
+    Ns = []
     v0 = 0
     for p in liste:
         P = tab(p['P'], np.float32, p['nv'] * 3).reshape(-1, 3).astype(np.float64)
@@ -123,14 +134,14 @@ for nom, liste in groupes.items():
             Pc, Fc, Jc = P.copy(), F.copy(), J.copy()
             if cote:
                 Pc[:, 0] *= -1; Fc[:, 0] *= -1; Jc = JUMEAU[J]
-            Ps.append(Pc); Fs.append(Fc); Js.append(Jc); Ws.append(W); Cs.append(C)
+            Ps.append(Pc); Fs.append(Fc); Js.append(Jc); Ws.append(W); Cs.append(C); Ns.append(np.full(len(Pc), p['nom'], dtype=object))
             Ts.append((T[:, [0, 2, 1]] if cote else T) + v0); Ms.append(ten)
             v0 += len(P)
     if not Ps:
         continue
     G = Groupe()
     G.P = np.concatenate(Ps); G.T = np.concatenate(Ts); G.M = np.concatenate(Ms); G.J = np.concatenate(Js)
-    G.W = np.concatenate(Ws); G.C = np.concatenate(Cs); G.F = np.concatenate(Fs)
+    G.W = np.concatenate(Ws); G.C = np.concatenate(Cs); G.F = np.concatenate(Fs); G.piece = np.concatenate(Ns)
     if nom != 'peau':
         DOIGTS = np.array([a['nom'].startswith('doigt') for a in H['squelette']])
         wd = (G.W * DOIGTS[G.J]).sum(1) / np.maximum(G.W.sum(1), 1e-9)
@@ -224,6 +235,18 @@ def poser(G, dq, u=0.0, q=None):
         pc /= np.maximum(wt, 1e-9)[:, None]
         c = G.C[m][:, None]
         p[m] = p[m] * (1 - c) + pc * c
+    if EV is not None and VIRT.any():
+        f = IMAGE[0]
+        for k in range(4):
+            m = VIRT[J[:, k]] & (W[:, k] > 0)
+            if not m.any(): continue
+            j = J[m, k]; w = W[m, k]; X = P0[m]; a = AXE[j]
+            ex, ez = X[:, 0] - a[:, 0], X[:, 2] - a[:, 1]; r = np.maximum(np.hypot(ex, ez), 1e-4)
+            g = EV[f, j] * w * np.minimum(1, 2 * (1 - w)) / r
+            sd = w * lisse01((TETE_Y[j] - X[:, 1] - 0.06) / 0.08) * (1 - lisse01(ez / r / 0.5))
+            d = np.stack([ex * g - DP[f, j, 0] * sd, np.zeros_like(g), ez * g - DP[f, j, 1] * sd], 1)
+            qv, qw = qr[m, :3], qr[m, 3:4]
+            p[m] += d + 2 * np.cross(qv, np.cross(qv, d) + qw * d)
     return p
 
 # ---------- La scène ----------
@@ -488,12 +511,67 @@ except Exception: pass
 sc.render.threads_mode = 'FIXED'; sc.render.threads = 4
 sc.view_settings.exposure = float(os.environ.get('EXPO', '-3.3'))
 
+# ---------- Le grand dorsal reste par-dessus ----------
+# Bras levé, le bord du grand dorsal (qui monte avec son attache) passait jusqu'à 2,5 cm sous le dentelé antérieur, le
+# grand rond, l'oblique externe : il « rentrait dans le corps ». Il les recouvre : à chaque image, ses sommets qui se
+# trouvent sous la surface de l'un d'eux (ou du subscapulaire, qui fait avec lui le fond de l'aisselle) en ressortent (2 mm au-dessus), poussée lissée sur 1,5 cm le long du muscle
+# pour qu'il ne se cabosse pas. (Pas le trapèze : le haut du grand dorsal passe dessous, c'est juste.) DESSUS=0 : sans.
+DESSUS = None
+if os.environ.get('DESSUS', '1') != '0':
+    from scipy.spatial import cKDTree
+    import scipy.sparse as sp
+    SOUS = re.compile(r'^(dentele_anterieur|dentele_postero_inferieur|oblique_externe|grand_rond|petit_rond|subscapulaire|sous_epineux)')
+    dessus, dessous = [], []
+    for nom, G in objets.items():
+        if nom in ('os', 'peau'): continue
+        i = np.flatnonzero(G.piece == 'grand_dorsal')
+        if len(i): dessus.append((nom, i))
+        k = np.flatnonzero([bool(SOUS.match(x)) for x in G.piece])
+        if len(k): dessous.append((nom, k))
+    if dessus and dessous:
+        P0 = np.concatenate([objets[nom].P[i] for nom, i in dessus])
+        paires = cKDTree(P0).query_pairs(0.015, output_type='ndarray')
+        rr = np.concatenate([paires[:, 0], paires[:, 1], np.arange(len(P0))]); cc = np.concatenate([paires[:, 1], paires[:, 0], np.arange(len(P0))])
+        ww = np.exp(-0.5 * (np.linalg.norm(P0[rr] - P0[cc], axis=1) / 0.007) ** 2)
+        Sm = sp.csr_matrix((ww, (rr, cc)), shape=(len(P0), len(P0))); Sm = sp.diags(1 / np.asarray(Sm.sum(1)).ravel()) @ Sm
+        # Triangles des muscles du dessous, pour leurs normales posées.
+        tri = {}
+        for nom, k in dessous:
+            G = objets[nom]; garde = np.zeros(len(G.P), bool); garde[k] = True
+            tri[nom] = G.T[garde[G.T].all(1)]
+        DESSUS = (dessus, dessous, Sm, tri)
+        print('grand dorsal par-dessus :', len(P0), 'sommets', flush=True)
+
+def garder_dessus(poses):
+    dessus, dessous, Sm, tri = DESSUS
+    pts, nrm = [], []
+    for nom, k in dessous:
+        P = poses[nom]; T = tri[nom]
+        fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); N = np.zeros_like(P)
+        for j in range(3): np.add.at(N, T[:, j], fn)
+        N = N[k]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        pts.append(P[k]); nrm.append(N)
+    pts = np.concatenate(pts); nrm = np.concatenate(nrm); arbre = cKDTree(pts)
+    X = np.concatenate([poses[nom][i] for nom, i in dessus])
+    def poussee(X):
+        d, j = arbre.query(X)
+        s = ((X - pts[j]) * nrm[j]).sum(1)
+        e = np.where((s < 0.002) & (d < 0.03), 0.002 - s, 0.0)
+        return nrm[j] * e[:, None]
+    X = X + Sm @ poussee(X)
+    X = X + poussee(X)
+    o = 0
+    for nom, i in dessus:
+        poses[nom][i] = X[o:o + len(i)]; o += len(i)
+
 def appliquer(f):
-    dq = DQ[f]
+    dq = DQ[f]; IMAGE[0] = f
     Q = {nom: melange(G, dq) for nom, G in objets.items()}
     if ZONE: lisser_avant_bras(Q)
+    poses = {nom: poser(G, dq, H['U'][f], Q[nom]) for nom, G in objets.items()}
+    if DESSUS: garder_dessus(poses)
     for nom, G in objets.items():
-        Pp = app_vers_blender(poser(G, dq, H['U'][f], Q[nom])).astype(np.float32)
+        Pp = app_vers_blender(poses[nom]).astype(np.float32)
         me = maillages[nom]
         me.vertices.foreach_set('co', Pp.ravel()); me.update()
     placer_halteres(f); placer_materiel(f)
