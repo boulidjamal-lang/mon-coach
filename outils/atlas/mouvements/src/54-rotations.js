@@ -60,8 +60,8 @@
       if (o.kb) {
         // Moulinet au kettlebell : un bras tendu à la verticale, le buste s'incline et tourne, l'autre main descend vers le pied.
         const cle = u => {
-          const p = debout(c, { ecart: 0.24, ouv: 24, dx: 0.06 * u, dy: -0.03 * u, penche: 52 * u });
-          p.torsion = -58 * u; p.inclinaison = 0; p.cou = -10 * u; p.couRot = -40 * u;
+          const p = debout(c, { ecart: 0.26, ouv: 24, dx: 0.14 * u, dy: -0.03 * u, penche: 80 * u });   // hanche poussée côté kettlebell, le buste descend jusqu'à ce que la main touche le pied
+          p.torsion = -48 * u; p.inclinaison = 0; p.cou = -10 * u; p.couRot = -40 * u;
           p.bras.G = { dirBras: V(0.04, 1, 0.02), dirAvantBras: V(0, 1, 0), paume: V(0, 0, 1) };
           const info = c.poser(p), cible = info.chevilles.D.clone().add(V(0.06, 0.06, 0.1)), bas = V(-0.25, info.hanches.D.y - 0.08, 0.06);
           // La main descend vers le pied, sans dépasser la portée du bras.

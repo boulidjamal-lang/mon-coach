@@ -4812,7 +4812,7 @@
       if (o.dragon || o.chandelle) {
         // Le corps, tendu, pivote autour des épaules (les mains tiennent le banc derrière la tête, ou soutiennent le dos).
         // Drapeau : la tête reste posée sur le banc — le cou fléchit d'autant que le corps monte.
-        const cle = u => { const phi = o.chandelle ? 80 + 3 * u : lerp(8, 68, u), p = { bassin: { pos: V(0, 0.4, 0), rot: qX(-90 - phi) }, lombaires: o.chandelle ? 6 : 0, thorax: o.chandelle ? 18 : 4, cou: o.chandelle ? 52 : 8 + 0.8 * phi, bras: {}, jambes: pareil(J(o.chandelle ? 6 : 2, 3, 0, 3, 30)) }; ancrer(c, p, 'cou1', V(0, (o.chandelle ? 0 : 0.44) + 0.09, -0.4)); const t = c.tronc(p); for (const [k, s] of COTES) p.bras[k] = o.chandelle ? { prise: t.duBassin(V(s * 0.12, 0.12, -L.dos - 0.02)), pole: V(s * 0.6, -1, 0), paume: V(0, 0, 1).applyQuaternion(t.qBassin), doigts: 'plat' } : { prise: V(s * 0.16, 0.4, -0.72), pole: V(s * 1, 0.3, -0.3), paume: V(-s, 0, 0), doigts: 'barre' }; return p; };
+        const cle = u => { const phi = o.chandelle ? 80 + 3 * u : lerp(28, 70, u), p = { bassin: { pos: V(0, 0.4, 0), rot: qX(-90 - phi) }, lombaires: o.chandelle ? 6 : 0, thorax: o.chandelle ? 18 : 4, cou: o.chandelle ? 52 : 8 + 0.8 * phi, bras: {}, jambes: pareil(J(o.chandelle ? 6 : 2, 3, 0, 3, 30)) }; ancrer(c, p, 'cou1', V(0, (o.chandelle ? 0 : 0.44) + 0.09, -0.4)); const t = c.tronc(p); for (const [k, s] of COTES) p.bras[k] = o.chandelle ? { prise: t.duBassin(V(s * 0.12, 0.12, -L.dos - 0.02)), pole: V(s * 0.6, -1, 0), paume: V(0, 0, 1).applyQuaternion(t.qBassin), doigts: 'plat' } : { prise: V(s * 0.16, 0.4, -0.72), pole: V(s * 1, 0.3, -0.3), paume: V(-s, 0, 0), doigts: 'barre' }; return p; };
         d.cles = [[0, cle(0)], [0.5, cle(0.5)], [1, cle(1)]]; if (o.chandelle) d.rythme = 'tenue'; else fixe.push(...poseFixe(MAT.banc(C, 0))); d.vue = { az: 112, el: 12 }; return d;
       }
       const tA = c.tronc(base), ancreT = c.monde('thorax');
@@ -5376,8 +5376,8 @@
       if (o.kb) {
         // Moulinet au kettlebell : un bras tendu à la verticale, le buste s'incline et tourne, l'autre main descend vers le pied.
         const cle = u => {
-          const p = debout(c, { ecart: 0.24, ouv: 24, dx: 0.06 * u, dy: -0.03 * u, penche: 52 * u });
-          p.torsion = -58 * u; p.inclinaison = 0; p.cou = -10 * u; p.couRot = -40 * u;
+          const p = debout(c, { ecart: 0.26, ouv: 24, dx: 0.14 * u, dy: -0.03 * u, penche: 80 * u });   // hanche poussée côté kettlebell, le buste descend jusqu'à ce que la main touche le pied
+          p.torsion = -48 * u; p.inclinaison = 0; p.cou = -10 * u; p.couRot = -40 * u;
           p.bras.G = { dirBras: V(0.04, 1, 0.02), dirAvantBras: V(0, 1, 0), paume: V(0, 0, 1) };
           const info = c.poser(p), cible = info.chevilles.D.clone().add(V(0.06, 0.06, 0.1)), bas = V(-0.25, info.hanches.D.y - 0.08, 0.06);
           // La main descend vers le pied, sans dépasser la portée du bras.
