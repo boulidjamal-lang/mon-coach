@@ -390,6 +390,7 @@ uniform vec3 u_cam, u_tendon, u_accent;
 uniform mat3 u_lum;          // repère des projecteurs : il suit l'azimut de la caméra, pas son élévation
 uniform float u_passe, u_cote, u_clair, u_estompe;
 uniform vec2 u_film;          // sous la peau fine : la part du muscle qui se voit à travers elle (au repos ; coloré ou choisi) — 0 : pas de peau
+uniform float u_studio;       // 1 : l'éclairage des vidéos (écorché couleur argile) — sillons adoucis, chair plus claire au fond des creux
 out vec4 o;
 vec3 versLin(vec3 c) { return pow(c, vec3(2.2)); }
 // Courbe de rendu « neutre » (Khronos) : garde les teintes justes dans les hautes lumières.
@@ -418,10 +419,10 @@ void main() {
   // Ombrage de relief (calculé une fois pour toutes sur le modèle) : creux entre les muscles, plis, dessous. Sous la
   // peau, les sillons s'adoucissent : elle montre des formes, pas des traits noirs.
   float ombre = u_film.x > 0.0 ? mix(v_ombre, 1.0, 0.6) : v_ombre;
-  float creux = mix(0.06, 1.0, smoothstep(0.02, 0.96, ombre));
-  float creuxDirect = mix(0.30, 1.0, smoothstep(0.05, 0.80, ombre));
+  float creux = mix(mix(0.06, 0.34, u_studio), 1.0, smoothstep(0.02, 0.96, ombre));
+  float creuxDirect = mix(mix(0.30, 0.55, u_studio), 1.0, smoothstep(0.05, 0.80, ombre));
   // La chair est plus sombre et plus rouge au fond des sillons, un rien plus claire sur les reliefs exposés.
-  base *= mix(vec3(0.72, 0.60, 0.60), vec3(1.04, 1.03, 1.02), smoothstep(0.15, 0.95, ombre) * (1.0 - 0.6 * max(ten, os)) + 0.6 * max(ten, os));
+  base *= mix(mix(vec3(0.72, 0.60, 0.60), vec3(0.88, 0.84, 0.82), u_studio), vec3(1.04, 1.03, 1.02), smoothstep(0.15, 0.95, ombre) * (1.0 - 0.6 * max(ten, os)) + 0.6 * max(ten, os));
   // Estompe : les muscles non choisis se retirent (moins de couleur, un peu plus sombres) sans disparaître.
   float gris = dot(base, vec3(0.2126, 0.7152, 0.0722));
   base = mix(base, vec3(gris) * 0.80 + 0.012, estompe);
@@ -1203,7 +1204,9 @@ void main() {
     ppMax: 2,                // densité de pixels maximale (au-delà, le gain ne se voit plus sur un corps entier)
     champ: 24,               // angle de champ vertical, en degrés (longue focale : peu de déformation)
     peau: null,              // le fichier de la peau (atlas-peau.bin), s'il est là
-    niveauPeau: 0,           // 0 : écorché ; 1 : la peau — un film fin sur le corps, qui laisse voir les muscles ; pleine sur la tête, les mains et les pieds
+    studio: false,           // l'éclairage des vidéos d'exercice : sillons adoucis (avec un thème couleur argile et la peau de niveau 2)
+    niveauPeau: 0,           // 0 : écorché ; 1 : la peau — un film fin sur le corps, qui laisse voir les muscles ; pleine sur la tête, les mains et les pieds ;
+                             // 2 : la peau de la tête, des mains et des pieds seulement (le corps reste un écorché, comme dans les vidéos)
     film: [0.2, 0.8],        // ce que le film laisse voir d'un muscle : au repos, puis coloré par une carte ou choisi
     teint: '#c89b80', poil: '#1b1512',
     chair: 1,                // la peau : 1, vivante (teint de chair, sang sous la surface) ; 0, une matière de la couleur « teint », accordée au corps
@@ -1278,7 +1281,7 @@ void main() {
         }
       }
     } catch (e) { PE = null; }
-    let niveauPeau = PE ? Math.max(0, Math.min(1, opt.niveauPeau | 0)) : 0;
+    let niveauPeau = PE ? Math.max(0, Math.min(2, opt.niveauPeau | 0)) : 0;
     const preparation = { reprise: !!deja, ms: typeof performance !== 'undefined' ? Math.round(performance.now() - t0Prep) : 0 };
     // L'ordre de dessin : de la surface vers la profondeur (couche 1, puis 2, 3, 4, et le squelette pour finir). Un
     // muscle de surface dessiné d'abord masque d'avance ceux qu'il recouvre : la carte graphique écarte leurs points
@@ -1655,7 +1658,7 @@ void main() {
       if (plagesTranslucides.length > PLAGES_MAX) return { appels: 2, triangles: 2 * E.triangles };
       return { appels: 2 * plagesTranslucides.length, triangles: 2 * plagesTranslucides.reduce((t, x) => t + x[1], 0) / 3 };
     }
-    const trianglesPeau = () => (PE && niveauPeau ? 2 * (PE.pairsReste + PE.corps) + PE.impairs : 0);
+    const trianglesPeau = () => (PE && niveauPeau ? 2 * (PE.pairsReste + (niveauPeau === 1 ? PE.corps : 0)) + PE.impairs : 0);
     function preparer(m, reperage) {
       const pr = reperage ? progRep : prog;
       gl.useProgram(pr.p);
@@ -1676,8 +1679,9 @@ void main() {
       gl.uniform3fv(prog.u.u_accent, couleur(opt.accent).map(x => lin(x / 255)));
       gl.uniform1f(prog.u.u_clair, opt.clair ? 1 : 0);
       gl.uniform1f(prog.u.u_estompe, opt.estompe);
+      gl.uniform1f(prog.u.u_studio, opt.studio ? 1 : 0);
       // Sous la peau, l'image des muscles porte la part que le film en laisse voir (voir PIXELS).
-      const sousPeau = PE && niveauPeau > 0;
+      const sousPeau = PE && niveauPeau === 1;
       gl.uniform2f(prog.u.u_film, sousPeau ? opt.film[0] : 0, sousPeau ? opt.film[1] : 0);
     }
     /* L'image des muscles sous la peau : dessinée à part, à la taille de la toile, avec sa profondeur. Le film de la
@@ -1699,7 +1703,7 @@ void main() {
       return cadreMuscles;
     }
     /* La peau : le reste (tête, mains, pieds) plein, le film du corps translucide sur l'image des muscles. */
-    function dessinerPeau(m) {
+    function dessinerPeau(m, resteSeul) {
       const H = PE.entete, pr = progPeau;
       gl.useProgram(pr.p); gl.bindVertexArray(vaoPeau);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texMuscles); gl.uniform1i(pr.u.u_muscles, 2);
@@ -1727,6 +1731,7 @@ void main() {
       for (let cote = 0; cote < 2; cote++) {
         gl.uniform1f(pr.u.u_cote, cote); gl.frontFace(cote ? gl.CW : gl.CCW);
         gl.drawElements(gl.TRIANGLES, PE.pairsReste * 3, gl.UNSIGNED_SHORT, 0);
+        if (resteSeul) continue;
         gl.enable(gl.CULL_FACE);
         gl.drawElements(gl.TRIANGLES, PE.corps * 3, gl.UNSIGNED_SHORT, PE.pairsReste * 3 * 2);
         gl.disable(gl.CULL_FACE);
@@ -1744,7 +1749,7 @@ void main() {
       const t0 = performance.now();
       if (texSale) ecrireTexture();
       if (poseSale) envoyerPose();
-      const m = matrices(), sousPeau = !!PE && niveauPeau > 0;
+      const m = matrices(), sousPeau = !!PE && niveauPeau === 1;
       if (sousPeau) {
         // Sous la peau : les muscles (structures pleines, puis voiles et fantômes) sont dessinés à part ; la peau les
         // laissera voir. Les voiles se fondent dans la couleur sans toucher à la part visible du muscle qu'ils recouvrent.
@@ -1802,7 +1807,11 @@ void main() {
         gl.disable(gl.CULL_FACE);
       }
       if (sousPeau) dessinerPeau(m);
-      else if (transparents) {
+      else {
+        // Niveau 2 : la peau de la tête, des mains et des pieds, pleine, sur l'écorché.
+        if (PE && niveauPeau === 2) dessinerPeau(m, true);
+      }
+      if (!sousPeau && transparents) {
         // Les fantômes et les voiles par-dessus (sans écrire la profondeur).
         preparer(m);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
@@ -1976,7 +1985,7 @@ void main() {
       // qu'une carte colore ou qu'on a choisi, davantage), pleine sur la tête, les mains et les pieds. Sans fichier de
       // peau, reste à 0.
       aPeau: !!PE,
-      niveauPeau(n) { if (n != null && PE) { const v = Math.max(0, Math.min(1, n | 0)); if (v !== niveauPeau) { niveauPeau = v; demander(); } } return niveauPeau; },
+      niveauPeau(n) { if (n != null && PE) { const v = Math.max(0, Math.min(2, n | 0)); if (v !== niveauPeau) { niveauPeau = v; demander(); } } return niveauPeau; },
       surImage: null,
       indice: id => parId.has(id) ? parId.get(id) : -1,
       vue(nom, duree) { if (nom in VUES) allerA({ az: VUES[nom], el: 4 }, duree); },
@@ -2602,12 +2611,12 @@ void main() {
      pas de couches — la vue complète est l'atlas. On le fait tourner du doigt, de gauche à droite ; un glissement
      vertical fait défiler la page. options : { clair, accent, peau (fichier), carte ({ couleurs, muscle, tendon, os,
      peau (teinte), tendons, estompe }, ou une fonction des structures qui la rend), exercice ({ exercice: identifiant }
-     ou { spec }) } ;
+     ou { spec }), niveauPeau (2 : la peau de la tête, des mains et des pieds seulement), studio (l'éclairage des vidéos) } ;
      demande atlas-mouvements.js.
      Renvoie { atlas, anime, lecture(v), detruire() }. */
   function apercu(conteneur, tampon, options) {
     const o = options || {};
-    const a = creer(conteneur, tampon, { clair: !!o.clair, accent: o.accent || (o.clair ? '#db2777' : '#f472b6'), peau: o.peau || null, niveauPeau: o.peau ? 1 : 0 });
+    const a = creer(conteneur, tampon, { clair: !!o.clair, accent: o.accent || (o.clair ? '#db2777' : '#f472b6'), peau: o.peau || null, niveauPeau: o.peau ? (o.niveauPeau != null ? o.niveauPeau : 1) : 0, studio: !!o.studio });
     const c = (typeof o.carte === 'function' ? o.carte(a.structures) : o.carte) || {};
     a.theme(themeDeCarte(c));
     a.colorer(c.couleurs || null, { tendons: c.tendons || 0 });

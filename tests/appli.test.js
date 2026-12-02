@@ -2078,6 +2078,22 @@ test('Administration : les animations à valider, chacune à côté de sa réfé
   for (const f of r.fichiers) assert.ok(fs.existsSync(path.join(RACINE, 'assets', 'animations', f + '.mp4')), f + '.mp4 présent');
 }));
 
+test('Administration : la nouvelle 3D — le corps détaillé sur chaque exercice animé, éclairé comme les vidéos, la référence dessous, arrêtée avec la feuille', () => avecAppli({}, async ({ page }) => {
+  await installerFauxAdmin(page);
+  await page.evaluate(() => { allerA('admin'); ouvrirNouvelle3DAdmin(); listerNouvelle3DAdmin('curl'); });
+  const n = await page.evaluate(() => document.querySelectorAll('#admin-3d-liste button').length);
+  assert.ok(n >= 3, 'la recherche trouve les curls : ' + n);
+  await page.evaluate(() => montrerNouvelle3DAdmin('e338'));
+  await page.waitForFunction(() => document.querySelector('#admin-3d-vue canvas') || /pas pu/.test(document.getElementById('admin-3d-vue').textContent), null, { timeout: 120000 });
+  const r = await page.evaluate(() => ({ toile: !!document.querySelector('#admin-3d-vue canvas'), ref: (document.querySelector('#admin-3d-ref video') || {}).getAttribute ? document.querySelector('#admin-3d-ref video').getAttribute('src') : null, niveau: admin3D && admin3D.atlas.niveauPeau(), sommets: admin3D && admin3D.atlas.mesures().sommets }));
+  assert.ok(r.toile, 'le corps détaillé s\'affiche');
+  assert.equal(r.niveau, 2, 'peau de la tête, des mains et des pieds seulement');
+  assert.ok(r.sommets > 400000, 'le corps détaillé (et non l\'atlas de l\'appli) : ' + r.sommets + ' sommets');
+  assert.match(r.ref || '', /^assets\/videos-sw\/.+\.mp4$/, 'la référence dessous');
+  const apres = await page.evaluate(() => { fermerFeuilles(); return { a: admin3D, toile: !!document.querySelector('#admin-3d-vue canvas'), ref: document.querySelectorAll('#admin-3d-ref video').length }; });
+  assert.deepEqual(apres, { a: null, toile: false, ref: 0 }, 'tout s\'arrête avec la feuille');
+}));
+
 test('Message à tous : publié par l\'admin, affiché en haut de Repas du jour, fermé pour de bon', () => avecAppli({}, async ({ page }) => {
   await installerFauxAdmin(page);
   const r = await page.evaluate(async () => {
