@@ -196,11 +196,14 @@ function rapprocherInsertions() {
     qw[b].copy(qw[vi.de]).multiply(r);
   }
 }
+const CONTINU = d.rythme === 'continu', TOURS = Math.max(1, Math.round(N / 25 / (d.periode || 2)));
 const nb = E.squelette.length, DQ = new Float32Array(N * nb * 8), U = new Float32Array(N), materiel = [];
 const EV = new Float32Array(N * nb), DP = new Float32Array(N * nb * 2);   // évasement et déport des attaches, par image
 for (let f = 0; f < N; f++) {
   // RYTHME=<fichier JSON> : la progression de chaque image tirée d'un mouvement capté (capture/rythme.py), au lieu du tempo type.
-  const u = RYTHME ? RYTHME[Math.min(f, RYTHME.length - 1)] : uDe(f / N); U[f] = u;
+  // Mouvement continu (grimpeur, vélo, dead bug…) : il suit le temps, un nombre entier de cycles sur la vidéo (la
+  // boucle se raccorde) ; le rythme capté, qui va de 0 à 1 et revient, le laissait presque figé.
+  const u = CONTINU ? (f / N * TOURS) % 1 : RYTHME ? RYTHME[Math.min(f, RYTHME.length - 1)] : uDe(f / N); U[f] = u;
   const info = corps.poser(MV.poseA(d, 0, u));
   rapprocherInsertions();
   DQ.set(corps.quaternionsDuaux(), f * nb * 8);
@@ -212,7 +215,7 @@ for (let f = 0; f < N; f++) {
 log(`poses : ${N} images`);
 
 // Écriture : en-tête JSON, puis les tableaux de chaque pièce et les poses (coordonnées de l'appli : y en haut).
-const blocs = [], entete = { spec, vue: d.vue || null, images: N, fps: 25, U: Array.from(U), squelette: E.squelette.map(a => ({ nom: a.nom, parent: a.parent, centre: a.centre, jumeau: a.jumeau, ...(a.virtuel ? { virtuel: a.virtuel } : {}) })), materiel, pieces: [] };
+const blocs = [], entete = { spec, vue: d.vue || null, images: N, fps: 25, ...(CONTINU ? { tours: TOURS } : {}), U: Array.from(U), squelette: E.squelette.map(a => ({ nom: a.nom, parent: a.parent, centre: a.centre, jumeau: a.jumeau, ...(a.virtuel ? { virtuel: a.virtuel } : {}) })), materiel, pieces: [] };
 let dec = 0;
 const ajouter = (ta) => { const b = Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength); const pad = (4 - b.length % 4) % 4; blocs.push(b, Buffer.alloc(pad)); const o = dec; dec += b.length + pad; return o; };
 for (const p of pieces) entete.pieces.push({ nom: p.nom, source: p.source, type: p.type, region: p.region, pair: p.pair, app: p.app, nv: p.nv, nt: p.nt,
