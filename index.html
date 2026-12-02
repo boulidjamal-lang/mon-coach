@@ -32870,6 +32870,12 @@ function carteStudioAtlas(exo, structures) {
   });
   return { couleurs, muscle: S.muscle, tendon: S.tendon, os: S.os, peau: S.peau, poil: S.poil, tendons: 0.3, estompe: 0 };
 }
+// Le mouvement d'un exercice pour la nouvelle 3D : la table des mouvements, même quand les mouvements 3D sont
+// éteints pour les autres comptes (MOUVEMENTS_3D).
+function mouvementNouvelle3D(id) {
+  const cible = cibleFusion(id);
+  return IDS_EXERCICES_LIVRES.has(cible) ? cible : IDS_EXERCICES_LIVRES.has(id) ? id : null;
+}
 function fermerNouvelle3DAdmin() {
   admin3DJeton++;
   if (admin3D) { try { admin3D.detruire(); } catch (err) { /* contexte graphique déjà perdu */ } admin3D = null; }
@@ -32885,7 +32891,7 @@ function listerNouvelle3DAdmin(texte) {
   const liste = document.getElementById('admin-3d-liste');
   if (!liste) return;
   const q = normaliserRecherche(texte || '');
-  const exos = toutesLesExercices().filter(e => mouvementExercice(e.id) && (!q || normaliserRecherche(e.nom).includes(q)));
+  const exos = toutesLesExercices().filter(e => mouvementNouvelle3D(e.id) && (!q || normaliserRecherche(e.nom).includes(q)));
   liste.innerHTML = exos.length ? exos.slice(0, 80).map(e => `<button type="button" class="ligne-reglage ligne-reglage--bouton" onclick="montrerNouvelle3DAdmin(${argJs(e.id)})"><span class="ligne-txt"><b>${escapeHtml(e.nom)}</b></span><span class="ligne-chevron"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></span></button>`).join('')
     + (exos.length > 80 ? `<p class="note">${exos.length - 80} autres : affine la recherche.</p>` : '')
     : '<p class="note">Aucun exercice animé ne correspond.</p>';
@@ -32901,7 +32907,7 @@ async function montrerNouvelle3DAdmin(id) {
     const [tampon, [, peau]] = await Promise.all([chargerAtlasDetail(), chargerModeleAtlas(), chargerScriptAtlas(ATLAS_FICHIERS.moteur), chargerScriptAtlas(ATLAS_FICHIERS.mouvements)]);
     if (jeton !== admin3DJeton) return;
     vue.innerHTML = `<div class="adm-3d-titre">${escapeHtml(exo.nom)}</div>`;
-    const ap = admin3D = AnqaAtlas.apercu(vue, tampon, { clair: false, accent: STUDIO_ATLAS.rouge, peau, niveauPeau: 2, studio: true, carte: s => carteStudioAtlas(exo, s), exercice: { exercice: mouvementExercice(id) } });
+    const ap = admin3D = AnqaAtlas.apercu(vue, tampon, { clair: false, accent: STUDIO_ATLAS.rouge, peau, niveauPeau: 2, studio: true, carte: s => carteStudioAtlas(exo, s), exercice: { exercice: mouvementNouvelle3D(id) } });
     if (!ap.anime) throw new Error('animation');
     ap.lecture(true);
     const sw = videoSmartWorkout(id), loc = sw && videoSWLocale(sw[0]);
