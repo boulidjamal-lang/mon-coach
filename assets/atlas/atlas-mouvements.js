@@ -6663,7 +6663,7 @@
     "elevation lat hal cote uni":["sw-elevation-de-powell-inclinee","sw-elevation-laterale-inclinee-avec-haltere-a-un-bras","sw-elevation-de-powell"],
     "elevation tete kb":["sw-rotation-autour-de-la-tete-avec-kettlebell"],
     "elevation lat landmine uni":["e165"],
-    "developpe epaules landmine debout":["e148"],
+    "developpe epaules landmine genoux":["e148"],
     "elevation lat hal latfront":["sw-elevation-laterale-a-frontale"],
     "gym planche penchee":["sw-planche-inclinee"],
     "elevation lat poulie uni penchecote":["sw-elevation-laterale-inclinee-a-la-poulie"],

@@ -385,7 +385,7 @@ e52 | pompe equilibre | Handstand Push-Up
 sw-elevation-de-powell-inclinee | elevation lat hal cote uni | Incline Powell Raise
 sw-rotation-autour-de-la-tete-avec-kettlebell | elevation tete kb | Kettlebell Around the Head Rotation
 e165 | elevation lat landmine uni | Landmine Lateral Raise
-e148 | developpe epaules landmine debout | Landmine Press
+e148 | developpe epaules landmine genoux | Landmine Press
 sw-elevation-laterale-a-frontale | elevation lat hal latfront | Lateral to Front Raise
 sw-planche-inclinee | gym planche penchee | Lean Planche
 sw-elevation-laterale-inclinee-a-la-poulie | elevation lat poulie uni penchecote | Lean-Away Cable Lateral Raise
