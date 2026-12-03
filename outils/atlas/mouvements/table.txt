@@ -152,11 +152,11 @@ sw-supination-couchee-avec-halteres | poignet supination uni | One-Arm Dumbbell 
 sw-curl-haltere-a-un-bras-en-prise-neutre | poignet neutre uni | One-Arm Neutral Wrist Dumbbell Curl
 sw-flexion-du-poignet-a-un-bras-avec-haltere | poignet hal uni | One-Arm Wrist Curl Dumbbell
 sw-curl-inverse-a-la-poulie | curl poulie pro | Reverse Grip Cable Curl
-sw-pompes-completes-sur-les-poignets | pompe genoux poignets | Reverse Wrist Push-Up
+sw-pompes-completes-sur-les-poignets | pompe | Reverse Wrist Push-Up
 sw-flexion-des-poignets-a-la-poulie-assis | poignet poulie | Seated Cable Wrist Curl
 sw-marche-du-fermier-unilaterale | cardio marche kb uni | Unilateral Farmer Walk
 sw-machine-de-flexion-des-poignets | poignet machine | Wrist Curl on Machine
-sw-pompes-sur-les-poignets | pompe genoux poignets | Wrist Push-Up
+sw-pompes-sur-les-poignets | pompe poignets | Wrist Push-Up
 e1190 | poignet rouleau | Wrist Roller
 # bicep
 e336 | curl hal alt | Alternate Biceps Curl
