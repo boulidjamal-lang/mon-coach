@@ -2866,7 +2866,7 @@
     const pron = o.marteau ? 90 : o.pro ? 180 : 0;
     const m = coteDe(o);
     if (!(o.barre || o.ez || o.kb || o.poulie || o.elas || o.machine || o.disque)) o.hal = true;
-    if (o.araignee) o.ventre = o.ventre == null ? 50 : o.ventre;
+    if (o.araignee) o.ventre = o.ventre == null ? 35 : o.ventre;   // banc à 35° : allongé, jambes tendues derrière (à 50°, on était presque à genoux)
     if (o.incline) o.banc = o.banc == null ? 55 : o.banc;
     if (o.concentre) { o.tabouret = true; o.penche = 42; }
     if (o.allonge) o.sol = true;
