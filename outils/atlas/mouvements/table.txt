@@ -294,8 +294,8 @@ sw-traction-a-la-barre-fixe-avec-prise-neutre-et-charge-additionnelle | traction
 sw-traction-en-prise-neutre | traction neutre | Neutral-Grip Pull-Up
 sw-tirage-vertical-a-un-bras-avec-bande-elastique | tirage elas genoux uni | One-Arm Band Kneeling Lat Pulldown
 sw-tirage-a-la-poulie-unilateral-en-demi-genou | tirage demigenou uni | One-Arm Cable Half-Kneeling Lat Pulldown
-sw-tirage-bas-a-un-bras-a-la-poulie | rowing poulie assis uni | One-Arm Cable Low Row
-sw-tirage-unilateral-a-la-poulie | rowing poulie debout uni | One-Arm Cable Row
+sw-tirage-bas-a-un-bras-a-la-poulie | rowing poulie debout uni | One-Arm Cable Low Row
+sw-tirage-unilateral-a-la-poulie | rowing poulie assis uni | One-Arm Cable Row
 sw-tirage-a-un-bras-sur-machine-avec-support-pour-la-poitrine | rowing machine uni | One-Arm Chest Supported Row Machine
 sw-tirage-haut-unilateral-a-la-cable | rowing poulie demigenou haut uni | One-Arm High Row Cable
 sw-rowing-a-un-bras-avec-barre-fixee-au-sol-en-position-penchee | rowing landmine uni | One-Arm Landmine Bent Over Row
