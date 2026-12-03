@@ -4971,8 +4971,8 @@
       }
       if (o.chienHaut) {
         // Chien tête en haut : à plat ventre, bras tendus, le buste se redresse, hanches près du sol.
-        const cle = u => { const p = { bassin: { pos: V(0, 0.15, 0), rot: qX(lerp(88, 62, u)) }, lombaires: lerp(-4, -30, u), thorax: lerp(-2, -16, u), cou: lerp(-10, -20, u), bras: pareil(brasRepos()), jambes: pareil(J(lerp(-2, -24, u), 4, 0, 4, 55)) }; c.poserSur(p, V(), AY, ['cuisse', 'jambe', 'pied', 'bassin']); const t = c.tronc(p); mainsSol(p, 0.2, t.hanches.G.z + 0.5); return p; };
-        d.a = cle(0.85); d.b = cle(1); d.rythme = 'tenue'; d.vue = { az: 70, el: 12 }; return d;
+        const cle = u => { const p = { bassin: { pos: V(0, 0.15, 0), rot: qX(lerp(88, 52, u)) }, lombaires: lerp(-4, -34, u), thorax: lerp(-2, -18, u), cou: lerp(-10, -20, u), bras: pareil(brasRepos()), jambes: pareil(J(lerp(-2, -24, u), 4, 0, 4, 55)) }; c.poserSur(p, V(), AY, ['cuisse', 'jambe', 'pied', 'bassin']); const t = c.tronc(p); mainsSol(p, 0.2, t.hanches.G.z + 0.5); return p; };
+        d.a = cle(0.1); d.b = cle(1); d.vue = { az: 70, el: 12 }; return d;   // de couché à bras tendus, comme la référence
       }
       // Superman : à plat ventre, bras devant ; bras, buste et jambes se soulèvent. Nageur : en alternant.
       const base = aPlatVentre(c, { h: 0, angle: 0, jambes: J(0, 5, 0, 3, 55), cou: -8 });
@@ -6383,7 +6383,7 @@
     "rotation russe balle":["sw-rotation-russe-avec-medecine-ball"],
     "halt balle":["e1104"],
     "planche grimpeur":["e120"],
-    "planche grimpeur croise":["sw-coudes-opposes-au-genou"],
+    "planche grimpeur croise":["sw-coudes-opposes-au-genou","sw-toucher-des-orteils"],
     "planche":["e115"],
     "abdos inverse":["e1130"],
     "planche pike":["sw-pike-sur-anneaux","sw-v-ups-en-suspension"],
@@ -6400,14 +6400,13 @@
     "abdos chandelle":["sw-posture-de-la-chandelle"],
     "abdos lateral":["sw-crunch-lateral"],
     "planche cote":["e116"],
-    "rotation assis":["sw-rotation-assise"],
+    "rotation russe":["sw-rotation-assise"],
     "abdos ballon":["sw-crunch-sur-ballon-de-stabilite"],
     "rotation genoucoude":["sw-velo-air-debout"],
     "abdos poulie debout":["sw-crunch-debout-a-la-poulie"],
     "rotation debout":["sw-rotation-du-tronc-debout"],
     "suspendu paralleles jambes":["sw-elevation-des-jambes-tendues-sur-barres-paralleles"],
     "planche ballon":["sw-planche-sur-ballon-suisse"],
-    "abdos toucher":["sw-toucher-des-orteils"],
     "planche trx":["sw-bird-dog-unilateral-avec-trx"],
     "halt getup":["e140"],
     "planche chienHaut":["sw-chien-tete-en-haut"],

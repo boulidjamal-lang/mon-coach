@@ -102,8 +102,8 @@
       }
       if (o.chienHaut) {
         // Chien tête en haut : à plat ventre, bras tendus, le buste se redresse, hanches près du sol.
-        const cle = u => { const p = { bassin: { pos: V(0, 0.15, 0), rot: qX(lerp(88, 62, u)) }, lombaires: lerp(-4, -30, u), thorax: lerp(-2, -16, u), cou: lerp(-10, -20, u), bras: pareil(brasRepos()), jambes: pareil(J(lerp(-2, -24, u), 4, 0, 4, 55)) }; c.poserSur(p, V(), AY, ['cuisse', 'jambe', 'pied', 'bassin']); const t = c.tronc(p); mainsSol(p, 0.2, t.hanches.G.z + 0.5); return p; };
-        d.a = cle(0.85); d.b = cle(1); d.rythme = 'tenue'; d.vue = { az: 70, el: 12 }; return d;
+        const cle = u => { const p = { bassin: { pos: V(0, 0.15, 0), rot: qX(lerp(88, 52, u)) }, lombaires: lerp(-4, -34, u), thorax: lerp(-2, -18, u), cou: lerp(-10, -20, u), bras: pareil(brasRepos()), jambes: pareil(J(lerp(-2, -24, u), 4, 0, 4, 55)) }; c.poserSur(p, V(), AY, ['cuisse', 'jambe', 'pied', 'bassin']); const t = c.tronc(p); mainsSol(p, 0.2, t.hanches.G.z + 0.5); return p; };
+        d.a = cle(0.1); d.b = cle(1); d.vue = { az: 70, el: 12 }; return d;   // de couché à bras tendus, comme la référence
       }
       // Superman : à plat ventre, bras devant ; bras, buste et jambes se soulèvent. Nageur : en alternant.
       const base = aPlatVentre(c, { h: 0, angle: 0, jambes: J(0, 5, 0, 3, 55), cou: -8 });

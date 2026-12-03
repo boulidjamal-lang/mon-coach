@@ -88,7 +88,7 @@ sw-posture-de-la-chandelle | abdos chandelle | Shoulderstand Pose
 sw-crunch-lateral | abdos lateral | Side Crunch
 e116 | planche cote | Side Plank
 e205 | abdos situp | Sit Up
-sw-rotation-assise | rotation assis | Sitting Twist
+sw-rotation-assise | rotation russe | Sitting Twist
 sw-crunch-sur-ballon-de-stabilite | abdos ballon | Stability Ball Crunch
 sw-velo-air-debout | rotation genoucoude | Standing Air Bike
 sw-crunch-debout-a-la-poulie | abdos poulie debout | Standing Cable Ab Crunch
@@ -96,7 +96,7 @@ sw-rotation-du-tronc-debout | rotation debout | Standing Russian Twist
 sw-elevation-des-jambes-tendues-sur-barres-paralleles | suspendu paralleles jambes | Straight Leg Raise on Dip Bars
 sw-v-ups-en-suspension | planche pike | Suspension V-Ups
 sw-planche-sur-ballon-suisse | planche ballon | Swiss Ball Plank
-sw-toucher-des-orteils | abdos toucher | Toe Touches
+sw-toucher-des-orteils | planche grimpeur croise | Toe Touches
 e202 | suspendu barre | Toes To Bar
 sw-bird-dog-unilateral-avec-trx | planche trx | TRX Single Leg Bird Dog
 e140 | halt getup | Turkish Get Up
