@@ -4917,7 +4917,7 @@
   /* Gainage et exercices en appui sur les mains ou les avant-bras.
      (défaut) planche sur les avant-bras, tenue ; mains (bras tendus) ; cote (planche latérale ; abduction, coquille,
      hal) ; ours ; birddog (à quatre pattes ou en planche : bras et jambe opposés) ; scie ; epaule (touche d'épaule) ;
-     grimpeur ; ballon ; leste ; orteils (les hanches montent, une main va toucher le pied opposé) ; pike (pieds dans
+     grimpeur (croise : le genou vers le coude opposé) ; ballon ; leste ; orteils (les hanches montent, une main va toucher le pied opposé) ; pike (pieds dans
      des sangles, des anneaux ou sur un ballon : les hanches montent) ; rollout (roue abdominale ; barre) ; renegat
      (rowing en planche) ; crabe ; chienHaut ; superman ; nageur ; trx. */
   FAM.planche = (c, o, C) => {
@@ -5042,7 +5042,7 @@
         const p = cloner(haut), sn = Math.sin(ph * 2 * Math.PI);
         for (const [k] of COTES) {
           const w = lisse(0.5 + 0.5 * (k === 'G' ? sn : -sn)), j0 = haut.jambes[k];
-          p.jambes[k] = { cheville: V(j0.cheville.x, j0.cheville.y + 0.03 * w + 0.09 * Math.sin(Math.PI * w), lerp(j0.cheville.z, hz + 0.02, w)), pole: V(0, -0.3, 1), pied: j0.pied.clone(), hautPied: j0.hautPied.clone(), orteils: 60 };
+          p.jambes[k] = { cheville: V(o.croise ? lerp(j0.cheville.x, -Math.sign(j0.cheville.x || 1) * 0.1, w) : j0.cheville.x, j0.cheville.y + 0.03 * w + 0.09 * Math.sin(Math.PI * w), lerp(j0.cheville.z, hz + 0.02, w)), pole: o.croise ? V(-Math.sign(j0.cheville.x || 1) * 0.6, -0.3, 1) : V(0, -0.3, 1), pied: j0.pied.clone(), hautPied: j0.hautPied.clone(), orteils: 60 };
         }
         return p;
       };
@@ -6369,21 +6369,21 @@
     "abdos situp decline torsion":["sw-redressement-assis-incline-avec-rotation"],
     "abdos situp":["sw-releve-de-buste-janda","e205"],
     "rotation moulinet kb":["e1099"],
-    "abdos genoux":["sw-crunch-avec-ramene-de-genoux"],
+    "abdos jambesHautes":["sw-crunch-avec-ramene-de-genoux"],
     "abdos elas":["sw-crunchs-abdominaux-a-genoux-avec-bande"],
     "abdos poulie":["e199"],
     "rotation hache poulie genoux":["sw-rotation-du-tronc-a-la-poulie-en-position-a-genoux"],
     "gym lsit sol":["e1101"],
     "rotation landmine":["sw-rotation-avec-barre-en-t"],
     "abdos inout":["sw-flexion-et-extension-des-jambes"],
-    "rotation pallof poulie bas genoux":["sw-pallof-press-horizontal-a-la-poulie-basse"],
+    "rotation pallof poulie bas":["sw-pallof-press-horizontal-a-la-poulie-basse"],
     "rotation couche":["sw-torsion-vertebrale-couchee"],
     "abdos jambes":["e114"],
     "abdos machine":["sw-crunchs-abdominaux-a-la-machine"],
     "rotation russe balle":["sw-rotation-russe-avec-medecine-ball"],
     "halt balle":["e1104"],
     "planche grimpeur":["e120"],
-    "rotation genoucoude":["sw-coudes-opposes-au-genou","sw-velo-air-debout"],
+    "planche grimpeur croise":["sw-coudes-opposes-au-genou"],
     "planche":["e115"],
     "abdos inverse":["e1130"],
     "planche pike":["sw-pike-sur-anneaux","sw-v-ups-en-suspension"],
@@ -6402,6 +6402,7 @@
     "planche cote":["e116"],
     "rotation assis":["sw-rotation-assise"],
     "abdos ballon":["sw-crunch-sur-ballon-de-stabilite"],
+    "rotation genoucoude":["sw-velo-air-debout"],
     "abdos poulie debout":["sw-crunch-debout-a-la-poulie"],
     "rotation debout":["sw-rotation-du-tronc-debout"],
     "suspendu paralleles jambes":["sw-elevation-des-jambes-tendues-sur-barres-paralleles"],

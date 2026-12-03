@@ -48,7 +48,7 @@
   /* Gainage et exercices en appui sur les mains ou les avant-bras.
      (défaut) planche sur les avant-bras, tenue ; mains (bras tendus) ; cote (planche latérale ; abduction, coquille,
      hal) ; ours ; birddog (à quatre pattes ou en planche : bras et jambe opposés) ; scie ; epaule (touche d'épaule) ;
-     grimpeur ; ballon ; leste ; orteils (les hanches montent, une main va toucher le pied opposé) ; pike (pieds dans
+     grimpeur (croise : le genou vers le coude opposé) ; ballon ; leste ; orteils (les hanches montent, une main va toucher le pied opposé) ; pike (pieds dans
      des sangles, des anneaux ou sur un ballon : les hanches montent) ; rollout (roue abdominale ; barre) ; renegat
      (rowing en planche) ; crabe ; chienHaut ; superman ; nageur ; trx. */
   FAM.planche = (c, o, C) => {
@@ -173,7 +173,7 @@
         const p = cloner(haut), sn = Math.sin(ph * 2 * Math.PI);
         for (const [k] of COTES) {
           const w = lisse(0.5 + 0.5 * (k === 'G' ? sn : -sn)), j0 = haut.jambes[k];
-          p.jambes[k] = { cheville: V(j0.cheville.x, j0.cheville.y + 0.03 * w + 0.09 * Math.sin(Math.PI * w), lerp(j0.cheville.z, hz + 0.02, w)), pole: V(0, -0.3, 1), pied: j0.pied.clone(), hautPied: j0.hautPied.clone(), orteils: 60 };
+          p.jambes[k] = { cheville: V(o.croise ? lerp(j0.cheville.x, -Math.sign(j0.cheville.x || 1) * 0.1, w) : j0.cheville.x, j0.cheville.y + 0.03 * w + 0.09 * Math.sin(Math.PI * w), lerp(j0.cheville.z, hz + 0.02, w)), pole: o.croise ? V(-Math.sign(j0.cheville.x || 1) * 0.6, -0.3, 1) : V(0, -0.3, 1), pied: j0.pied.clone(), hautPied: j0.hautPied.clone(), orteils: 60 };
         }
         return p;
       };

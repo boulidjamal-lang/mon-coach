@@ -54,14 +54,14 @@ sw-redressement-assis-incline-avec-rotation | abdos situp decline torsion | Incl
 sw-releve-de-buste-janda | abdos situp | Janda Sit Up
 e1099 | rotation moulinet kb | Kettlebell Windmill
 sw-releve-de-genoux-a-l-x27-ab-coaster | suspendu chaise | Knee Raise Ab Coaster
-sw-crunch-avec-ramene-de-genoux | abdos genoux | Knee Tuck Crunch
+sw-crunch-avec-ramene-de-genoux | abdos jambesHautes | Knee Tuck Crunch
 sw-crunchs-abdominaux-a-genoux-avec-bande | abdos elas | Kneeling Band Abs Crunches
 e199 | abdos poulie | Kneeling Cable Abs Crunches
 sw-rotation-du-tronc-a-la-poulie-en-position-a-genoux | rotation hache poulie genoux | Kneeling Cable Woodchop
 e1101 | gym lsit sol | L-Sit
 sw-rotation-avec-barre-en-t | rotation landmine | Landmine Twist
 sw-flexion-et-extension-des-jambes | abdos inout | Leg In and Out
-sw-pallof-press-horizontal-a-la-poulie-basse | rotation pallof poulie bas genoux | Low Cable Horizontal Pallof Press
+sw-pallof-press-horizontal-a-la-poulie-basse | rotation pallof poulie bas | Low Cable Horizontal Pallof Press
 sw-torsion-vertebrale-couchee | rotation couche | Lying Spinal Twist
 e114 | abdos jambes | Lying Stright Leg Raise
 sw-crunchs-abdominaux-a-la-machine | abdos machine | Machine Abdominal Crunches
@@ -69,7 +69,7 @@ sw-crunch-allonge-a-la-machine | abdos | Machine Lying Crunch
 sw-rotation-russe-avec-medecine-ball | rotation russe balle | Medicine Ball Russian Twist
 e1104 | halt balle | Medicine Ball Slam
 e120 | planche grimpeur | Mountain climber
-sw-coudes-opposes-au-genou | rotation genoucoude | Opposite side elbow to knee
+sw-coudes-opposes-au-genou | planche grimpeur croise | Opposite side elbow to knee
 e115 | planche | Plank
 e1130 | abdos inverse | Reverse Crunches
 sw-pike-sur-anneaux | planche pike | Ring Pike
