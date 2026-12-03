@@ -6542,7 +6542,7 @@
     "pullover barre":["sw-pullover-avec-barre"],
     "souleve blocs":["e157","sw-souleve-de-terre-a-partir-de-blocs"],
     "rowing barre sup":["sw-rowing-a-la-barre-en-pronation-inversee-penche-en-avant"],
-    "rowing kb":["sw-rowing-penche-avec-kettlebell"],
+    "rowing kb uni":["sw-rowing-penche-avec-kettlebell"],
     "tirage serre":["e23"],
     "tirage":["sw-tirage-vertical-a-la-poulie"],
     "tirage neutre":["sw-tirage-vertical-a-la-poulie-prise-neutre"],

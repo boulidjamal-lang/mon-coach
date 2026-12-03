@@ -246,7 +246,7 @@ sw-rowing-barre-incline-prise-large | rowing barre ventre=35 large | Barbell Inc
 sw-pullover-avec-barre | pullover barre | Barbell Pullover
 e157 | souleve blocs | Barbell Rack Pull
 sw-rowing-a-la-barre-en-pronation-inversee-penche-en-avant | rowing barre sup | Barbell Reverse Grip Bent Over Row
-sw-rowing-penche-avec-kettlebell | rowing kb | Bent Over Kettlebell Row
+sw-rowing-penche-avec-kettlebell | rowing kb uni | Bent Over Kettlebell Row
 e23 | tirage serre | Cable Close Grip Lat Pulldown
 sw-tirage-vertical-a-la-poulie | tirage | Cable Lat Pulldown
 sw-tirage-vertical-a-la-poulie-prise-neutre | tirage neutre | Cable Neutral Grip Lat Pulldown
