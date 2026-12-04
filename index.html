@@ -1051,9 +1051,15 @@
       <button class="close-modal" onclick="fermerModal('macros-popup-modal')" aria-label="Fermer">&times;</button>
     </div>
     <div class="input-group" style="margin-bottom:14px;">
-      <label for="macros-popup-poids">Poids (<span id="macros-popup-unite">g</span>)</label>
-      <input type="number" id="macros-popup-poids" inputmode="numeric" min="1" max="5000" step="1"
-             oninput="recalculerApercuPoids()">
+      <label for="macros-popup-poids">Quantité</label>
+      <div class="champ-unite">
+        <input type="number" id="macros-popup-poids" inputmode="numeric" min="1" max="5000" step="1"
+               oninput="recalculerApercuPoids()">
+        <div class="segment segment-unite" id="macros-popup-unite" role="group" aria-label="Unité de la quantité">
+          <button type="button" data-unite="g" aria-pressed="true" onclick="choisirUnitePoids('g')">g</button>
+          <button type="button" data-unite="ml" aria-pressed="false" onclick="choisirUnitePoids('ml')">ml</button>
+        </div>
+      </div>
     </div>
     <div style="display:flex; flex-direction:column; gap:11px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -1073,7 +1079,7 @@
         <strong id="macros-popup-f"></strong>
       </div>
     </div>
-    <button class="btn btn-primary" style="margin-top:16px;" onclick="validerPoidsAliment()">Enregistrer le poids</button>
+    <button class="btn btn-primary" style="margin-top:16px;" onclick="validerPoidsAliment()">Enregistrer</button>
   </div>
 </div>
 
@@ -1096,8 +1102,14 @@
 
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px;">
       <div class="input-group" style="margin-bottom: 0;">
-        <label for="man-grams">Quantité (<span id="man-grams-unite">g ou ml</span>)</label>
-        <input type="text" id="man-grams" value="100" inputmode="decimal" oninput="calculerApercuManuel()">
+        <label for="man-grams">Quantité</label>
+        <div class="champ-unite">
+          <input type="text" id="man-grams" value="100" inputmode="decimal" oninput="calculerApercuManuel()">
+          <div class="segment segment-unite" id="man-unite" role="group" aria-label="Unité de la quantité">
+            <button type="button" data-unite="g" aria-pressed="true" onclick="choisirUniteManuelle('g')">g</button>
+            <button type="button" data-unite="ml" aria-pressed="false" onclick="choisirUniteManuelle('ml')">ml</button>
+          </div>
+        </div>
       </div>
       <div class="input-group" style="margin-bottom: 0;">
         <label for="man-kcal100">Calories / 100 g</label>
@@ -1341,7 +1353,7 @@
     <p class="note note-explicative">Le corps détaillé des vidéos, en direct, éclairé comme elles, sur chaque exercice ; la vidéo de référence dessous. Visible ici seulement : les autres comptes gardent la 3D actuelle.</p>
     <div class="adm-3d-vue hidden" id="admin-3d-vue"></div>
     <div class="adm-3d-ref" id="admin-3d-ref"></div>
-    <input type="search" class="champ" id="admin-3d-recherche" placeholder="Chercher un exercice" autocomplete="off" oninput="listerNouvelle3DAdmin(this.value)">
+    <input type="search" class="champ" id="admin-3d-recherche" aria-label="Chercher un exercice" placeholder="Chercher un exercice" autocomplete="off" oninput="listerNouvelle3DAdmin(this.value)">
     <div class="carte-liste" id="admin-3d-liste"></div>
   </div>
 </div>
@@ -6251,7 +6263,7 @@ function ouvrirPoidsAliment(el) {
 
   const g = Number(item.grams) > 0 ? Number(item.grams) : 100;
   poidsEdition = {
-    mealId, index,
+    mealId, index, unite: item.unite === 'ml' ? 'ml' : 'g',
     base: {
       kcal: (Number(item.kcal) || 0) / g, p: (Number(item.p) || 0) / g,
       c: (Number(item.c) || 0) / g, f: (Number(item.f) || 0) / g
@@ -6259,10 +6271,29 @@ function ouvrirPoidsAliment(el) {
   };
   document.getElementById('macros-popup-nom').textContent = item.name || 'Aliment';
   document.getElementById('macros-popup-poids').value = Math.round(g);
-  const lblUnite = document.getElementById('macros-popup-unite');
-  if (lblUnite) lblUnite.textContent = item.unite === 'ml' ? 'ml' : 'g';
+  marquerSegmentUnite('macros-popup-unite', poidsEdition.unite);
   recalculerApercuPoids();
   ouvrirModal('macros-popup-modal');
+}
+
+/* Le choix g / ml d'une quantité : un segment à deux boutons (fiche d'un
+   aliment du jour, saisie d'un nouvel aliment). */
+function marquerSegmentUnite(id, unite) {
+  const seg = document.getElementById(id);
+  if (seg) seg.querySelectorAll('button[data-unite]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.unite === unite)));
+}
+/* Changer l'unité d'un aliment déjà loggé : les valeurs nutritionnelles
+   restent celles de l'aliment, la densité fait le lien (1 ml d'huile pèse
+   0,92 g). Le nombre saisi garde son sens : 250 g devient 250 ml. */
+function choisirUnitePoids(unite) {
+  if (!poidsEdition || poidsEdition.unite === unite) return;
+  const day = getDay(currentDate);
+  const item = day.meals[poidsEdition.mealId] && day.meals[poidsEdition.mealId][poidsEdition.index];
+  const d = densiteLiquide(item && item.name), b = poidsEdition.base, k = unite === 'ml' ? d : 1 / d;
+  for (const cle of Object.keys(b)) b[cle] *= k;
+  poidsEdition.unite = unite;
+  marquerSegmentUnite('macros-popup-unite', unite);
+  recalculerApercuPoids();
 }
 
 function poidsSaisi() {
@@ -6292,12 +6323,15 @@ function validerPoidsAliment() {
   if (item) {
     const b = poidsEdition.base;
     const eauAvant = eauDeLaBoisson(item);
-    const avant = { grams: item.grams, kcal: item.kcal, p: item.p, c: item.c, f: item.f };
+    const avant = { grams: item.grams, kcal: item.kcal, p: item.p, c: item.c, f: item.f, unite: item.unite, eauMl: item.eauMl };
     item.grams = g;
     item.kcal = b.kcal * g; item.p = b.p * g; item.c = b.c * g; item.f = b.f * g;
-    if (eauAvant) item.eauMl = Math.round(g);
+    // L'unité : en ml, une boisson (sans alcool) compte dans l'eau bue ; en g, plus.
+    item.unite = poidsEdition.unite;
+    if (item.unite === 'ml' && !estAlcool(item.name)) item.eauMl = Math.round(g); else delete item.eauMl;
+    const eauApres = eauDeLaBoisson(item);
     saveData(currentDate);
-    if (eauAvant) ajusterEauJour(currentDate, item.eauMl - eauAvant);
+    if (eauApres !== eauAvant) ajusterEauJour(currentDate, eauApres - eauAvant);
     invaliderHistorique();
     renderMeals(day); updateSummary(day);
     const hors = g !== Number(avant.grams) && alimentInhabituel(item);
@@ -6306,9 +6340,10 @@ function validerPoidsAliment() {
       confirmer(questionAliment(item, hors), { ok: 'Garder', annuler: 'Annuler' }).then(ok => {
         if (ok) return;
         Object.assign(item, avant);
-        if (eauAvant) item.eauMl = eauAvant;
+        if (avant.unite === undefined) delete item.unite;
+        if (!eauAvant) delete item.eauMl;
         saveData(date);
-        if (eauAvant) ajusterEauJour(date, eauAvant - eauNouv);
+        if (eauAvant !== eauNouv) ajusterEauJour(date, eauAvant - eauNouv);
         invaliderHistorique();
         if (date === currentDate) { const j = getDay(date); renderMeals(j); updateSummary(j); }
       });
@@ -8427,8 +8462,12 @@ let nomSourceCourant = '';
 let uniteCourante = 'g';
 
 function majUniteCourante() {
-  const el = document.getElementById('man-grams-unite');
-  if (el) el.textContent = uniteCourante === 'ml' ? 'ml' : 'g';
+  marquerSegmentUnite('man-unite', uniteCourante === 'ml' ? 'ml' : 'g');
+}
+function choisirUniteManuelle(unite) {
+  uniteCourante = unite === 'ml' ? 'ml' : 'g';
+  majUniteCourante();
+  calculerApercuManuel();
 }
 
 function majCodeCourant() {
@@ -8548,7 +8587,8 @@ function annulerConversionCuit() {
 function calculerApercuManuel() {
   majAideCruCuit();
   const g = nombreChamp('man-grams');
-  const f = g / 100;
+  // Comme à l'enregistrement : valeurs pour 100 g, quantité en ml -> la densité fait le lien.
+  const f = (uniteCourante === 'ml' ? g * densiteLiquide(document.getElementById('man-name').value) : g) / 100;
   const kcal = nombreChamp('man-kcal100') * f;
   const p = nombreChamp('man-p100') * f;
   const c = nombreChamp('man-c100') * f;
