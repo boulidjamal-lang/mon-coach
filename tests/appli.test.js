@@ -5457,6 +5457,35 @@ test("boissons : l'hydratation suit la boisson (ajout, suppression, annulation, 
   assert.deepEqual(r, { lait: 250, biere: 250, sansAlcool: 580, suppression: 330, annulation: 580, quantite: 730 });
 }));
 
+test("unité g / ml : choisie à la saisie d'un nouvel aliment et changée sur un aliment du jour (densité, eau bue)", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const eau = () => Number(getDay(currentDate).eauMl) || 0, presse = id => [...document.querySelectorAll('#' + id + ' button')].map(b => b.dataset.unite + ':' + b.getAttribute('aria-pressed'));
+    ouvrirManuel('breakfast'); activeMealId = 'breakfast';
+    const r = { depart: presse('man-unite') };
+    document.querySelector('#man-unite button[data-unite="ml"]').click();
+    r.choisi = [uniteCourante, presse('man-unite')];
+    document.getElementById('man-name').value = 'Jus de pomme'; document.getElementById('man-grams').value = 200; document.getElementById('man-kcal100').value = 50;
+    await validerAjoutManuel();
+    const jour = () => getDay(currentDate).meals.breakfast, jus = () => jour().find(i => i.name === 'Jus de pomme');
+    r.ajoute = [jus().unite, jus().grams, Math.round(jus().kcal), eau()];
+    // Fiche de l'aliment : ml -> g ; même nombre, la densité du jus (1,04) fait le lien, il ne compte plus dans l'eau.
+    ouvrirPoidsAliment(document.querySelector('#meals-container .food-info[data-nom="Jus de pomme"]'));
+    r.fiche = presse('macros-popup-unite');
+    document.querySelector('#macros-popup-unite button[data-unite="g"]').click(); validerPoidsAliment();
+    r.enG = [jus().unite, jus().grams, Math.round(jus().kcal), jus().eauMl, eau()];
+    ouvrirPoidsAliment(document.querySelector('#meals-container .food-info[data-nom="Jus de pomme"]'));
+    document.querySelector('#macros-popup-unite button[data-unite="ml"]').click(); validerPoidsAliment();
+    r.enMl = [jus().unite, jus().grams, Math.round(jus().kcal), eau()];
+    return r;
+  });
+  assert.deepEqual(r.depart, ['g:true', 'ml:false']);
+  assert.deepEqual(r.choisi, ['ml', ['g:false', 'ml:true']]);
+  assert.deepEqual(r.ajoute, ['ml', 200, 104, 200]);
+  assert.deepEqual(r.fiche, ['g:false', 'ml:true']);
+  assert.deepEqual(r.enG, ['g', 200, 100, undefined, 0]);
+  assert.deepEqual(r.enMl, ['ml', 200, 104, 200]);
+}));
+
 test('chiffres : même tendance du poids sur Repas du jour et Progrès, moyenne des journées terminées, nombres à la française', () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const t = todayStr();

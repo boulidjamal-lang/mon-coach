@@ -5350,3 +5350,9 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .adm-3d-ref video { width: 100%; max-height: 34vh; border-radius: 14px; background: #171a21; display: block; }
 .adm-3d-ref figcaption { font-size: 12px; opacity: .7; margin-top: 4px; }
 #admin-3d-recherche { width: 100%; margin: 4px 0 8px; }
+
+/* Quantité + choix de l'unité (g / ml) côte à côte : saisie d'un aliment, fiche d'un aliment du jour. */
+.champ-unite { display: flex; gap: 8px; align-items: stretch; }
+.champ-unite > input { flex: 1; min-width: 0; }
+.segment-unite { flex: none; padding: 3px; gap: 2px; border-radius: 12px; }
+.segment-unite button { flex: none; min-width: 38px; min-height: 36px; padding: 0 8px; border-radius: 9px; font-size: 0.8rem; text-transform: none; }
