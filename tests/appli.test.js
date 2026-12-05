@@ -8842,7 +8842,7 @@ test("app iPhone : Apple Intelligence analyse le repas (photo et texte), les val
   assert.deepEqual(r.reperes, ['Saumon fumé', 'Piments marinés']);
   // Saumon : 80 g + 10 % = 88 g, valeurs de Ciqual (178 kcal/100 g). Piments : estimés, 40 g + 20 % = 48 g.
   // Le saumon est dans ta base sous ce nom ; les piments n'y sont pas : l'aliment sera créé, avec l'estimation de l'IA.
-  assert.deepEqual(r.lignes, [['Saumon fumé', 'Ta base80 g · +10 %', '88', '157'], ['Piments marinés', 'Nouvel alimentestimé par l’IA40 g · +20 %', '48', '14']]);
+  assert.deepEqual(r.lignes, [['Saumon fumé', 'Ta base80 g · +10 %', '88', '157'], ['Piments marinés', 'Nouvel alimentvaleurs estimées par l’IA40 g · +20 %', '48', '14']]);
   assert.equal(r.apresPlus, '90');
   assert.equal(r.total, '175kcal');
   assert.equal(r.bouton, 'Ajouter au déjeuner · 175 kcal');
@@ -8904,48 +8904,81 @@ test("scanner du site : une copie opaque gardée n'est plus servie ; la biblioth
   assert.deepEqual(r.demarre, ['reader']);
 }));
 
-test("analyse IA : ta base d'abord, au nom identique ; sinon l'aliment est créé (valeurs de l'entrée la plus proche, ou estimation plausible) ; valeurs impossibles jamais reprises ; total annoncé respecté", () => avecAppli({}, async ({ page }) => {
+test("analyse IA : l'IA choisit parmi les entrées de ta base (nom identique pris tout de suite, « aucune » → aliment créé), valeurs impossibles écartées, autres entrées proposées d'un toucher, total annoncé respecté", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
-    const poulet = (source, kcal, p, f) => ({ name: 'Poulet', source, nutriments: { 'energy-kcal_100g': kcal, proteins_100g: p, carbohydrates_100g: 0, fat_100g: f } });
-    rechercherTousAliments = async q => ({ deja: [poulet('historique', 232, 62, 6)], suite: [Object.assign(poulet('base', 121, 26.2, 1.7), { name: 'Poulet, filet, sans peau, cuit' })] });
+    const entree = (name, source, kcal, p, c, f) => ({ name, source, nutriments: { 'energy-kcal_100g': kcal, proteins_100g: p, carbohydrates_100g: c, fat_100g: f } });
+    const base = {
+      poulet: [entree('Poulet', 'historique', 232, 62, 0, 6), entree('Poulet, filet, sans peau, cru', 'base', 112, 23.5, 0, 1.9), entree('Poulet, filet, sans peau, cuit', 'base', 121, 26.2, 0, 1.7)],
+      courgettes: [entree('Courgettes', 'base', 16, 1.2, 1.9, 0.3)],
+      sauce: [entree('Sauce tomate', 'base', 45, 1.5, 7, 1.2)]
+    };
+    rechercherTousAliments = async q => ({ deja: [], suite: base[Object.keys(base).find(k => normaliserRecherche(q).includes(k))] || [] });
     chercherOpenFoodFactsNom = async () => [];
     const res = {};
-    res.poulet = await valeursEnLigneIA('poulet');
-    rechercherTousAliments = async () => ({ deja: [], suite: [poulet('partage', 165, 31, 3.6), poulet('base', 121, 26.2, 1.7)] });
-    res.identique = await valeursEnLigneIA('POULET');
-    rechercherTousAliments = async () => ({ deja: [poulet('historique', 232, 62, 6)], suite: [] });
-    res.seulImpossible = await valeursEnLigneIA('poulet');
-    res.totaux = ['pour 400 g au total', '400g en tout', 'total de 1,2 kg', '2 œufs, 120 g de pain'].map(totalAnnonceIA);
-    // Analyse en ligne (site) : 150 + 60 + 50 g vus, « 400 g au total » donné.
+    res.candidats = (await candidatsIA('poulet')).map(e => e.name);
     geminiKey = 'cle-test';
     window.geminiCandidats = async () => [JSON.stringify({ type: 'recette', nom: 'Poulet poêlée', aliments: [
       { name: 'poulet', grams: 150, marge: 5, kcal100: 232, p100: 62, c100: 0, f100: 6 },
       { name: 'courgettes', grams: 60, marge: 5, kcal100: 20, p100: 1, c100: 3, f100: 0.3 },
-      { name: 'poivrons rouges', grams: 50, marge: 5, kcal100: 30, p100: 1, c100: 6, f100: 0.3 }] })];
-    rechercherTousAliments = async q => ({ deja: [], suite: /poulet/.test(q) ? [Object.assign(poulet('base', 121, 26.2, 1.7), { name: 'Poulet, filet, sans peau, cuit' })] : [] });
+      { name: 'poivrons rouges', grams: 50, marge: 5, kcal100: 30, p100: 1, c100: 6, f100: 0.3 },
+      { name: 'sauce maison', grams: 40, marge: 5, kcal100: 90, p100: 2, c100: 8, f100: 5.5 }] })];
+    const consignes = [];
+    geminiTextes = async parts => { consignes.push(parts[0].text); return [JSON.stringify({ choix: [{ aliment: 1, entree: 1 }, { aliment: 2, entree: 0 }] })]; };
     const partages = [];
     enregistrerAlimentDansBase = async it => partages.push(it.name);
     ouvrirModal('ai-modal', true);
     document.getElementById('ai-description').value = 'Poulet et sa poêlée de légumes pour 400 g au total';
     await analyserRepasGemini();
-    res.lignes = detectedBufferGemini.map(a => [a.name, a.grams, a.source || 'estimé']);
+    res.consigne = consignes[0] || '';
+    res.lignes = detectedBufferGemini.map(a => [a.name, a.grams, a.nouveau ? 'créé' : a.source]);
     res.note = document.getElementById('ai-note-marge').textContent;
-    res.sourcePoulet = document.querySelector('#detected-ingredients-list .ia-al small').textContent;
+    res.puces = [...document.querySelectorAll('#detected-ingredients-list .ia-al')[0].querySelectorAll('.ia-autres button')].map(b => b.textContent);
+    // L'autre entrée, choisie d'un toucher : le poulet cuit.
+    document.querySelectorAll('#detected-ingredients-list .ia-al')[0].querySelector('.ia-autres button').click();
+    res.apresToucher = [detectedBufferGemini[0].name, detectedBufferGemini[0].kcal100];
     activeMealId = 'lunch';
     enregistrerRecettePersoDistant = async () => true;
     await creerEtLoguerRecetteGemini();
     res.partages = partages;
     return res;
   });
-  // Pas de « poulet » identique (celui déjà mangé est impossible) : l'entrée la plus proche donne ses valeurs.
-  assert.deepEqual([r.poulet.name, r.poulet.kcal100, r.poulet.p100, r.poulet.source, r.poulet.exact], ['Poulet, filet, sans peau, cuit', 121, 26.2, 'Ta base', false]);
-  // Nom identique : ta base d'abord, puis les aliments partagés.
-  assert.deepEqual([r.identique.kcal100, r.identique.source, r.identique.exact], [121, 'Ta base', true]);
-  assert.equal(r.seulImpossible, null);
-  assert.deepEqual(r.totaux, [400, 400, 1200, 0]);
-  // 260 g vus → 400 g : × 1,54 ; plus de marge ajoutée.
-  assert.deepEqual(r.lignes, [['poulet', 231, 'valeurs Ta base (Poulet, filet, sans peau, cuit)'], ['courgettes', 92, 'estimé'], ['poivrons rouges', 77, 'estimé']]);
+  // Le « poulet » impossible (62 g de protéines pour 232 kcal) n'est jamais proposé ; ta base d'abord.
+  assert.deepEqual(r.candidats, ['Poulet, filet, sans peau, cru', 'Poulet, filet, sans peau, cuit']);
+  // Seuls le poulet et la sauce sont demandés à l'IA (les courgettes ont un nom identique), avec la description.
+  assert.match(r.consigne, /Aliment 1 : poulet \(200 g\)\n  1\) Poulet, filet, sans peau, cru · 112 kcal/);
+  assert.match(r.consigne, /Aliment 2 : sauce maison/);
+  assert.doesNotMatch(r.consigne, /courgettes/);
+  assert.match(r.consigne, /« Poulet et sa poêlée de légumes pour 400 g au total »/);
+  // 300 g vus → 400 g ; poulet : l'entrée 1 choisie par l'IA ; sauce : « aucune » → créée ; poivrons : rien de proche → créés.
+  assert.deepEqual(r.lignes, [['Poulet, filet, sans peau, cru', 200, 'Ta base'], ['Courgettes', 80, 'Ta base'], ['poivrons rouges', 67, 'créé'], ['sauce maison', 53, 'créé']]);
   assert.match(r.note, /ramenés au total que tu as donné/);
-  assert.match(r.sourcePoulet, /^Nouvel alimentvaleurs Ta base/);
-  assert.deepEqual(r.partages, ['poulet', 'courgettes', 'poivrons rouges'], 'les trois aliments sans nom identique sont créés');
+  assert.deepEqual(r.puces, ['Poulet, filet, sans peau, cuit 121 kcal', 'Créer « poulet »']);
+  assert.deepEqual(r.apresToucher, ['Poulet, filet, sans peau, cuit', 121]);
+  assert.deepEqual(r.partages, ['poivrons rouges', 'sauce maison'], 'seuls les aliments créés partent dans ta base');
+}));
+
+
+test("app iPhone : avec Apple Intelligence, le choix de l'entrée passe par le modèle de l'iPhone (réponse guidée), sans réseau vers une IA", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__reponsesNatives['IAApple.etat'] = { appareil: true, vision: false, raison: '' };
+    window.__reponsesNatives['IAApple.analyserRepas'] = async () => ({ json: JSON.stringify({ type: 'aliment', aliments: [{ name: 'riz cuit', grams: 200, marge: 10, kcal100: 130, p100: 2.7, c100: 28, f100: 0.3, x: -1, y: -1 }] }) });
+    const consignes = [];
+    // Le « modèle » choisit l'entrée cuite, quel que soit son rang dans la liste.
+    window.__reponsesNatives['IAApple.choisir'] = async a => {
+      consignes.push(a.consigne);
+      const k = Number((a.consigne.match(/ {2}(\d+)\) Riz blanc, cuit/) || [])[1]);
+      return { json: JSON.stringify({ choix: [{ aliment: 1, entree: k }] }) };
+    };
+    const entree = (name, kcal, p, c, f) => ({ name, source: 'base', nutriments: { 'energy-kcal_100g': kcal, proteins_100g: p, carbohydrates_100g: c, fat_100g: f } });
+    rechercherTousAliments = async () => ({ deja: [], suite: [entree('Riz blanc, cru', 352, 7, 78, 0.6), entree('Riz blanc, cuit', 130, 2.6, 28.6, 0.3)] });
+    chercherOpenFoodFactsNom = async () => [];
+    geminiTextes = async () => { throw new Error('pas d\'IA en ligne'); };
+    etatIAIphoneLu = false;
+    await ouvrirPhoto('lunch');
+    document.getElementById('ai-description').value = '200 g de riz';
+    await analyserRepasGemini();
+    return { consignes: consignes.length, riz: [detectedBufferGemini[0].name, detectedBufferGemini[0].kcal100, detectedBufferGemini[0].source] };
+  });
+  assert.equal(r.consignes, 1);
+  assert.deepEqual(r.riz, ['Riz blanc, cuit', 130, 'Ta base']);
 }));

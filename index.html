@@ -10145,18 +10145,8 @@ function moteurIAActif() {
 }
 const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', gemini: 'IA en ligne' };
 
-/* Les valeurs d'un aliment cherchées par son nom : déjà mangé, base Ciqual,
-   aliments partagés, USDA, puis Open Food Facts (produits de marque). Le
-   premier dont le nom correspond (mêmes mots, à l'ordre et au pluriel près). */
+/* D'où viennent les valeurs d'un aliment, en clair. */
 const SOURCES_VALEURS_IA = { historique: 'Déjà mangé', base: 'Ta base', perso: 'Ta base', partage: 'Aliments partagés', usda: 'USDA', off: 'Open Food Facts' };
-function nomsCorrespondentIA(cherche, trouve) {
-  const mots = n => new Set(cleProcheAliment(n).split(' ').filter(Boolean));
-  const a = mots(cherche), b = mots(trouve);
-  if (!a.size || !b.size) return false;
-  let communs = 0; a.forEach(m => { if (b.has(m)) communs++; });
-  // Tous les mots cherchés retrouvés, et pas noyés dans un nom bien plus long.
-  return communs === a.size && communs / b.size >= 0.5;
-}
 function avecDelaiIA(promesse, ms) {
   return Promise.race([promesse, new Promise(ok => setTimeout(() => ok(null), ms))]);
 }
@@ -10184,36 +10174,39 @@ function valeursCoherentes(kcal, p, c, f) {
   return Math.abs(4 * p + 4 * c + 9 * f - kcal) <= Math.max(40, 0.25 * kcal);
 }
 const nutrimentsCoherents = n => valeursCoherentes(n['energy-kcal_100g'], n['proteins_100g'], n['carbohydrates_100g'], n['fat_100g']);
-/* D'abord TA base, au nom identique (à la casse, aux accents et à la
-   ponctuation près) : ta base d'aliments, tes aliments partagés, ce que tu
-   as déjà mangé. Sans nom identique, l'aliment sera créé : ses valeurs
-   viennent alors de l'entrée la plus proche des tables (tous les mots
-   cherchés), ou d'Open Food Facts. */
-const ORDRE_SOURCES_IA = ['perso', 'base', 'partage', 'historique', 'usda'];
+/* Les entrées possibles pour un aliment reconnu : celles de ta base, de tes
+   aliments partagés, de ce que tu as déjà mangé, d'USDA (puis d'Open Food
+   Facts s'il y en a trop peu), aux valeurs plausibles. Les 8 meilleures :
+   ta base d'abord, puis les noms les plus proches. */
+const ORDRE_SOURCES_IA = ['perso', 'base', 'partage', 'historique', 'usda', 'off'];
 const libelleSourceIA = p => (p.source === 'partage' && p.est_mien ? 'Ta base' : SOURCES_VALEURS_IA[p.source] || 'Ta base') + (p.marque ? ' · ' + p.marque : '');
-async function valeursEnLigneIA(nom) {
-  const r = await avecDelaiIA(rechercherTousAliments(nom).catch(() => null), 6000);
-  const candidats = (r ? r.deja.concat(r.suite) : []).filter(p => nutrimentsCoherents(p.nutriments || {}))
-    .sort((a, b) => ORDRE_SOURCES_IA.indexOf(a.source) - ORDRE_SOURCES_IA.indexOf(b.source));
-  const cle = normaliserRecherche(nom);
-  const motsCherches = cleProcheAliment(nom).split(' ').filter(Boolean);
-  const contientTout = n => { const m = new Set(cleProcheAliment(n).split(' ')); return motsCherches.length > 0 && motsCherches.every(x => m.has(x)); };
-  const valeurs = (p, exact) => {
-    const n = p.nutriments || {};
-    return {
-      name: p.name, kcal100: Math.round(Number(n['energy-kcal_100g'])), p100: round1(n['proteins_100g']) || 0,
-      c100: round1(n['carbohydrates_100g']) || 0, f100: round1(n['fat_100g']) || 0,
-      source: libelleSourceIA(p), enLigne: p.source !== 'historique', exact, dejaEnBase: exact
-    };
+function procheIA(nom, autre) {
+  const a = new Set(cleProcheAliment(nom).split(' ').filter(Boolean)), b = new Set(cleProcheAliment(autre).split(' ').filter(Boolean));
+  if (!a.size || !b.size) return 0;
+  let n = 0; a.forEach(m => { if (b.has(m)) n++; });
+  return n / (a.size + b.size - n);
+}
+function entreeIA(p) {
+  const n = p.nutriments || {};
+  return {
+    name: p.name, kcal100: Math.round(Number(n['energy-kcal_100g'])), p100: round1(n['proteins_100g']) || 0,
+    c100: round1(n['carbohydrates_100g']) || 0, f100: round1(n['fat_100g']) || 0,
+    source: libelleSourceIA(p), enLigne: p.source !== 'historique', dansTaBase: p.source !== 'off'
   };
-  const exact = candidats.find(p => normaliserRecherche(p.name) === cle);
-  if (exact) return valeurs(exact, true);
-  let proche = candidats.find(p => p.source !== 'historique' && contientTout(p.name));
-  if (!proche) {
-    const off = (await avecDelaiIA(chercherOpenFoodFactsNom(nom), 6000) || []).filter(p => nutrimentsCoherents(p.nutriments));
-    proche = off.find(p => nomsCorrespondentIA(nom, p.name + ' ' + p.marque)) || null;
+}
+async function candidatsIA(nom) {
+  const r = await avecDelaiIA(rechercherTousAliments(nom).catch(() => null), 6000);
+  let liste = (r ? r.deja.concat(r.suite) : []).filter(p => p.name && nutrimentsCoherents(p.nutriments || {}) && procheIA(nom, p.name) > 0);
+  if (liste.length < 3) {
+    const off = await avecDelaiIA(chercherOpenFoodFactsNom(nom), 6000) || [];
+    liste = liste.concat(off.filter(p => nutrimentsCoherents(p.nutriments) && procheIA(nom, p.name + ' ' + p.marque) > 0));
   }
-  return proche ? valeurs(proche, false) : null;
+  const vus = new Set();
+  return liste
+    .map((p, i) => ({ p, i, rang: ORDRE_SOURCES_IA.indexOf(p.source), proche: procheIA(nom, p.name) }))
+    .sort((a, b) => (b.proche >= 0.99) - (a.proche >= 0.99) || a.rang - b.rang || b.proche - a.proche || a.i - b.i)
+    .filter(x => { const k = normaliserRecherche(x.p.name); if (vus.has(k)) return false; vus.add(k); return true; })
+    .slice(0, 8).map(x => entreeIA(x.p));
 }
 /* Les noms de tes aliments (ceux que tu manges le plus), donnés à l'IA :
    elle reprend le même nom quand elle reconnaît l'un d'eux. */
@@ -10236,21 +10229,66 @@ function totalAnnonceIA(texte) {
   const g = u === 'kg' ? v * 1000 : v;
   return g >= 20 && g <= 5000 ? g : 0;
 }
-/* Chaque aliment reconnu : ses valeurs trouvées en ligne remplacent
-   l'estimation du modèle ; sinon il reste « à vérifier ». La liste se
-   redessine au fil des réponses. */
-async function completerValeursEnLigne(items, apresChaque) {
-  await Promise.all(items.map(async it => {
-    const v = await valeursEnLigneIA(it.name).catch(() => null);
-    if (v && v.exact) Object.assign(it, { name: v.name, kcal100: v.kcal100, p100: v.p100, c100: v.c100, f100: v.f100, source: v.source, enLigne: v.enLigne !== false, dejaEnBase: true, nouveau: false });
-    else if (v) Object.assign(it, { kcal100: v.kcal100, p100: v.p100, c100: v.c100, f100: v.f100, source: 'valeurs ' + v.source + ' (' + v.name + ')', enLigne: true, dejaEnBase: false, nouveau: true });
-    // Rien de proche : l'estimation de l'IA, si elle tient debout, sert à créer l'aliment.
-    else Object.assign(it, { dejaEnBase: false, nouveau: valeursCoherentes(it.kcal100, it.p100, it.c100, it.f100), source: null });
-    it.cherche = true;
-    if (apresChaque) apresChaque();
-  }));
+/* Le choix parmi les entrées : un nom identique dans ta base est pris
+   tout de suite ; sinon l'IA choisit, d'après ce qu'elle a vu et ce que tu
+   as écrit (cuit ou cru, morceau, marque), le numéro d'une entrée, ou
+   aucune. Elle ne peut pas inventer de valeurs. Aucune : l'aliment est créé
+   avec son estimation, si elle tient debout. Les autres entrées restent
+   proposées sous l'aliment. */
+function consigneChoixIA(items, desc) {
+  const lignes = items.map((it, i) => `Aliment ${i + 1} : ${it.name} (${Math.round(it.grams)} g)\n`
+    + it.propositions.map((e, k) => `  ${k + 1}) ${String(e.name).slice(0, 70)} · ${e.kcal100} kcal, ${e.p100} g prot., ${e.c100} g gluc., ${e.f100} g lip. pour 100 g`).join('\n'));
+  return "Pour chaque aliment reconnu dans un repas, choisis l'entrée de la base qui lui correspond le mieux : "
+    + "le même aliment, dans le même état (cuit ou cru, comme il a été mangé), le même morceau, la même marque si elle est connue. "
+    + "Une entrée crue ne convient pas à un aliment cuit (et inversement) si une meilleure existe. Réponds 0 si aucune ne convient vraiment."
+    + (desc ? ` L'utilisateur a décrit son repas ainsi : « ${desc} ».` : '') + '\n\n' + lignes.join('\n\n');
 }
-
+function appliquerEntreeIA(it, e) {
+  Object.assign(it, { name: e.name, kcal100: e.kcal100, p100: e.p100, c100: e.c100, f100: e.f100, source: e.source, enLigne: e.enLigne,
+    dejaEnBase: e.dansTaBase, nouveau: !e.dansTaBase, choisi: e.name });
+}
+function creerAlimentIA(it) {
+  Object.assign(it, { name: it.nomIA || it.name, kcal100: it.estimeIA.kcal100, p100: it.estimeIA.p100, c100: it.estimeIA.c100, f100: it.estimeIA.f100,
+    source: null, enLigne: false, dejaEnBase: false, choisi: null,
+    nouveau: valeursCoherentes(it.estimeIA.kcal100, it.estimeIA.p100, it.estimeIA.c100, it.estimeIA.f100) });
+}
+async function demanderChoixIA(consigne, moteur) {
+  if (moteur === 'apple') return parseJsonObject((await NATIF.IAApple.choisir({ consigne })).json || '');
+  const t = await geminiTextes([{ text: consigne + '\n\nRéponds UNIQUEMENT avec un objet JSON de la forme {"choix": [{"aliment": 1, "entree": 2}]} (entree 0 si aucune ne convient).' }], 'photo', 1);
+  return parseJsonObject(t[0]);
+}
+async function choisirValeursIA(items, moteur, desc, apresChaque) {
+  items.forEach(it => { it.nomIA = it.name; it.estimeIA = { kcal100: it.kcal100, p100: it.p100, c100: it.c100, f100: it.f100 }; });
+  await Promise.all(items.map(async it => { it.propositions = await candidatsIA(it.name).catch(() => []); }));
+  const aChoisir = [];
+  items.forEach(it => {
+    const identique = it.propositions.find(e => e.dansTaBase && normaliserRecherche(e.name) === normaliserRecherche(it.name));
+    if (identique) appliquerEntreeIA(it, identique);
+    else if (it.propositions.length) aChoisir.push(it);
+    else creerAlimentIA(it);
+  });
+  if (aChoisir.length) {
+    if (apresChaque) apresChaque();
+    let reponse = null;
+    try { reponse = await demanderChoixIA(consigneChoixIA(aChoisir, desc), moteur); } catch (e) {}
+    const choix = reponse && Array.isArray(reponse.choix) ? reponse.choix : [];
+    aChoisir.forEach((it, i) => {
+      const c = choix.find(x => Number(x.aliment) === i + 1);
+      const k = c ? Math.round(Number(c.entree)) : 0;
+      if (k >= 1 && k <= it.propositions.length) appliquerEntreeIA(it, it.propositions[k - 1]);
+      else creerAlimentIA(it);
+    });
+  }
+  items.forEach(it => { it.cherche = true; });
+  if (apresChaque) apresChaque();
+}
+/* Une autre entrée proposée, choisie d'un toucher ; ou retour à la création. */
+function choisirPropositionIA(i, k) {
+  const it = detectedBufferGemini[i];
+  if (!it) return;
+  if (k < 0) creerAlimentIA(it); else if (it.propositions && it.propositions[k]) appliquerEntreeIA(it, it.propositions[k]);
+  renderDetectedRows();
+}
 /* ---------- Réglages (Profil, app iPhone) ---------- */
 async function ouvrirReglagesIA() {
   await majEtatIAIphone();
@@ -10422,12 +10460,12 @@ async function analyserRepasGemini() {
        cherche quand même ses ingrédients dans la base, comme avant. */
     if (reglagesIA().web) {
       const n = detectedBufferGemini.length;
-      document.getElementById('ia-etat-texte').innerHTML = `<b>${n} aliment${n > 1 ? 's' : ''} reconnu${n > 1 ? 's' : ''}</b> · valeurs en ligne…`;
+      document.getElementById('ia-etat-texte').innerHTML = `<b>${n} aliment${n > 1 ? 's' : ''} reconnu${n > 1 ? 's' : ''}</b> · recherche dans ta base…`;
       renderDetectedRows();
-      await completerValeursEnLigne(detectedBufferGemini, renderDetectedRows);
-    } else if (typeDetectionGemini === 'recette') {
-      await completerValeursEnLigne(detectedBufferGemini);
-      detectedBufferGemini.forEach(a => { if (!a.dejaEnBase) a.source = null; });
+      await choisirValeursIA(detectedBufferGemini, moteur, desc, () => {
+        document.getElementById('ia-etat-texte').innerHTML = `<b>${n} aliment${n > 1 ? 's' : ''} reconnu${n > 1 ? 's' : ''}</b> · choix des entrées…`;
+        renderDetectedRows();
+      });
     }
     detectedBufferGemini.forEach(a => { a.cherche = true; });
     etatFenetreIA('resultat');
@@ -10490,13 +10528,17 @@ function renderDetectedRows() {
   const globe = '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
   document.getElementById('detected-ingredients-list').innerHTML = detectedBufferGemini.map((a, i) => {
     const detail = a.marge ? `${a.calcul ? a.calcul + ' → ' : ''}${a.estime} g · +${a.marge} %${a.nbEstimations > 1 ? ' · médiane de ' + a.nbEstimations : ''}` : '';
-    const source = a.nouveau ? `<span class="ia-nouveau">Nouvel aliment</span><span class="ia-src">${a.source ? globe + escapeHtml(a.source) : 'estimé par l’IA'}</span>`
+    const source = a.nouveau ? `<span class="ia-nouveau">Nouvel aliment</span><span class="ia-src">${a.source ? globe + escapeHtml(a.source) : 'valeurs estimées par l’IA'}</span>`
       : a.source ? `<span class="ia-src">${a.enLigne === false ? '' : globe}${escapeHtml(a.source)}</span>`
       : a.cherche ? '<span class="ia-verif">À vérifier · estimé</span>' : '<span class="ia-cherche">recherche…</span>';
+    const autres = a.cherche && a.propositions ? a.propositions.map((e, k) => [e, k]).filter(([e]) => e.name !== a.choisi).slice(0, 3) : [];
+    const puces = autres.length || (a.cherche && a.choisi) ? `<span class="ia-autres">${autres.map(([e, k]) =>
+        `<button type="button" onclick="choisirPropositionIA(${i}, ${k})">${escapeHtml(e.name)} <em>${e.kcal100} kcal</em></button>`).join('')}${a.choisi && a.nomIA
+        ? `<button type="button" onclick="choisirPropositionIA(${i}, -1)">Créer « ${escapeHtml(a.nomIA)} »</button>` : ''}</span>` : '';
     return `<div class="detected-row ia-al" data-i="${i}">
       <span class="ia-al-txt"><b>${escapeHtml(a.name)}</b><small class="ai-marge">${source}${detail ? '<span class="ia-detail">' + detail + '</span>' : ''}</small></span>
       <span class="ia-qte"><button type="button" onclick="pasQuantiteIA(${i}, -1)" aria-label="Moins">−</button><input type="number" inputmode="numeric" value="${Math.round(a.grams)}" aria-label="Quantité de ${escapeHtml(a.name)}, en grammes" onchange="reglerQuantiteIA(${i}, this.value)"><span aria-hidden="true">g</span><button type="button" onclick="pasQuantiteIA(${i}, 1)" aria-label="Plus">+</button></span>
-      <span class="ia-kc">${nombreFr(a.kcal100 * a.grams / 100, 0)}</span>
+      <span class="ia-kc">${nombreFr(a.kcal100 * a.grams / 100, 0)}</span>${puces}
     </div>`;
   }).join('');
   document.getElementById('ai-note-marge').textContent = detectedBufferGemini.some(a => a.ramene)
