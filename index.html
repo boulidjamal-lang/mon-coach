@@ -9376,9 +9376,29 @@ function supprimerAliment(mealId, index) {
    la caméra impossible à éteindre. On attend, et on protège des appels croisés. */
 let scannerEnDemarrage = false;
 
+/* La bibliothèque du scanner n'a pas pu se charger avec la page (réseau,
+   CDN en panne, ancienne copie refusée) : on la redemande, au besoin à un
+   second CDN, avec la même empreinte. */
+const SOURCES_SCANNER = ['https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js', 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'];
+const EMPREINTE_SCANNER = 'sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+';
+async function chargerBibliothequeScanner() {
+  for (const src of SOURCES_SCANNER) {
+    if (typeof Html5Qrcode !== 'undefined') return true;
+    await new Promise(ok => {
+      const s = document.createElement('script');
+      s.src = src; s.integrity = EMPREINTE_SCANNER; s.crossOrigin = 'anonymous';
+      s.onload = s.onerror = () => ok();
+      document.head.appendChild(s);
+    });
+  }
+  return typeof Html5Qrcode !== 'undefined';
+}
 async function startScanner() {
   if (NATIF) { await scannerNatif(); return; }
-  if (typeof Html5Qrcode === 'undefined') { alert('Scanner indisponible.'); return; }
+  if (typeof Html5Qrcode === 'undefined' && !(await chargerBibliothequeScanner())) {
+    alert("Le scanner n'a pas pu se charger (réseau). Saisis le code à la main, ou réessaie dans un instant.");
+    return;
+  }
   if (scannerEnDemarrage) return;
   scannerEnDemarrage = true;
   try {

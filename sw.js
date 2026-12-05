@@ -7,7 +7,10 @@
      arrière-plan (le réseau d'abord quand l'appli se met à jour).
    - Bibliothèques et polices des CDN (versions figées) : cache d'abord.
    - Tout le reste (Supabase, OpenFoodFacts, IA…) passe sans être gardé. */
-const CACHE = 'anqaa-v1';
+// v2 : les copies « opaques » des bibliothèques gardées avant le contrôle
+// d'intégrité (9 nov. 2026) sont jetées ; Safari les refusait, et le scanner
+// ne se chargeait plus (« Scanner indisponible »).
+const CACHE = 'anqaa-v2';
 const ATTENTE_RESEAU_MS = 3000;
 const BASE = new URL('./', self.location).href;
 const A_PRECHARGER = [BASE, BASE + 'index.html', BASE + 'assets/styles.css', BASE + 'assets/donnees.js', BASE + 'assets/recettes.js'];
@@ -60,12 +63,15 @@ async function cacheEtMiseAJour(req) {
   return enCache || (await frais) || Response.error();
 }
 
+/* Une bibliothèque chargée avec son empreinte (crossorigin) ne peut pas être
+   servie par une copie opaque : le navigateur la refuse. On ne garde donc
+   que des réponses lisibles, et une copie opaque est redemandée. */
 async function cacheDabord(req) {
   const cache = await caches.open(CACHE);
   const enCache = await cache.match(req);
-  if (enCache) return enCache;
+  if (enCache && enCache.type !== 'opaque') return enCache;
   const res = await fetch(req);
-  if (gardable(req, res)) cache.put(req, res.clone());
+  if (res && res.ok && res.type !== 'opaque' && !req.headers.has('range')) cache.put(req, res.clone());
   return res;
 }
 

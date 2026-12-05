@@ -8881,3 +8881,24 @@ test("app iPhone : réglages de l'IA (Apple Intelligence ou IA en ligne, valeurs
   assert.equal(r.web, false);
   assert.equal(r.ligne, 'Apple Intelligence');
 }));
+
+test("scanner du site : une copie opaque gardée n'est plus servie ; la bibliothèque absente est redemandée avant d'abandonner", () => avecAppli({}, async ({ page }) => {
+  const sw = fs.readFileSync(path.join(RACINE, 'sw.js'), 'utf8');
+  assert.match(sw, /const CACHE = 'anqaa-v2';/);
+  assert.match(sw, /if \(enCache && enCache\.type !== 'opaque'\) return enCache;/);
+  const r = await page.evaluate(async () => {
+    const res = { alertes: [], demarre: [] };
+    window.alert = m => res.alertes.push(m);
+    delete window.Html5Qrcode;
+    chargerBibliothequeScanner = async () => false;
+    await startScanner();
+    chargerBibliothequeScanner = async () => {
+      window.Html5Qrcode = class { constructor(id) { res.demarre.push(id); } start() { return Promise.resolve(); } stop() { return Promise.resolve(); } clear() {} getState() { return 2; } };
+      return true;
+    };
+    await startScanner();
+    return res;
+  });
+  assert.deepEqual(r.alertes, ["Le scanner n'a pas pu se charger (réseau). Saisis le code à la main, ou réessaie dans un instant."]);
+  assert.deepEqual(r.demarre, ['reader']);
+}));
