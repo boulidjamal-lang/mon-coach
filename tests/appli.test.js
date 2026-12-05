@@ -8873,7 +8873,7 @@ test("app iPhone : réglages de l'IA (Apple Intelligence ou IA en ligne, valeurs
     res.ligne = document.getElementById('ia-ligne-etat').textContent;
     return res;
   });
-  assert.deepEqual(r.cartes, [['Apple Intelligence', 'true', 'Prête · texte'], ['IA locale', 'false', 'À télécharger · 1,8 Go'], ['IA en ligne', 'false', 'Internet nécessaire']]);
+  assert.deepEqual(r.cartes, [['Apple Intelligence', 'true', 'Prête · texte'], ['IA locale', 'false', 'À télécharger · 3,6 Go'], ['IA en ligne', 'false', 'Internet nécessaire']]);
   assert.match(r.note, /la photo arrive avec iOS 27/);
   assert.deepEqual(r.interrupteurs, [true, true]);
   assert.equal(r.coach, 'Bravo, continue.');
@@ -8983,7 +8983,7 @@ test("app iPhone : avec Apple Intelligence, le choix de l'entrée passe par le m
   assert.deepEqual(r.riz, ['Riz blanc, cuit', 130, 'Ta base']);
 }));
 
-test("app iPhone : IA locale (Qwen3) — téléchargement avec sa progression dans Profil, puis analyse, choix des entrées et coach sur l'iPhone quand Apple Intelligence manque", () => avecAppli({ natif: true }, async ({ page }) => {
+test("app iPhone : IA locale (Gemma 4) — téléchargement avec sa progression dans Profil, puis analyse, choix des entrées et coach sur l'iPhone quand Apple Intelligence manque", () => avecAppli({ natif: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const res = {};
     let telecharge = false, ecoute = null;
@@ -8993,12 +8993,13 @@ test("app iPhone : IA locale (Qwen3) — téléchargement avec sa progression da
     let finir;
     window.__reponsesNatives['IALocale.telecharger'] = () => new Promise(ok => { finir = ok; });
     const consignes = [];
-    window.__reponsesNatives['IALocale.analyser'] = async a => {
-      consignes.push([a.prompt.slice(0, 40), a.image.length > 100, a.maxTokens]);
-      if (/^Pour chaque aliment reconnu/.test(a.prompt)) return { texte: '{"choix": [{"aliment": 1, "entree": 1}]}' };
-      if (/Analyse ma journée/.test(a.prompt)) return { texte: 'Belle journée.' };
-      return { texte: 'Voici : ' + JSON.stringify({ type: 'aliment', aliments: [{ name: 'riz cuit', grams: 200, marge: 10, kcal100: 130, p100: 2.7, c100: 28, f100: 0.3 }] }) };
+    window.__reponsesNatives['IALocale.analyserJSON'] = async a => {
+      const schema = JSON.parse(a.schema);
+      consignes.push([a.prompt.slice(0, 40), a.image.length > 100, a.maxTokens, Object.keys(schema.properties).join(',')]);
+      if (schema.properties.choix) return { json: '{"choix": [{"aliment": 1, "entree": 1}]}' };
+      return { json: JSON.stringify({ type: 'aliment', nom: '', aliments: [{ name: 'riz cuit', grams: 200, kcal100: 130, p100: 2.7, c100: 28, f100: 0.3 }] }) };
     };
+    window.__reponsesNatives['IALocale.analyser'] = async a => { consignes.push([a.prompt.slice(0, 40), a.image.length > 100, a.maxTokens, 'texte']); return { texte: 'Belle journée.' }; };
     rechercherTousAliments = async () => ({ deja: [], suite: [{ name: 'Riz blanc, cuit', source: 'base', nutriments: { 'energy-kcal_100g': 130, proteins_100g: 2.6, carbohydrates_100g: 28.6, fat_100g: 0.3 } }] });
     chercherOpenFoodFactsNom = async () => [];
     await ouvrirReglagesIA();
@@ -9023,33 +9024,34 @@ test("app iPhone : IA locale (Qwen3) — téléchargement avec sa progression da
     res.moteur = document.getElementById('ia-moteur').textContent;
     res.riz = [detectedBufferGemini[0].name, detectedBufferGemini[0].source];
     res.coach = await geminiGenerate([{ text: 'Analyse ma journée' }], 'journee');
-    res.consignes = consignes.map(c => [c[0].slice(0, 20), c[1], c[2]]);
+    res.consignes = consignes.map(c => [c[0].slice(0, 20), c[1], c[2], c[3]]);
     return res;
   });
-  assert.deepEqual(r.avant, [['Apple Intelligence', true, "Cet iPhone n'a pas Apple Intelligence"], ['IA locale', true, 'À télécharger · 1,8 Go'], ['IA en ligne', false, 'Internet nécessaire']]);
-  assert.equal(r.bouton, "Télécharger l'IA locale · 1,8 Go");
+  assert.deepEqual(r.avant, [['Apple Intelligence', true, "Cet iPhone n'a pas Apple Intelligence"], ['IA locale', true, 'À télécharger · 3,6 Go'], ['IA en ligne', false, 'Internet nécessaire']]);
+  assert.equal(r.bouton, "Télécharger l'IA locale · 3,6 Go");
   assert.equal(r.moteurAvant, 'gemini');
   assert.equal(r.pendant, 'Téléchargement · 42 %');
   assert.deepEqual(r.apres[1], ['IA locale', false, 'Prête · photo et texte']);
-  assert.deepEqual(r.moteurApres, ['locale', 'locale', 'IA locale · Qwen3']);
+  assert.deepEqual(r.moteurApres, ['locale', 'locale', 'IA locale · Gemma 4']);
   assert.equal(r.supprimer, true);
-  assert.equal(r.moteur, 'IA locale · Qwen3');
+  assert.equal(r.moteur, 'IA locale · Gemma 4');
   assert.deepEqual(r.riz, ['Riz blanc, cuit', 'Ta base']);
-  assert.deepEqual(r.consignes, [["Aucune photo n'est f", false, 1500], ['Pour chaque aliment ', false, 400], ['Analyse ma journée', false, 700]]);
+  // Analyse et choix : réponses au format imposé (schéma JSON) ; coach : texte libre.
+  assert.deepEqual(r.consignes, [["Aucune photo n'est f", false, 900, 'type,nom,aliments'], ['Pour chaque aliment ', false, 300, 'choix'], ['Analyse ma journée', false, 700, 'texte']]);
 }));
 
-test("IA locale, cas réel : « 10 × 150 g » de poulet n'est pas cru, une estimation sans calories n'est pas créée, et ta base est trouvée même quand la recherche complète traîne", () => avecAppli({ natif: true }, async ({ page }) => {
+test("IA locale, cas réel : consigne courte, une estimation sans calories n'est pas créée, une estimation plausible l'est, et ta base est trouvée même quand la recherche complète traîne", () => avecAppli({ natif: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     window.__reponsesNatives['IAApple.etat'] = { appareil: false };
     window.__reponsesNatives['IALocale.etat'] = { compatible: true, telecharge: true };
     const prompts = [];
-    window.__reponsesNatives['IALocale.analyser'] = async a => {
+    window.__reponsesNatives['IALocale.analyserJSON'] = async a => {
       prompts.push(a.prompt);
-      if (/^Pour chaque aliment reconnu/.test(a.prompt)) return { texte: '{"choix": [{"aliment": 1, "entree": 1}]}' };
-      return { texte: JSON.stringify({ type: 'recette', nom: 'riz aux morceaux de poulet', aliments: [
-        { name: 'riz', unites: 1, poids_unite: 150, grams: 150 },
-        { name: 'poulet', unites: 10, poids_unite: 150, grams: 200 },
-        { name: 'brocoli', unites: 4, poids_unite: 150 }] }) };
+      if (JSON.parse(a.schema).properties.choix) return { json: '{"choix": [{"aliment": 1, "entree": 1}]}' };
+      return { json: JSON.stringify({ type: 'recette', nom: 'riz aux morceaux de poulet', aliments: [
+        { name: 'riz', grams: 150, kcal100: 130, p100: 2.7, c100: 28, f100: 0.3 },
+        { name: 'poulet', grams: 200, kcal100: 0, p100: 0, c100: 0, f100: 0 },
+        { name: 'brocoli', grams: 90, kcal100: 35, p100: 2.8, c100: 4, f100: 0.4 }] }) };
     };
     // La recherche complète ne répond pas (USDA lente) ; ta base, elle, répond.
     rechercherTousAliments = () => new Promise(() => {});
@@ -9066,6 +9068,6 @@ test("IA locale, cas réel : « 10 × 150 g » de poulet n'est pas cru, une esti
     };
   });
   assert.equal(r.consigne, true, "l'IA locale a la consigne courte, sans volumes ni densités");
-  // Riz : trouvé dans ta base (choisi par l'IA) ; poulet : 10 × 150 g refusé → 200 g donnés ; brocoli : 4 × 150 g = 600 g accepté mais sans calories → à vérifier, pas créé.
-  assert.deepEqual(r.lignes, [['Riz blanc, cuit', 150, 'Ta base'], ['poulet', 200, 'à vérifier'], ['brocoli', 600, 'à vérifier']]);
+  // Riz : trouvé dans ta base (choisi par l'IA) ; poulet : sans calories → à vérifier, pas créé ; brocoli : estimation plausible → créé.
+  assert.deepEqual(r.lignes, [['Riz blanc, cuit', 150, 'Ta base'], ['poulet', 200, 'à vérifier'], ['brocoli', 90, 'créé']]);
 }));

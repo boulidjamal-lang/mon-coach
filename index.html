@@ -10126,7 +10126,7 @@ function margeIA(v) {
    sauf, si on le veut, le NOM des aliments reconnus, pour aller chercher
    leurs vraies valeurs (base Ciqual, aliments partagés, USDA, Open Food
    Facts) au lieu de garder l'estimation du modèle. Sur un iPhone sans
-   Apple Intelligence : l'IA locale (Qwen3-VL 2B, téléchargée une fois, puis
+   Apple Intelligence : l'IA locale (Gemma 4 E2B, téléchargée une fois, puis
    sans réseau). Sur le site, l'IA en ligne (Gemini) reste.
    ===================================================================== */
 var IA_REGLAGES_LS = 'askesis-ia-reglages';
@@ -10161,13 +10161,36 @@ function moteurIAActif() {
   if (appleIntelligencePrete()) return 'apple';
   return iaLocalePrete() ? 'locale' : 'gemini';
 }
-const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', locale: 'IA locale · Qwen3', gemini: 'IA en ligne' };
+const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', locale: 'IA locale · Gemma 4', gemini: 'IA en ligne' };
 /* Une réponse de l'IA locale (texte, avec ou sans photo). */
+/* Une réponse de l'IA locale à la forme imposée par un schéma JSON : jamais
+   de texte autour, jamais de réponse coupée au milieu d'un objet. */
+async function iaLocaleJSON(prompt, schema, image, maxTokens) {
+  const r = await NATIF.IALocale.analyserJSON({ prompt, schema: JSON.stringify(schema), image: image || '', maxTokens: maxTokens || 900 });
+  return parseJsonObject(r && r.json || '');
+}
+const NOMBRE_IA = (min, max) => ({ type: 'number', minimum: min, maximum: max });
+const SCHEMA_REPAS_IA = {
+  type: 'object', required: ['type', 'nom', 'aliments'],
+  properties: {
+    type: { type: 'string', enum: ['aliment', 'recette'] },
+    nom: { type: 'string', maxLength: 80 },
+    aliments: { type: 'array', minItems: 1, maxItems: 12, items: {
+      type: 'object', required: ['name', 'grams', 'kcal100', 'p100', 'c100', 'f100'],
+      properties: { name: { type: 'string', maxLength: 60 }, grams: { type: 'integer', minimum: 1, maximum: 1500 },
+        kcal100: NOMBRE_IA(0, 900), p100: NOMBRE_IA(0, 100), c100: NOMBRE_IA(0, 100), f100: NOMBRE_IA(0, 100) } } }
+  }
+};
+const SCHEMA_CHOIX_IA = {
+  type: 'object', required: ['choix'],
+  properties: { choix: { type: 'array', items: { type: 'object', required: ['aliment', 'entree'],
+    properties: { aliment: { type: 'integer', minimum: 1, maximum: 30 }, entree: { type: 'integer', minimum: 0, maximum: 20 } } } } }
+};
 async function iaLocaleTexte(prompt, image, maxTokens) {
   const r = await NATIF.IALocale.analyser({ prompt, image: image || '', maxTokens: maxTokens || 1200 });
   return r && r.texte || '';
 }
-/* Le modèle de l'IA locale : 1,8 Go, téléchargé une fois (Wi-Fi conseillé). */
+/* Le modèle de l'IA locale : 3,6 Go, téléchargé une fois (Wi-Fi conseillé). */
 var ecouteProgressionIA = false;
 async function telechargerIALocale() {
   if (!NATIF || !NATIF.IALocale) return;
@@ -10189,7 +10212,7 @@ async function telechargerIALocale() {
   majLigneIA();
 }
 async function supprimerIALocale() {
-  if (!(await confirmer("Supprimer l'IA locale de cet iPhone ? Ses 1,8 Go sont libérés ; tu pourras la retélécharger.", { ok: 'Supprimer', annuler: 'Garder' }))) return;
+  if (!(await confirmer("Supprimer l'IA locale de cet iPhone ? Ses 3,6 Go sont libérés ; tu pourras la retélécharger.", { ok: 'Supprimer', annuler: 'Garder' }))) return;
   try { await NATIF.IALocale.supprimer(); } catch (e) {}
   if (reglagesIA().moteur === 'locale') changerReglageIA('moteur', 'apple');
   await majEtatIAIphone();
@@ -10324,7 +10347,7 @@ function creerAlimentIA(it) {
 async function demanderChoixIA(consigne, moteur) {
   if (moteur === 'apple') return parseJsonObject((await NATIF.IAApple.choisir({ consigne })).json || '');
   const format = '\n\nRéponds UNIQUEMENT avec un objet JSON de la forme {"choix": [{"aliment": 1, "entree": 2}]} (entree 0 si aucune ne convient).';
-  if (moteur === 'locale') return parseJsonObject(await iaLocaleTexte(consigne + format, '', 400));
+  if (moteur === 'locale') return iaLocaleJSON(consigne, SCHEMA_CHOIX_IA, '', 300);
   const t = await geminiTextes([{ text: consigne + format }], 'photo', 1);
   return parseJsonObject(t[0]);
 }
@@ -10378,14 +10401,14 @@ function dessinerReglagesIA() {
       <input type="checkbox" class="interrupteur" role="switch" ${r[cle] ? 'checked' : ''} onchange="changerReglageIA('${cle}', this.checked)"></label>`;
   // L'IA locale : un modèle libre à télécharger une fois, pour les iPhone sans Apple Intelligence.
   const loc = etatIALocale || {}, locPrete = iaLocalePrete(), actif = moteurIAActif();
-  const carteLocale = NATIF && NATIF.IALocale ? carte('locale', 'IA locale', 'Qwen3, sur l’iPhone, sans réseau. Pour les iPhone sans Apple Intelligence.',
+  const carteLocale = NATIF && NATIF.IALocale ? carte('locale', 'IA locale', 'Gemma 4, sur l’iPhone, sans réseau. Pour les iPhone sans Apple Intelligence.',
     locPrete ? '<span class="ia-pastille ok">Prête · photo et texte</span>'
-      : `<span class="ia-pastille">${escapeHtml(loc.compatible === false ? (loc.raison || 'Mémoire insuffisante') : loc.enCours ? 'Téléchargement…' : 'À télécharger · 1,8 Go')}</span>`,
+      : `<span class="ia-pastille">${escapeHtml(loc.compatible === false ? (loc.raison || 'Mémoire insuffisante') : loc.enCours ? 'Téléchargement…' : 'À télécharger · 3,6 Go')}</span>`,
     actif === 'locale', locPrete) : '';
   const telechargement = !(NATIF && NATIF.IALocale) || loc.compatible === false ? ''
     : loc.enCours ? `<div class="ia-telech" id="ia-telechargement"><span class="ia-telech-txt">Téléchargement · ${Math.round((loc.progression || 0) * 100)} %</span><span class="ia-piste"><i style="width:${Math.round((loc.progression || 0) * 100)}%"></i></span><small>Garde l'appli ouverte ; Wi-Fi conseillé.</small></div>`
-    : locPrete ? `<button type="button" class="ia-lien" onclick="supprimerIALocale()">Supprimer l'IA locale (1,8 Go)</button>`
-    : `<div class="ia-telech"><button type="button" class="btn btn-secondaire" onclick="telechargerIALocale()">Télécharger l'IA locale · 1,8 Go</button>`
+    : locPrete ? `<button type="button" class="ia-lien" onclick="supprimerIALocale()">Supprimer l'IA locale (3,6 Go)</button>`
+    : `<div class="ia-telech"><button type="button" class="btn btn-secondaire" onclick="telechargerIALocale()">Télécharger l'IA locale · 3,6 Go</button>`
       + `<small>${loc.erreur ? escapeHtml(loc.erreur) + ' ' : ''}Une fois, en Wi-Fi de préférence. Ensuite, elle marche sans réseau.</small></div>`;
   zone.innerHTML = `
     <div class="ia-sec">Moteur</div>
@@ -10502,7 +10525,8 @@ async function analyserRepasGemini() {
         + PROMPT_JSON_IA_LOCALE
         + (connus.length ? " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.' : '');
       const image = file ? await photoPourIA(file) : null;
-      data = combinerEstimationsIA([parseJsonObject(await iaLocaleTexte(prompt, image ? image.data : '', 1500))]);
+      // Réponse au format imposé : un objet conforme au schéma, à coup sûr.
+      data = combinerEstimationsIA([await iaLocaleJSON(prompt, SCHEMA_REPAS_IA, image ? image.data : '', 900)]);
     } else if (moteur === 'apple') {
       const image = avecPhoto ? await photoPourIA(file) : null;
       const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '', connus: nomsConnusIA(80).join(' ; ') });
