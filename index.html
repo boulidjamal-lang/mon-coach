@@ -10148,7 +10148,7 @@ const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', gemini: 'IA en ligne' };
 /* Les valeurs d'un aliment cherchées par son nom : déjà mangé, base Ciqual,
    aliments partagés, USDA, puis Open Food Facts (produits de marque). Le
    premier dont le nom correspond (mêmes mots, à l'ordre et au pluriel près). */
-const SOURCES_VALEURS_IA = { historique: 'Déjà mangé', base: 'Ciqual', perso: 'Base Askēsis', partage: 'Aliments partagés', usda: 'USDA', off: 'Open Food Facts' };
+const SOURCES_VALEURS_IA = { historique: 'Déjà mangé', base: 'Ta base', perso: 'Ta base', partage: 'Aliments partagés', usda: 'USDA', off: 'Open Food Facts' };
 function nomsCorrespondentIA(cherche, trouve) {
   const mots = n => new Set(cleProcheAliment(n).split(' ').filter(Boolean));
   const a = mots(cherche), b = mots(trouve);
@@ -10173,25 +10173,68 @@ async function chercherOpenFoodFactsNom(nom) {
     })).filter(p => p.name && Number(p.nutriments['energy-kcal_100g']) > 0);
   } catch (e) { return []; }
 }
+/* Des valeurs pour 100 g qui tiennent debout : pas plus de 100 g de
+   nutriments, et des calories qui collent aux macros (4 / 4 / 9 kcal par
+   gramme, à 25 % près : fibres, alcool, arrondis). Écarte par exemple un
+   « poulet » estimé par l'IA à 62 g de protéines pour 232 kcal. */
+function valeursCoherentes(kcal, p, c, f) {
+  [kcal, p, c, f] = [kcal, p, c, f].map(Number);
+  if (![kcal, p, c, f].every(v => Number.isFinite(v) && v >= 0)) return false;
+  if (kcal > 900 || p + c + f > 100.5) return false;
+  return Math.abs(4 * p + 4 * c + 9 * f - kcal) <= Math.max(40, 0.25 * kcal);
+}
+const nutrimentsCoherents = n => valeursCoherentes(n['energy-kcal_100g'], n['proteins_100g'], n['carbohydrates_100g'], n['fat_100g']);
+/* D'abord TA base, au nom identique (à la casse, aux accents et à la
+   ponctuation près) : ta base d'aliments, tes aliments partagés, ce que tu
+   as déjà mangé. Sans nom identique, l'aliment sera créé : ses valeurs
+   viennent alors de l'entrée la plus proche des tables (tous les mots
+   cherchés), ou d'Open Food Facts. */
+const ORDRE_SOURCES_IA = ['perso', 'base', 'partage', 'historique', 'usda'];
+const libelleSourceIA = p => (p.source === 'partage' && p.est_mien ? 'Ta base' : SOURCES_VALEURS_IA[p.source] || 'Ta base') + (p.marque ? ' · ' + p.marque : '');
 async function valeursEnLigneIA(nom) {
   const r = await avecDelaiIA(rechercherTousAliments(nom).catch(() => null), 6000);
-  const candidats = r ? r.deja.concat(r.suite) : [];
-  let trouve = candidats.find(p => normaliserRecherche(p.name) === normaliserRecherche(nom))
-    || candidats.find(p => nomsCorrespondentIA(nom, p.name));
-  if (!trouve) {
-    const off = await avecDelaiIA(chercherOpenFoodFactsNom(nom), 6000) || [];
-    trouve = off.find(p => nomsCorrespondentIA(nom, p.name + ' ' + p.marque)) || null;
-  }
-  if (!trouve) return null;
-  const n = trouve.nutriments || {};
-  const kcal = Number(n['energy-kcal_100g']);
-  if (!(kcal >= 0)) return null;
-  return {
-    name: trouve.name, kcal100: Math.round(kcal), p100: round1(n['proteins_100g']) || 0,
-    c100: round1(n['carbohydrates_100g']) || 0, f100: round1(n['fat_100g']) || 0,
-    source: (SOURCES_VALEURS_IA[trouve.source] || 'Ciqual') + (trouve.marque ? ' · ' + trouve.marque : ''),
-    dejaEnBase: trouve.source !== 'off'
+  const candidats = (r ? r.deja.concat(r.suite) : []).filter(p => nutrimentsCoherents(p.nutriments || {}))
+    .sort((a, b) => ORDRE_SOURCES_IA.indexOf(a.source) - ORDRE_SOURCES_IA.indexOf(b.source));
+  const cle = normaliserRecherche(nom);
+  const motsCherches = cleProcheAliment(nom).split(' ').filter(Boolean);
+  const contientTout = n => { const m = new Set(cleProcheAliment(n).split(' ')); return motsCherches.length > 0 && motsCherches.every(x => m.has(x)); };
+  const valeurs = (p, exact) => {
+    const n = p.nutriments || {};
+    return {
+      name: p.name, kcal100: Math.round(Number(n['energy-kcal_100g'])), p100: round1(n['proteins_100g']) || 0,
+      c100: round1(n['carbohydrates_100g']) || 0, f100: round1(n['fat_100g']) || 0,
+      source: libelleSourceIA(p), enLigne: p.source !== 'historique', exact, dejaEnBase: exact
+    };
   };
+  const exact = candidats.find(p => normaliserRecherche(p.name) === cle);
+  if (exact) return valeurs(exact, true);
+  let proche = candidats.find(p => p.source !== 'historique' && contientTout(p.name));
+  if (!proche) {
+    const off = (await avecDelaiIA(chercherOpenFoodFactsNom(nom), 6000) || []).filter(p => nutrimentsCoherents(p.nutriments));
+    proche = off.find(p => nomsCorrespondentIA(nom, p.name + ' ' + p.marque)) || null;
+  }
+  return proche ? valeurs(proche, false) : null;
+}
+/* Les noms de tes aliments (ceux que tu manges le plus), donnés à l'IA :
+   elle reprend le même nom quand elle reconnaît l'un d'eux. */
+function nomsConnusIA(max) {
+  const vus = new Set(), noms = [];
+  for (const e of historique()) {
+    const n = String(e.nom || '').trim(), k = normaliserRecherche(n);
+    if (!n || vus.has(k)) continue;
+    vus.add(k); noms.push(n);
+    if (noms.length >= (max || 80)) break;
+  }
+  return noms;
+}
+/* « 400 g au total », « 400 g en tout » : les poids estimés sont ramenés à
+   ce total, dans les mêmes proportions. */
+function totalAnnonceIA(texte) {
+  const m = String(texte || '').replace(',', '.').match(/(\d+(?:\.\d+)?)\s*(kg|g)\b[^.;]{0,20}?\b(au total|en tout|total)\b|\btotal(?:e)?\s*(?:de\s*)?(\d+(?:\.\d+)?)\s*(kg|g)\b/i);
+  if (!m) return 0;
+  const v = Number(m[1] || m[4]), u = (m[2] || m[5]).toLowerCase();
+  const g = u === 'kg' ? v * 1000 : v;
+  return g >= 20 && g <= 5000 ? g : 0;
 }
 /* Chaque aliment reconnu : ses valeurs trouvées en ligne remplacent
    l'estimation du modèle ; sinon il reste « à vérifier ». La liste se
@@ -10199,8 +10242,10 @@ async function valeursEnLigneIA(nom) {
 async function completerValeursEnLigne(items, apresChaque) {
   await Promise.all(items.map(async it => {
     const v = await valeursEnLigneIA(it.name).catch(() => null);
-    if (v) Object.assign(it, { kcal100: v.kcal100, p100: v.p100, c100: v.c100, f100: v.f100, source: v.source, dejaEnBase: v.dejaEnBase, nomTrouve: v.name });
-    else it.dejaEnBase = false;
+    if (v && v.exact) Object.assign(it, { name: v.name, kcal100: v.kcal100, p100: v.p100, c100: v.c100, f100: v.f100, source: v.source, enLigne: v.enLigne !== false, dejaEnBase: true, nouveau: false });
+    else if (v) Object.assign(it, { kcal100: v.kcal100, p100: v.p100, c100: v.c100, f100: v.f100, source: 'valeurs ' + v.source + ' (' + v.name + ')', enLigne: true, dejaEnBase: false, nouveau: true });
+    // Rien de proche : l'estimation de l'IA, si elle tient debout, sert à créer l'aliment.
+    else Object.assign(it, { dejaEnBase: false, nouveau: valeursCoherentes(it.kcal100, it.p100, it.c100, it.f100), source: null });
     it.cherche = true;
     if (apresChaque) apresChaque();
   }));
@@ -10326,7 +10371,7 @@ async function analyserRepasGemini() {
     let data;
     if (moteur === 'apple') {
       const image = avecPhoto ? await photoPourIA(file) : null;
-      const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '' });
+      const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '', connus: nomsConnusIA(80).join(' ; ') });
       data = combinerEstimationsIA([parseJsonObject(r && r.json || '')]);
     } else {
       let prompt;
@@ -10338,6 +10383,8 @@ async function analyserRepasGemini() {
         // Pas de photo : l'IA n'a que la description pour estimer les aliments.
         prompt = "Aucune photo n'est fournie. Voici uniquement la description par l'utilisateur de ce qu'il/elle a mangé : \"" + desc.replace(/"/g, "'") + "\". A partir de cette seule description, estime les aliments et leurs quantités probables. " + PROMPT_JSON_ALIMENTS;
       }
+      const connus = nomsConnusIA(80);
+      if (connus.length) prompt += " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.';
       const parts = [{ text: prompt }];
       if (file) parts.push({ inline_data: await photoPourIA(file) });
       // Trois estimations en une seule demande ; on garde la médiane de chaque poids.
@@ -10362,6 +10409,12 @@ async function analyserRepasGemini() {
         x: avecPhoto ? pos(a.x) : -1, y: avecPhoto ? pos(a.y) : -1, source: null, cherche: false
       };
     });
+    const total = totalAnnonceIA(desc), somme = detectedBufferGemini.reduce((t, a) => t + a.estime, 0);
+    if (total && somme > 0 && Math.abs(total - somme) > 5) {
+      const k = total / somme;
+      // Le poids est donné par l'utilisateur : plus de marge à ajouter.
+      detectedBufferGemini.forEach(a => { a.estime = Math.round(a.estime * k); a.grams = a.estime; a.marge = 0; a.calcul = ''; a.ramene = true; });
+    }
     dessinerReperesIA();
 
     /* Les vraies valeurs, cherchées par le nom (base Ciqual, aliments
@@ -10437,7 +10490,8 @@ function renderDetectedRows() {
   const globe = '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
   document.getElementById('detected-ingredients-list').innerHTML = detectedBufferGemini.map((a, i) => {
     const detail = a.marge ? `${a.calcul ? a.calcul + ' → ' : ''}${a.estime} g · +${a.marge} %${a.nbEstimations > 1 ? ' · médiane de ' + a.nbEstimations : ''}` : '';
-    const source = a.source ? `<span class="ia-src">${globe}${escapeHtml(a.source)}</span>`
+    const source = a.nouveau ? `<span class="ia-nouveau">Nouvel aliment</span><span class="ia-src">${a.source ? globe + escapeHtml(a.source) : 'estimé par l’IA'}</span>`
+      : a.source ? `<span class="ia-src">${a.enLigne === false ? '' : globe}${escapeHtml(a.source)}</span>`
       : a.cherche ? '<span class="ia-verif">À vérifier · estimé</span>' : '<span class="ia-cherche">recherche…</span>';
     return `<div class="detected-row ia-al" data-i="${i}">
       <span class="ia-al-txt"><b>${escapeHtml(a.name)}</b><small class="ai-marge">${source}${detail ? '<span class="ia-detail">' + detail + '</span>' : ''}</small></span>
@@ -10445,8 +10499,10 @@ function renderDetectedRows() {
       <span class="ia-kc">${nombreFr(a.kcal100 * a.grams / 100, 0)}</span>
     </div>`;
   }).join('');
-  document.getElementById('ai-note-marge').textContent = detectedBufferGemini.some(a => a.marge)
-    ? "Poids comptés au haut de la marge d'erreur de l'IA, pour ne pas sous-estimer tes calories. Corrige-les si tu les connais." : '';
+  document.getElementById('ai-note-marge').textContent = detectedBufferGemini.some(a => a.ramene)
+    ? 'Poids ramenés au total que tu as donné, dans les proportions vues par l\'IA.'
+    : detectedBufferGemini.some(a => a.marge)
+      ? "Poids comptés au haut de la marge d'erreur de l'IA, pour ne pas sous-estimer tes calories. Corrige-les si tu les connais." : '';
   majTotalIA();
 }
 
@@ -10455,8 +10511,10 @@ function confirmerDetectionGemini() {
   else ajouterIngredientsGemini();
 }
 
+var detectedSourcesAjout = [];
 function ajouterIngredientsGemini() {
   const day = getDay(currentDate), date = currentDate, ajoutes = [];
+  detectedSourcesAjout = detectedBufferGemini.map(a => ({ nouveau: !!a.nouveau }));
   detectedBufferGemini.forEach(a => {
     const item = {
       name: a.name, grams: a.grams,
@@ -10473,7 +10531,10 @@ function ajouterIngredientsGemini() {
   fermerModal('ai-modal');
   // Une photo mal lue (portion multipliée) se voit au total : on demande.
   const total = ajoutes.reduce((t, it) => t + (Number(it.kcal) || 0), 0);
-  const envoyer = () => ajoutes.forEach(it => enregistrerAlimentDansBase(it, 'photo'));
+  // Les aliments sans nom identique dans ta base y sont créés ; ni ceux déjà en base,
+  // ni ceux aux valeurs impossibles.
+  const sources = detectedSourcesAjout;
+  const envoyer = () => ajoutes.forEach((it, i) => { if (sources[i] && sources[i].nouveau) enregistrerAlimentDansBase(it, 'ia'); });
   if (total <= GARDE_FOUS.kcalPhoto) { envoyer(); return; }
   confirmer('La photo donne ' + nombreFr(total, 0) + " kcal en tout : c'est beaucoup pour un repas. Tu gardes ces aliments ?", { ok: 'Garder', annuler: 'Retirer' })
     .then(ok => { if (ok) envoyer(); else ajoutes.forEach(it => retirerAlimentAjoute(date, it)); });
@@ -10498,8 +10559,10 @@ async function creerEtLoguerRecetteGemini() {
   try { localStorage.setItem(RECETTES_PERSO_KEY, JSON.stringify(recettesPerso)); } catch (e) {}
   renderRecettesPerso();
 
-  detectedBufferGemini.filter(a => !a.dejaEnBase).forEach(a => {
-    enregistrerAlimentDansBase({ name: a.name, grams: 100, kcal: a.kcal100, p: a.p100, c: a.c100, f: a.f100 });
+  // Les ingrédients sans nom identique dans ta base y sont créés (en attente de
+  // validation pour la base commune) ; ceux aux valeurs impossibles, non.
+  detectedBufferGemini.filter(a => a.nouveau).forEach(a => {
+    enregistrerAlimentDansBase({ name: a.name, grams: 100, kcal: a.kcal100, p: a.p100, c: a.c100, f: a.f100 }, 'ia');
   });
 
   loguerPortionRecettePerso(recette.id, activeMealId || repasDuMoment());

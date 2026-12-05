@@ -8902,3 +8902,44 @@ test("scanner du site : une copie opaque gardée n'est plus servie ; la biblioth
   assert.deepEqual(r.alertes, ["Le scanner n'a pas pu se charger (réseau). Saisis le code à la main, ou réessaie dans un instant."]);
   assert.deepEqual(r.demarre, ['reader']);
 }));
+
+test("analyse IA : des valeurs impossibles (62 g de protéines pour 232 kcal) ne sont jamais reprises, les tables passent avant « déjà mangé », le total annoncé est respecté, et rien d'estimé ne part dans la base commune", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const poulet = (source, kcal, p, f) => ({ name: 'Poulet', source, nutriments: { 'energy-kcal_100g': kcal, proteins_100g: p, carbohydrates_100g: 0, fat_100g: f } });
+    rechercherTousAliments = async q => ({ deja: [poulet('historique', 232, 62, 6)], suite: [Object.assign(poulet('base', 121, 26.2, 1.7), { name: 'Poulet, filet, sans peau, cuit' })] });
+    chercherOpenFoodFactsNom = async () => [];
+    const res = {};
+    res.poulet = await valeursEnLigneIA('poulet');
+    rechercherTousAliments = async () => ({ deja: [poulet('historique', 232, 62, 6)], suite: [] });
+    res.seulImpossible = await valeursEnLigneIA('poulet');
+    res.totaux = ['pour 400 g au total', '400g en tout', 'total de 1,2 kg', '2 œufs, 120 g de pain'].map(totalAnnonceIA);
+    // Analyse en ligne (site) : 150 + 60 + 50 g vus, « 400 g au total » donné.
+    geminiKey = 'cle-test';
+    window.geminiCandidats = async () => [JSON.stringify({ type: 'recette', nom: 'Poulet poêlée', aliments: [
+      { name: 'poulet', grams: 150, marge: 5, kcal100: 232, p100: 62, c100: 0, f100: 6 },
+      { name: 'courgettes', grams: 60, marge: 5, kcal100: 20, p100: 1, c100: 3, f100: 0.3 },
+      { name: 'poivrons rouges', grams: 50, marge: 5, kcal100: 30, p100: 1, c100: 6, f100: 0.3 }] })];
+    rechercherTousAliments = async q => ({ deja: [], suite: /poulet/.test(q) ? [Object.assign(poulet('base', 121, 26.2, 1.7), { name: 'Poulet, filet, sans peau, cuit' })] : [] });
+    const partages = [];
+    enregistrerAlimentDansBase = async it => partages.push(it.name);
+    ouvrirModal('ai-modal', true);
+    document.getElementById('ai-description').value = 'Poulet et sa poêlée de légumes pour 400 g au total';
+    await analyserRepasGemini();
+    res.lignes = detectedBufferGemini.map(a => [a.name, a.grams, a.source || 'estimé']);
+    res.note = document.getElementById('ai-note-marge').textContent;
+    res.sourcePoulet = document.querySelector('#detected-ingredients-list .ia-al small').textContent;
+    activeMealId = 'lunch';
+    enregistrerRecettePersoDistant = async () => true;
+    await creerEtLoguerRecetteGemini();
+    res.partages = partages;
+    return res;
+  });
+  assert.deepEqual([r.poulet.name, r.poulet.kcal100, r.poulet.p100, r.poulet.source], ['Poulet, filet, sans peau, cuit', 121, 26.2, 'Ciqual']);
+  assert.equal(r.seulImpossible, null);
+  assert.deepEqual(r.totaux, [400, 400, 1200, 0]);
+  // 260 g vus → 400 g : × 1,54 ; plus de marge ajoutée.
+  assert.deepEqual(r.lignes, [['poulet', 231, 'Ciqual'], ['courgettes', 92, 'estimé'], ['poivrons rouges', 77, 'estimé']]);
+  assert.match(r.note, /ramenés au total que tu as donné/);
+  assert.match(r.sourcePoulet, /^Ciqual/);
+  assert.deepEqual(r.partages, [], "aucune estimation de l'IA n'est proposée à la base commune");
+}));
