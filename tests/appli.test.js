@@ -8864,7 +8864,7 @@ test("app iPhone : réglages de l'IA (Apple Intelligence ou IA en ligne, valeurs
     res.interrupteurs = [...document.querySelectorAll('#ia-reglages input.interrupteur')].map(i => i.checked);
     res.coach = await geminiGenerate([{ text: 'Analyse ma journée' }], 'journee');
     res.consignes = consignes.slice();
-    document.querySelectorAll('#ia-reglages .ia-carte')[1].click();
+    document.querySelectorAll('#ia-reglages .ia-carte')[2].click();
     res.apres = [cartes().map(c => c[1]), moteurIAActif()];
     changerReglageIA('moteur', 'apple');
     document.querySelectorAll('#ia-reglages input.interrupteur')[0].click();
@@ -8873,12 +8873,12 @@ test("app iPhone : réglages de l'IA (Apple Intelligence ou IA en ligne, valeurs
     res.ligne = document.getElementById('ia-ligne-etat').textContent;
     return res;
   });
-  assert.deepEqual(r.cartes, [['Apple Intelligence', 'true', 'Prête · texte'], ['IA en ligne', 'false', 'Internet nécessaire']]);
+  assert.deepEqual(r.cartes, [['Apple Intelligence', 'true', 'Prête · texte'], ['IA locale', 'false', 'À télécharger · 1,8 Go'], ['IA en ligne', 'false', 'Internet nécessaire']]);
   assert.match(r.note, /la photo arrive avec iOS 27/);
   assert.deepEqual(r.interrupteurs, [true, true]);
   assert.equal(r.coach, 'Bravo, continue.');
   assert.deepEqual(r.consignes, ['Analyse ma journée']);
-  assert.deepEqual(r.apres, [['false', 'true'], 'gemini']);
+  assert.deepEqual(r.apres, [['false', 'false', 'true'], 'gemini']);
   assert.equal(r.web, false);
   assert.equal(r.ligne, 'Apple Intelligence');
 }));
@@ -8981,4 +8981,59 @@ test("app iPhone : avec Apple Intelligence, le choix de l'entrée passe par le m
   });
   assert.equal(r.consignes, 1);
   assert.deepEqual(r.riz, ['Riz blanc, cuit', 130, 'Ta base']);
+}));
+
+test("app iPhone : IA locale (Qwen3) — téléchargement avec sa progression dans Profil, puis analyse, choix des entrées et coach sur l'iPhone quand Apple Intelligence manque", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const res = {};
+    let telecharge = false, ecoute = null;
+    window.__reponsesNatives['IAApple.etat'] = { appareil: false, vision: false, raison: "Cet iPhone n'a pas Apple Intelligence" };
+    window.__reponsesNatives['IALocale.etat'] = () => ({ compatible: true, telecharge, enCours: false, progression: telecharge ? 1 : 0 });
+    window.__reponsesNatives['IALocale.addListener'] = (nom, f) => { ecoute = f; return {}; };
+    let finir;
+    window.__reponsesNatives['IALocale.telecharger'] = () => new Promise(ok => { finir = ok; });
+    const consignes = [];
+    window.__reponsesNatives['IALocale.analyser'] = async a => {
+      consignes.push([a.prompt.slice(0, 40), a.image.length > 100, a.maxTokens]);
+      if (/^Pour chaque aliment reconnu/.test(a.prompt)) return { texte: '{"choix": [{"aliment": 1, "entree": 1}]}' };
+      if (/Analyse ma journée/.test(a.prompt)) return { texte: 'Belle journée.' };
+      return { texte: 'Voici : ' + JSON.stringify({ type: 'aliment', aliments: [{ name: 'riz cuit', grams: 200, marge: 10, kcal100: 130, p100: 2.7, c100: 28, f100: 0.3 }] }) };
+    };
+    rechercherTousAliments = async () => ({ deja: [], suite: [{ name: 'Riz blanc, cuit', source: 'base', nutriments: { 'energy-kcal_100g': 130, proteins_100g: 2.6, carbohydrates_100g: 28.6, fat_100g: 0.3 } }] });
+    chercherOpenFoodFactsNom = async () => [];
+    await ouvrirReglagesIA();
+    const cartes = () => [...document.querySelectorAll('#ia-reglages .ia-carte')].map(c => [c.querySelector('b').textContent, c.disabled, c.querySelector('.ia-pastille').textContent]);
+    res.avant = cartes();
+    res.bouton = document.querySelector('#ia-reglages .ia-telech .btn').textContent;
+    res.moteurAvant = moteurIAActif();
+    // Téléchargement : la progression s'affiche, puis l'IA locale devient le moteur.
+    const fin = telechargerIALocale();
+    await new Promise(ok => setTimeout(ok, 30));
+    ecoute({ valeur: 0.42 });
+    res.pendant = document.querySelector('#ia-telechargement .ia-telech-txt').textContent;
+    telecharge = true; finir({ telecharge: true });
+    await fin;
+    res.apres = cartes();
+    res.moteurApres = [moteurIAActif(), reglagesIA().moteur, document.getElementById('ia-ligne-etat').textContent];
+    res.supprimer = !!document.querySelector('#ia-reglages .ia-lien');
+    // Analyse d'un texte, choix de l'entrée, puis coach : tout par l'IA locale.
+    await ouvrirPhoto('lunch');
+    document.getElementById('ai-description').value = '200 g de riz';
+    await analyserRepasGemini();
+    res.moteur = document.getElementById('ia-moteur').textContent;
+    res.riz = [detectedBufferGemini[0].name, detectedBufferGemini[0].source];
+    res.coach = await geminiGenerate([{ text: 'Analyse ma journée' }], 'journee');
+    res.consignes = consignes.map(c => [c[0].slice(0, 20), c[1], c[2]]);
+    return res;
+  });
+  assert.deepEqual(r.avant, [['Apple Intelligence', true, "Cet iPhone n'a pas Apple Intelligence"], ['IA locale', true, 'À télécharger · 1,8 Go'], ['IA en ligne', false, 'Internet nécessaire']]);
+  assert.equal(r.bouton, "Télécharger l'IA locale · 1,8 Go");
+  assert.equal(r.moteurAvant, 'gemini');
+  assert.equal(r.pendant, 'Téléchargement · 42 %');
+  assert.deepEqual(r.apres[1], ['IA locale', false, 'Prête · photo et texte']);
+  assert.deepEqual(r.moteurApres, ['locale', 'locale', 'IA locale · Qwen3']);
+  assert.equal(r.supprimer, true);
+  assert.equal(r.moteur, 'IA locale · Qwen3');
+  assert.deepEqual(r.riz, ['Riz blanc, cuit', 'Ta base']);
+  assert.deepEqual(r.consignes, [["Aucune photo n'est f", false, 1500], ['Pour chaque aliment ', false, 400], ['Analyse ma journée', false, 700]]);
 }));

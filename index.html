@@ -10115,14 +10115,15 @@ function margeIA(v) {
    (le texte dès iOS 26, la photo avec iOS 27). Rien ne part sur internet,
    sauf, si on le veut, le NOM des aliments reconnus, pour aller chercher
    leurs vraies valeurs (base Ciqual, aliments partagés, USDA, Open Food
-   Facts) au lieu de garder l'estimation du modèle. Sur le site, ou sur un
-   iPhone sans Apple Intelligence, l'IA en ligne (Gemini) reste.
+   Facts) au lieu de garder l'estimation du modèle. Sur un iPhone sans
+   Apple Intelligence : l'IA locale (Qwen3-VL 2B, téléchargée une fois, puis
+   sans réseau). Sur le site, l'IA en ligne (Gemini) reste.
    ===================================================================== */
 var IA_REGLAGES_LS = 'askesis-ia-reglages';
 function reglagesIA() {
   let r = {};
   try { r = JSON.parse(localStorage.getItem(IA_REGLAGES_LS) || '{}') || {}; } catch (e) {}
-  return { moteur: r.moteur === 'gemini' ? 'gemini' : 'apple', web: r.web !== false, coach: r.coach !== false };
+  return { moteur: ['gemini', 'locale'].includes(r.moteur) ? r.moteur : 'apple', web: r.web !== false, coach: r.coach !== false };
 }
 function changerReglageIA(cle, valeur) {
   const r = Object.assign(reglagesIA(), { [cle]: valeur });
@@ -10130,20 +10131,69 @@ function changerReglageIA(cle, valeur) {
   dessinerReglagesIA();
 }
 /* Ce que l'iPhone sait faire : { appareil (texte), vision (photo), raison }. */
-var etatIAIphone = null, etatIAIphoneLu = false;
+/* … et l'IA locale : { compatible, telecharge, enCours, progression, raison }. */
+var etatIAIphone = null, etatIAIphoneLu = false, etatIALocale = null;
 async function majEtatIAIphone() {
   if (!NATIF || !NATIF.IAApple) { etatIAIphone = null; return null; }
   try { etatIAIphone = await NATIF.IAApple.etat(); } catch (e) { etatIAIphone = null; }
+  if (NATIF.IALocale) { try { etatIALocale = await NATIF.IALocale.etat(); } catch (e) { etatIALocale = null; } }
   etatIAIphoneLu = true;
   return etatIAIphone;
 }
 function appleIntelligencePrete() { return !!(etatIAIphone && etatIAIphone.appareil); }
-/* Le moteur d'une analyse : Apple Intelligence quand elle est là et choisie,
-   sinon l'IA en ligne. */
+function iaLocalePrete() { return !!(etatIALocale && etatIALocale.telecharge); }
+/* Le moteur d'une analyse : celui choisi s'il est prêt ; sinon Apple
+   Intelligence, puis l'IA locale, puis l'IA en ligne. */
 function moteurIAActif() {
-  return appleIntelligencePrete() && reglagesIA().moteur === 'apple' ? 'apple' : 'gemini';
+  const choix = reglagesIA().moteur;
+  if (choix === 'gemini') return 'gemini';
+  if (choix === 'locale' && iaLocalePrete()) return 'locale';
+  if (appleIntelligencePrete()) return 'apple';
+  return iaLocalePrete() ? 'locale' : 'gemini';
 }
-const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', gemini: 'IA en ligne' };
+const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', locale: 'IA locale · Qwen3', gemini: 'IA en ligne' };
+/* Une réponse de l'IA locale (texte, avec ou sans photo). */
+async function iaLocaleTexte(prompt, image, maxTokens) {
+  const r = await NATIF.IALocale.analyser({ prompt, image: image || '', maxTokens: maxTokens || 1200 });
+  return r && r.texte || '';
+}
+/* Le modèle de l'IA locale : 1,8 Go, téléchargé une fois (Wi-Fi conseillé). */
+var ecouteProgressionIA = false;
+async function telechargerIALocale() {
+  if (!NATIF || !NATIF.IALocale) return;
+  if (!ecouteProgressionIA) {
+    ecouteProgressionIA = true;
+    try { await NATIF.IALocale.addListener('progression', e => { etatIALocale = Object.assign({}, etatIALocale, { enCours: true, progression: Number(e && e.valeur) || 0 }); majTelechargementIA(); }); } catch (e) {}
+  }
+  etatIALocale = Object.assign({}, etatIALocale, { enCours: true, erreur: '' });
+  dessinerReglagesIA();
+  try {
+    await NATIF.IALocale.telecharger();
+    await majEtatIAIphone();
+    // Sans Apple Intelligence, l'IA locale devient le moteur.
+    if (!appleIntelligencePrete()) changerReglageIA('moteur', 'locale');
+  } catch (e) {
+    etatIALocale = Object.assign({}, etatIALocale, { enCours: false, erreur: String((e && e.message) || e) });
+  }
+  dessinerReglagesIA();
+  majLigneIA();
+}
+async function supprimerIALocale() {
+  if (!(await confirmer("Supprimer l'IA locale de cet iPhone ? Ses 1,8 Go sont libérés ; tu pourras la retélécharger.", { ok: 'Supprimer', annuler: 'Garder' }))) return;
+  try { await NATIF.IALocale.supprimer(); } catch (e) {}
+  if (reglagesIA().moteur === 'locale') changerReglageIA('moteur', 'apple');
+  await majEtatIAIphone();
+  dessinerReglagesIA();
+  majLigneIA();
+}
+function majTelechargementIA() {
+  const z = document.getElementById('ia-telechargement');
+  if (!z || !etatIALocale) return;
+  const pc = Math.round((etatIALocale.progression || 0) * 100);
+  const barre = z.querySelector('.ia-piste i'), txt = z.querySelector('.ia-telech-txt');
+  if (barre) barre.style.width = pc + '%';
+  if (txt) txt.textContent = 'Téléchargement · ' + pc + ' %';
+}
 
 /* D'où viennent les valeurs d'un aliment, en clair. */
 const SOURCES_VALEURS_IA = { historique: 'Déjà mangé', base: 'Ta base', perso: 'Ta base', partage: 'Aliments partagés', usda: 'USDA', off: 'Open Food Facts' };
@@ -10254,7 +10304,9 @@ function creerAlimentIA(it) {
 }
 async function demanderChoixIA(consigne, moteur) {
   if (moteur === 'apple') return parseJsonObject((await NATIF.IAApple.choisir({ consigne })).json || '');
-  const t = await geminiTextes([{ text: consigne + '\n\nRéponds UNIQUEMENT avec un objet JSON de la forme {"choix": [{"aliment": 1, "entree": 2}]} (entree 0 si aucune ne convient).' }], 'photo', 1);
+  const format = '\n\nRéponds UNIQUEMENT avec un objet JSON de la forme {"choix": [{"aliment": 1, "entree": 2}]} (entree 0 si aucune ne convient).';
+  if (moteur === 'locale') return parseJsonObject(await iaLocaleTexte(consigne + format, '', 400));
+  const t = await geminiTextes([{ text: consigne + format }], 'photo', 1);
   return parseJsonObject(t[0]);
 }
 async function choisirValeursIA(items, moteur, desc, apresChaque) {
@@ -10305,21 +10357,34 @@ function dessinerReglagesIA() {
       <b>${titre}</b><small>${texte}</small>${pied}</button>`;
   const inter = (cle, titre, texte) => `<label class="ligne-reglage"><span class="ligne-txt"><b>${titre}</b><small>${texte}</small></span>
       <input type="checkbox" class="interrupteur" role="switch" ${r[cle] ? 'checked' : ''} onchange="changerReglageIA('${cle}', this.checked)"></label>`;
+  // L'IA locale : un modèle libre à télécharger une fois, pour les iPhone sans Apple Intelligence.
+  const loc = etatIALocale || {}, locPrete = iaLocalePrete(), actif = moteurIAActif();
+  const carteLocale = NATIF && NATIF.IALocale ? carte('locale', 'IA locale', 'Qwen3, sur l’iPhone, sans réseau. Pour les iPhone sans Apple Intelligence.',
+    locPrete ? '<span class="ia-pastille ok">Prête · photo et texte</span>'
+      : `<span class="ia-pastille">${escapeHtml(loc.compatible === false ? (loc.raison || 'Mémoire insuffisante') : loc.enCours ? 'Téléchargement…' : 'À télécharger · 1,8 Go')}</span>`,
+    actif === 'locale', locPrete) : '';
+  const telechargement = !(NATIF && NATIF.IALocale) || loc.compatible === false ? ''
+    : loc.enCours ? `<div class="ia-telech" id="ia-telechargement"><span class="ia-telech-txt">Téléchargement · ${Math.round((loc.progression || 0) * 100)} %</span><span class="ia-piste"><i style="width:${Math.round((loc.progression || 0) * 100)}%"></i></span><small>Garde l'appli ouverte ; Wi-Fi conseillé.</small></div>`
+    : locPrete ? `<button type="button" class="ia-lien" onclick="supprimerIALocale()">Supprimer l'IA locale (1,8 Go)</button>`
+    : `<div class="ia-telech"><button type="button" class="btn btn-secondaire" onclick="telechargerIALocale()">Télécharger l'IA locale · 1,8 Go</button>`
+      + `<small>${loc.erreur ? escapeHtml(loc.erreur) + ' ' : ''}Une fois, en Wi-Fi de préférence. Ensuite, elle marche sans réseau.</small></div>`;
   zone.innerHTML = `
     <div class="ia-sec">Moteur</div>
     <div class="ia-cartes">
       ${carte('apple', 'Apple Intelligence', "Sur l'iPhone, gratuit. Rien ne sort du téléphone.",
-        prete ? `<span class="ia-pastille ok">${etatIAIphone.vision ? 'Prête · photo et texte' : 'Prête · texte'}</span>` : `<span class="ia-pastille">${escapeHtml(raison)}</span>`, r.moteur === 'apple' && prete, prete)}
-      ${carte('gemini', 'IA en ligne', 'Gemini, par notre serveur. Pour les iPhone sans Apple Intelligence.', '<span class="ia-pastille">Internet nécessaire</span>', r.moteur === 'gemini' || !prete, true)}
+        prete ? `<span class="ia-pastille ok">${etatIAIphone.vision ? 'Prête · photo et texte' : 'Prête · texte'}</span>` : `<span class="ia-pastille">${escapeHtml(raison)}</span>`, actif === 'apple', prete)}
+      ${carteLocale}
+      ${carte('gemini', 'IA en ligne', 'Gemini, par notre serveur.', '<span class="ia-pastille">Internet nécessaire</span>', actif === 'gemini', true)}
     </div>
     ${prete && !etatIAIphone.vision ? '<p class="ia-note">Avec iOS 26, Apple Intelligence lit ta description ; la photo arrive avec iOS 27.</p>' : ''}
+    ${telechargement}
     <div class="ia-sec">Internet</div>
     <div class="carte-liste">
       ${inter('web', 'Chercher les valeurs en ligne', "Des calories trouvées dans les tables officielles plutôt qu'estimées.")}
       <div class="ia-sources"><span>Ciqual · Anses</span><span>Open Food Facts</span><span>Aliments partagés</span><span>USDA</span></div>
     </div>
     <p class="ia-note">Seuls les noms des aliments partent sur internet. Ta photo et ton journal restent sur l'iPhone.</p>
-    <div class="ia-sec">Aussi avec Apple Intelligence</div>
+    <div class="ia-sec">Aussi avec l'IA de l'iPhone</div>
     <div class="carte-liste">
       ${inter('coach', 'Coach du jour et bilans', 'Conseils, idées de repas, bilan de la période')}
     </div>
@@ -10353,7 +10418,7 @@ function etatFenetreIA(etat) {
   const saisie = etat === 'saisie';
   ['ia-saisie', 'ai-astuce-photo', 'ia-idees'].forEach(id => document.getElementById(id).classList.toggle('hidden', !saisie));
   // Le compteur d'essais ne concerne que l'IA en ligne.
-  document.querySelector('#ai-modal .puce-ia').classList.toggle('hidden', !saisie || moteurIAActif() === 'apple');
+  document.querySelector('#ai-modal .puce-ia').classList.toggle('hidden', !saisie || moteurIAActif() !== 'gemini');
   document.getElementById('ia-photo').classList.toggle('hidden', saisie || !document.getElementById('ia-photo-img').getAttribute('src'));
   document.getElementById('ia-photo').classList.toggle('petite', etat === 'resultat');
   document.getElementById('ia-balayage').classList.toggle('hidden', etat !== 'analyse');
@@ -10385,7 +10450,7 @@ async function analyserRepasGemini() {
   const moteur = moteurIAActif();
   if (moteur === 'gemini' && !iaEnLigneDisponible()) { showAiError("L'IA n'est pas activée sur ton compte."); return; }
   // Apple Intelligence sans la photo (avant iOS 27) : la description suffit, sinon on le dit.
-  const avecPhoto = !!file && (moteur === 'gemini' || !!(etatIAIphone && etatIAIphone.vision));
+  const avecPhoto = !!file && (moteur !== 'apple' || !!(etatIAIphone && etatIAIphone.vision));
   if (file && !avecPhoto && !desc) {
     showAiError("Sur cet iPhone, Apple Intelligence lit le texte mais pas encore les photos (iOS 27). Décris ton repas en quelques mots.");
     return;
@@ -10397,7 +10462,9 @@ async function analyserRepasGemini() {
   document.getElementById('ia-reperes').innerHTML = '';
   const img = document.getElementById('ia-photo-img'), apercu = document.getElementById('preview-image');
   if (avecPhoto && apercu.getAttribute('src')) img.src = apercu.src; else img.removeAttribute('src');
-  document.getElementById('ia-moteur').innerHTML = (moteur === 'apple'
+  document.getElementById('ia-moteur').innerHTML = (moteur === 'locale'
+    ? '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2.5v3.5M15 2.5v3.5M9 18v3.5M15 18v3.5M2.5 9h3.5M2.5 15h3.5M18 9h3.5M18 15h3.5"/></svg>'
+    : moteur === 'apple'
     ? '<svg class="icone-ui" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.9-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1.1.1 2.1-.5 2.7-1.3z"/></svg>'
     : '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>')
     + NOMS_MOTEURS_IA[moteur];
@@ -10407,7 +10474,17 @@ async function analyserRepasGemini() {
 
   try {
     let data;
-    if (moteur === 'apple') {
+    if (moteur === 'locale') {
+      // Même consigne que l'IA en ligne, une seule estimation (le modèle tourne sur l'iPhone).
+      const connus = nomsConnusIA(60);
+      const prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite. Analyse cette photo de repas. "
+        : file ? 'Analyse cette photo de repas. '
+        : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". Estime les aliments et leurs quantités probables. ")
+        + PROMPT_JSON_ALIMENTS
+        + (connus.length ? " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.' : '');
+      const image = file ? await photoPourIA(file) : null;
+      data = combinerEstimationsIA([parseJsonObject(await iaLocaleTexte(prompt, image ? image.data : '', 1500))]);
+    } else if (moteur === 'apple') {
       const image = avecPhoto ? await photoPourIA(file) : null;
       const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '', connus: nomsConnusIA(80).join(' ; ') });
       data = combinerEstimationsIA([parseJsonObject(r && r.json || '')]);
@@ -10472,7 +10549,7 @@ async function analyserRepasGemini() {
     renderDetectedRows();
   } catch (err) {
     etatFenetreIA('saisie');
-    showAiError(moteur === 'apple' ? 'Apple Intelligence : ' + ((err && err.message) || err) : messageIA(err));
+    showAiError(moteur === 'gemini' ? messageIA(err) : NOMS_MOTEURS_IA[moteur] + ' : ' + ((err && err.message) || err));
   }
 }
 
@@ -10944,9 +11021,11 @@ function majAccordIA() {
    est là. Les programmes restent en ligne (catalogue trop long). */
 const TYPES_IA_IPHONE = ['journee', 'recettes', 'periode'];
 async function geminiGenerate(parts, type) {
-  if (TYPES_IA_IPHONE.includes(type) && moteurIAActif() === 'apple' && reglagesIA().coach && parts.every(p => p.text)) {
-    try { return (await NATIF.IAApple.analyser({ prompt: parts.map(p => p.text).join('\n') })).texte; }
-    catch (e) { if (!iaEnLigneDisponible()) throw new Error('Apple Intelligence : ' + ((e && e.message) || e)); }
+  const moteur = moteurIAActif();
+  if (TYPES_IA_IPHONE.includes(type) && moteur !== 'gemini' && reglagesIA().coach && parts.every(p => p.text)) {
+    const prompt = parts.map(p => p.text).join('\n');
+    try { return moteur === 'locale' ? await iaLocaleTexte(prompt, '', 700) : (await NATIF.IAApple.analyser({ prompt })).texte; }
+    catch (e) { if (!iaEnLigneDisponible()) throw new Error(NOMS_MOTEURS_IA[moteur] + ' : ' + ((e && e.message) || e)); }
   }
   return (await geminiTextes(parts, type, 1))[0];
 }
@@ -12640,7 +12719,7 @@ function dupliquerAliment(mealId, index) {
    à défaut, par une clé personnelle saisie dans les réglages. */
 function iaEnLigneDisponible() { return !!(iaServeur && iaServeur.pret) || !!geminiKey; }
 /* Dans l'app, Apple Intelligence suffit (analyse des repas, coach). */
-function iaDisponible() { return iaEnLigneDisponible() || appleIntelligencePrete(); }
+function iaDisponible() { return iaEnLigneDisponible() || appleIntelligencePrete() || iaLocalePrete(); }
 function iaIndisponible() {
   if (iaDisponible()) return false;
   alert("L'IA n'est pas activée sur ton compte.");

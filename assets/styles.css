@@ -5135,7 +5135,14 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 
 /* Réglages de l'IA (Profil, app iPhone) */
 .ia-sec { margin: 16px 4px 8px; font-size: .9rem; font-weight: 600; color: var(--text-muted); }
-.ia-cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ia-cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.ia-telech { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.ia-telech .btn { width: 100%; margin: 0; }
+.ia-telech small { font-size: .76rem; line-height: 1.4; color: var(--text-muted); }
+.ia-telech-txt { font-size: .86rem; font-weight: 600; color: var(--text); }
+.ia-piste { display: block; height: 6px; border-radius: 3px; background: var(--verre-brd); overflow: hidden; }
+.ia-piste i { display: block; height: 100%; border-radius: 3px; background: var(--text); transition: width .3s; }
+.ia-lien { margin-top: 10px; padding: 6px 2px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ia-carte { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 150px; padding: 14px; border: 2px solid transparent; border-radius: 18px;
   background: var(--verre-creux); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .ia-carte.choisie { border-color: var(--text); background: var(--verre-fort); }
