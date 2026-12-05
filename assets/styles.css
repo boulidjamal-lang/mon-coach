@@ -1647,9 +1647,6 @@ body.couche-ouverte .bandeau-seance-flottant { opacity: 0; pointer-events: none;
 .exo-ligne-vignette .vignette-video { position: absolute; inset: 0; opacity: 0; transition: opacity 0.2s; background: transparent; }
 .exo-ligne-vignette .vignette-video.prete { opacity: 1; }
 .exo-ligne-vignette svg { width: 78%; height: 78%; }
-/* Miniature 3D d'un exercice (fond transparent) : posée sur le fond de la fiche du mouvement, sombre ou clair. */
-img.vignette-3d { background: radial-gradient(ellipse 75% 60% at 50% 42%, #1b1e27 0%, #0d0f15 55%, #07080b 100%); }
-:root[data-theme="light"] img.vignette-3d { background: radial-gradient(ellipse 75% 60% at 50% 42%, #ffffff 0%, #eef1f6 60%, #e2e6ee 100%); }
 
 /* --- Fiche exercice : grande image (photo qui alterne comme un GIF, ou
    schéma corps agrandi) --- */
@@ -1663,28 +1660,6 @@ img.vignette-3d { background: radial-gradient(ellipse 75% 60% at 50% 42%, #1b1e2
   opacity: 0; transition: opacity 0.35s ease;
 }
 .fiche-exo-image img.actif { opacity: 1; }
-/* --- Fiche exercice : le mouvement en 3D (le corps de l'atlas exécute l'exercice) --- */
-.fiche-exo-3d {
-  position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 400px; border-radius: 20px;
-  overflow: hidden; margin-bottom: 14px; touch-action: pan-y;
-  background: radial-gradient(ellipse 75% 60% at 50% 42%, #1b1e27 0%, #0d0f15 55%, #07080b 100%);
-}
-:root[data-theme="light"] .fiche-exo-3d { background: radial-gradient(ellipse 75% 60% at 50% 42%, #ffffff 0%, #eef1f6 60%, #e2e6ee 100%); }
-/* Vidéo filmée du corps (studio clair, même fond que la vidéo) */
-.fiche-exo-film { width: 100%; border-radius: 20px; overflow: hidden; margin-bottom: 14px; background: #eeeeec; }
-.fiche-exo-film video { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 400px; object-fit: contain; background: #eeeeec; }
-.fiche-exo-3d .atlas-toile { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-.fiche-exo-3d .atlas-attente { color: #c8cad2; }
-:root[data-theme="light"] .fiche-exo-3d .atlas-attente { color: var(--text-muted); }
-.fiche-3d-btn {
-  position: absolute; bottom: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0;
-  display: grid; place-items: center; cursor: pointer; color: #fff; background: rgba(20, 22, 28, .55);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-}
-.fiche-3d-btn .icone-ui { width: 17px; height: 17px; }
-.fiche-3d-lecture { left: 10px; }
-.fiche-3d-grand { right: 10px; }
-:root[data-theme="light"] .fiche-3d-btn { color: #1b1d24; background: rgba(255, 255, 255, .72); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
 .lien-texte { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .fiche-exo-image .schema-repli { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
 .fiche-exo-image .schema-repli svg { width: 55%; height: 90%; }
@@ -5621,49 +5596,6 @@ html.app-ios.sans-verre body :is(.toast-annuler, .celebration-carte) { backgroun
 .exo-ligne-vignette svg.picto-corps { width: 96%; height: 96%; }
 
 
-/* =====================================================================
-   ATLAS MUSCULAIRE 3D — fenêtre plein écran et accès.
-   L'interface posée sur le corps (modes, couches, vues, fiche) a ses
-   styles dans assets/atlas/atlas3d.js ; ici, ce qui tient à l'appli.
-   ===================================================================== */
-/* L'atlas s'ouvre aussi depuis la fiche d'un exercice (z-index 1300) : il passe devant elle. */
-#atlas-modal { z-index: 1340; }
-.modal-atlas { padding: 0 !important; }
-html:root body .modal-atlas .atlas-fenetre { max-width: none; width: 100%; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; padding: env(safe-area-inset-top, 0px) 0 0;
-  display: flex; flex-direction: column; overflow: hidden; touch-action: none; background: var(--bg) !important; box-shadow: none; }
-.atlas-entete { margin: 0 !important; padding: 12px 16px 8px; flex: none; }
-.atlas-entete h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.atlas-scene { position: relative; flex: 1; min-height: 0; }
-.atlas-attente { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; color: var(--text-muted); font-size: .9rem; }
-.atlas-attente small { display: block; margin-top: 4px; font-size: .8rem; }
-.atlas-attente i { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--s3); border-top-color: var(--text); animation: atlasTourne .8s linear infinite; }
-@keyframes atlasTourne { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .atlas-attente i { animation: none; } }
-@media (min-width: 720px) {
-  .modal-atlas { padding: 24px !important; }
-  html:root body .modal-atlas .atlas-fenetre { max-width: 560px; height: min(92vh, 940px); border-radius: 26px; padding-top: 0; box-shadow: var(--ombre-haute); }
-}
-/* Dans la fiche d'un muscle : ce que l'entraînement en dit. */
-.atlas-lien + .atlas-lien { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ligne); }
-.atlas-lien-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.atlas-lien-tete b { font-size: .95rem; font-weight: 700; }
-.atlas-lien-tete span { font-size: .75rem; color: var(--text-muted); text-align: right; }
-.atlas-ligne { margin: 4px 0 0; font-size: .84rem; line-height: 1.45; }
-.atlas-ligne--muette { color: var(--text-muted); }
-.atlas-ligne--alerte { color: var(--attention-t); }
-.atlas-liste { list-style: none; margin: 8px 0 0; padding: 0; font-size: .8rem; }
-.atlas-liste li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--ligne); }
-.atlas-liste li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
-.atlas-liste li b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.atlas .zone-ligne { margin: 0; }
-/* Accès à l'atlas. */
-.btn-atlas { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.btn-atlas .icone-ui { width: 16px; height: 16px; flex: none; }
-.btn-atlas.btn { width: 100%; margin: 4px 0 12px; }
-.fiche-bloc .btn-atlas.btn { margin: 10px 0 4px; }
-.hx--pivot > .cp-bouton--atlas { top: 60px; }
-.cp-bouton--atlas svg { width: 14px; height: 14px; }
-
 /* Fiche d'un gymbro (refonte) : semaine, régularité, records, muscles, duel, séances. */
 #gymbro-modal .gsem-verdict { margin: -2px 0 10px; text-align: center; font-size: .92rem; color: var(--text); }
 #gymbro-modal .gsem-verdict b { font-weight: 800; }
@@ -5727,32 +5659,6 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-comp-col li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .ia-comp-col li small { flex: none; color: var(--text-muted); }
 .ia-comp-brut { margin: 6px 0 0; font-size: .75rem; color: var(--text-muted); overflow-wrap: anywhere; }
-
-/* Administration : animations à valider (vidéo maison à gauche, référence à droite) */
-.adm-anims .adm-anim + .adm-anim { border-top: 1px solid var(--separateur, rgba(127,127,127,.18)); }
-.adm-anim-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 12px; }
-.adm-anim-duo figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
-.adm-anim-duo video { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; border-radius: 14px; background: #171a21; }
-.adm-anim-duo figcaption { font-size: 12px; text-align: center; color: var(--text-muted); }
-.adm-anim-vide { display: grid; place-items: center; aspect-ratio: 1 / 1; border-radius: 14px; background: var(--piste); }
-.adm-anim-duo figure { cursor: zoom-in; }
-.adm-anim-plein { position: fixed; inset: 0; z-index: 10000; display: grid; grid-template-rows: 1fr auto; background: #171a21;
-  padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
-.adm-anim-plein video { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
-.adm-anim-plein-barre { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 600; }
-.adm-anim-plein-barre span { flex: 1; }
-.adm-anim-plein-barre button { border: 0; border-radius: 999px; padding: 10px 16px; background: rgba(255,255,255,.14); color: #fff; font: inherit; }
-.adm-anim-plein-fermer { font-size: 22px !important; line-height: 1; padding: 6px 14px !important; }
-
-/* Nouvelle 3D (Administration) : le corps détaillé sur le fond sombre des vidéos, la référence dessous. */
-.adm-3d-vue { position: relative; height: 58vh; min-height: 320px; margin: 4px 0 10px; border-radius: 16px; overflow: hidden; background: #171a21; }
-.adm-3d-vue .atlas-toile { width: 100%; height: 100%; display: block; }
-.adm-3d-titre { position: absolute; left: 12px; top: 10px; z-index: 1; color: #f4f5f8; font-weight: 700; font-size: 15px; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); pointer-events: none; }
-.adm-3d-vue .atlas-attente { color: #c9ccd4; }
-.adm-3d-ref figure { margin: 0 0 12px; }
-.adm-3d-ref video { width: 100%; max-height: 34vh; border-radius: 14px; background: #171a21; display: block; }
-.adm-3d-ref figcaption { font-size: 12px; opacity: .7; margin-top: 4px; }
-#admin-3d-recherche { width: 100%; margin: 4px 0 8px; }
 
 /* Quantité + choix de l'unité (g / ml) côte à côte : saisie d'un aliment, fiche d'un aliment du jour. */
 .champ-unite { display: flex; gap: 8px; align-items: stretch; }

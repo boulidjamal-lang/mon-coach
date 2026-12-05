@@ -651,8 +651,6 @@
       <button type="button" class="action-tuile" onclick="afficherFeuillRecettesAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18" /><path d="M12 3c-1.5 2-2 4-2 5.5A2 2 0 0 0 12 11a2 2 0 0 0 2-2.5c0-1.5-.5-3.5-2-5.5Z" /><path d="M3 11c0 6 3.5 10 9 10s9-4 9-10" /></svg></span><b>Recettes</b><small>Recettes partagées</small></button>
       <button type="button" class="action-tuile" onclick="afficherFeuillExercicesAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z" /><path d="m2.5 21.5 1.4-1.4" /><path d="m20.1 3.9 1.4-1.4" /><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z" /><path d="m9.6 14.4 4.8-4.8" /></svg></span><b>Exercices</b><small>Vidéos, muscles, faisceaux</small></button>
       <button type="button" class="action-tuile" onclick="ouvrirMessageAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg></span><b>Message à tous</b><small>Un bandeau chez chacun</small></button>
-      <button type="button" class="action-tuile" onclick="ouvrirAnimationsAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="m10 8 6 4-6 4z" /></svg></span><b>Animations</b><small>À valider, visibles ici seulement</small></button>
-      <button type="button" class="action-tuile" onclick="ouvrirNouvelle3DAdmin()"><span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></svg></span><b>Nouvelle 3D</b><small>Corps détaillé, à valider</small></button>
     </div>
 
     <div class="vitrine-sec"><h3>Outils</h3></div>
@@ -1328,33 +1326,6 @@
     </div>
     <p class="note" id="doublons-etat" aria-live="polite"></p>
     <div id="doublons-rapport"></div>
-  </div>
-</div>
-
-<div class="feuille" id="feuille-admin-animations" role="dialog" aria-modal="true" aria-labelledby="feuille-admin-animations-titre">
-  <div class="feuille-contenu">
-    <div class="feuille-poignee"></div>
-    <div class="feuille-entete">
-      <div class="feuille-titre" id="feuille-admin-animations-titre">Animations à valider</div>
-      <button class="feuille-fermer" type="button" onclick="fermerFeuilles()" aria-label="Fermer">&times;</button>
-    </div>
-    <p class="note note-explicative">Les nouvelles vidéos du corps anatomique, à côté de la vidéo de référence. Elles ne s'affichent nulle part ailleurs : les autres comptes ne les voient pas.</p>
-    <div class="carte-liste adm-anims" id="admin-animations-liste"></div>
-  </div>
-</div>
-
-<div class="feuille" id="feuille-admin-3d" role="dialog" aria-modal="true" aria-labelledby="feuille-admin-3d-titre">
-  <div class="feuille-contenu">
-    <div class="feuille-poignee"></div>
-    <div class="feuille-entete">
-      <div class="feuille-titre" id="feuille-admin-3d-titre">Nouvelle 3D</div>
-      <button class="feuille-fermer" type="button" onclick="fermerFeuilles()" aria-label="Fermer">&times;</button>
-    </div>
-    <p class="note note-explicative">Le corps détaillé des vidéos, en direct, éclairé comme elles, sur chaque exercice ; la vidéo de référence dessous. Visible ici seulement : les autres comptes gardent la 3D actuelle.</p>
-    <div class="adm-3d-vue hidden" id="admin-3d-vue"></div>
-    <div class="adm-3d-ref" id="admin-3d-ref"></div>
-    <input type="search" class="champ" id="admin-3d-recherche" aria-label="Chercher un exercice" placeholder="Chercher un exercice" autocomplete="off" oninput="listerNouvelle3DAdmin(this.value)">
-    <div class="carte-liste" id="admin-3d-liste"></div>
   </div>
 </div>
 <div class="feuille" id="feuille-admin-maintenance" role="dialog" aria-modal="true" aria-labelledby="feuille-admin-maintenance-titre">
@@ -2810,16 +2781,6 @@
   </div>
 </div>
 
-<!-- Atlas musculaire 3D : le corps écorché, plein écran (voir « ATLAS MUSCULAIRE 3D » dans le script). -->
-<div id="atlas-modal" class="modal modal-atlas" role="dialog" aria-modal="true" aria-labelledby="titre-atlas">
-  <div class="modal-content atlas-fenetre">
-    <div class="modal-entete atlas-entete">
-      <h3 id="titre-atlas">Atlas musculaire</h3>
-      <button class="close-modal" onclick="fermerAtlas()" aria-label="Fermer">&times;</button>
-    </div>
-    <div id="atlas-scene" class="atlas-scene"></div>
-  </div>
-</div>
 
 <!-- ================= SÉANCE — Assistant de création de programme par IA ================= -->
 <div id="ia-programme-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="titre-ia-programme">
@@ -7779,7 +7740,6 @@ function fermerModal(id) {
   if (id === 'accord-modal' && accordObligatoire) return;
   if (id === 'modal-bienvenue' && bilanForce) return;
   if (id === 'fiche-exercice-modal') { fermerMediasFiche(); if (typeof fermerCourbePleinEcran === 'function') fermerCourbePleinEcran(); }
-  if (id === 'atlas-modal' && typeof fermerSceneAtlas === 'function') { fermerSceneAtlas(); setTimeout(reprendreMouvementFiche, 0); }
   // Sinon, fermer la séance/le programme en cours d'édition sans avoir
   // choisi d'option laissait le petit menu de type de série flotter,
   // orphelin, par-dessus tout le reste de l'appli.
@@ -12413,8 +12373,6 @@ function appliquerTheme(choix) {
   appelNatif('StatusBar', 'setStyle', { style: t === 'dark' ? 'DARK' : 'LIGHT' });
   majManifestTheme(t);
   majSegment('segment-theme', ['light', 'dark', 'auto'], pref);
-  // Les boucles des miniatures 3D portent le fond de leur thème (au démarrage, les listes ne sont pas encore là).
-  try { majVideosVignettes3D(); } catch (e) { /* pas encore de liste */ }
   // Les graphiques sont dessines en pixels : leurs couleurs ne suivent pas le
   // theme toutes seules, il faut les redessiner.
   if (ecranActif === 'stats') { mettreAJourStats(); mettreAJourStatsNutrition(); renderStatsMuscu(); }
@@ -20706,13 +20664,6 @@ const EXERCICES_BASE = [
   {"id": "sw-extension-triceps-a-un-bras-a-la-poulie", "nom": "Extension triceps à un bras à la poulie", "nomEn": "One-Arm Cable Triceps Pushdown", "groupe": "triceps", "secondaires": [], "materiel": "poulie"},
   {"id": "sw-maintien-en-appui-sur-anneaux", "nom": "Maintien en appui sur anneaux", "nomEn": "Ring Support Hold", "groupe": "triceps", "secondaires": ["abdos", "dos", "biceps"], "materiel": "autre", "temps": true},
 ];
-/* Les identifiants de la bibliothèque telle qu'elle est livrée, relevés ici, avant toute fusion de doublons et
-   toute correction venue de l'administration : ce sont exactement les exercices qui ont leur mouvement en 3D
-   (voir mouvementExercice). */
-/* Exercices repris de SmartWorkout le 28/11/2026, après les mouvements 3D (coupés pour l'instant) :
-   ils ont leur vidéo, mais ni mouvement ni miniature 3D. */
-const EXERCICES_SANS_3D = new Set(["sw-atomic-sit-up", "sw-bascule-en-position-creuse", "sw-ciseaux-horizontaux", "sw-crunch-avec-rotation", "sw-crunch-avec-toucher-des-orteils", "sw-elevation-des-jambes-allonge-sur-banc-plat", "sw-etirement-des-flechisseurs-de-la-hanche-a-genoux", "sw-flexion-laterale-debout-avec-montee-de-genou", "sw-flexion-laterale-du-tronc-a-45-degres", "sw-hundred-en-v-pilates", "sw-lancer-rotatif-avec-medecine-ball", "sw-maintien-des-jambes-relevees-sur-banc", "sw-maintien-pallof-contre-un-mur", "sw-marche-avec-sac-de-sable-en-etreinte", "sw-marche-de-l-ours", "sw-montees-de-genoux", "sw-planche-a-genoux", "sw-planche-avec-ouverture-et-fermeture-des-jambes-en-saut", "sw-planche-avec-passage-des-avant-bras-aux-mains", "sw-planche-bras-tendus", "sw-planche-haute-avec-elevation-alternee-des-jambes", "sw-planche-laterale-avec-elevation-de-la-hanche", "sw-redressement-assis-au-ghd", "sw-releve-de-buste-avec-developpe-de-disque", "sw-releve-de-buste-sur-banc-decline", "sw-releve-du-buste-avec-genoux-ramenes-a-la-poitrine", "sw-releve-en-v", "sw-rotation-du-buste-assis-avec-elastique", "sw-rotations-des-hanches-en-planche", "sw-rotations-des-jambes-tendues-en-position-allongee", "sw-squat-thrust", "sw-transfert-d-haltere-en-position-de-planche", "sw-curl-au-pupitre-a-la-barre-ez-en-prise-pronation", "sw-flexion-inversee-des-poignets-a-la-poulie", "sw-marche-avec-cadre-en-bois", "sw-squat-avec-disque-en-prise-pincee", "sw-curl-biceps-a-la-barre-ez-sur-la-moitie-basse-du-mouvement", "sw-curl-marteau-et-developpe-avec-halteres", "sw-etirement-des-biceps-en-position-debout", "sw-montee-a-la-corde", "sw-traction-a-un-bras", "sw-traction-en-supination-avec-elastique", "sw-ange-des-neiges-inverse", "sw-elevation-en-w-en-decubitus-ventral", "sw-etirement-des-rotateurs-externes-de-l-epaule-sur-le-cote", "sw-etirement-du-grand-dorsal-a-genoux-un-bras-tendu", "sw-extension-cervicale-avec-harnais-de-tete", "sw-extension-cervicale-en-decubitus-ventral-avec-charge", "sw-kroc-row-avec-haltere", "sw-levier-avant-groupe", "sw-rotation-externe-de-l-epaule-a-la-poulie", "sw-rotation-externe-debout-avec-bande-elastique", "sw-rowing-arriere-d-epaules-a-la-poulie", "sw-rowing-avec-haltere-sur-banc-jambe-opposee-tendue", "sw-rowing-gorille-avec-kettlebells", "sw-rowing-inverse-sous-une-table", "sw-rowing-penche-avec-elastique", "sw-tirage-de-traineau-a-la-corde", "sw-tirage-haut-a-la-poulie", "sw-tirage-unilateral-a-la-poulie-en-demi-genou", "sw-tirage-vertical-en-decubitus-ventral", "sw-traction-archer", "sw-traction-avec-saut", "sw-traction-en-l", "sw-traction-en-supination-assistee", "sw-cercle-de-bras", "sw-developpe-bradford-avec-barre", "sw-developpe-des-epaules-a-la-machine-a-disques", "sw-developpe-en-y-avec-bande-elastique", "sw-developpe-epaules-debout-aux-poulies", "sw-developpe-landmine-a-deux-mains", "sw-developpe-pousse-a-un-bras-avec-kettlebell", "sw-developpe-viking-a-la-barre-landmine", "sw-developpe-z-avec-barre", "sw-developpe-z-avec-halteres", "sw-ecarte-arriere-avec-bande-elastique", "sw-elevation-en-t-en-decubitus-ventral", "sw-elevation-en-y-en-decubitus-ventral", "sw-elevation-frontale-avec-kettlebells", "sw-elevation-laterale-avec-haltere-en-inclinaison-laterale", "sw-elevation-laterale-unilaterale-a-la-poulie", "sw-epaule-et-developpe-au-log", "sw-epaule-et-developpe-avec-halteres", "sw-equilibre-sur-les-mains-sans-appui", "sw-face-pull-penche-avec-halteres", "sw-jete-en-puissance", "sw-marche-au-mur", "sw-marche-avec-haltere-au-dessus-de-la-tete-a-un-bras", "sw-marche-en-equilibre-sur-les-mains", "sw-natation-en-crawl", "sw-oiseau-assis-avec-halteres", "sw-pompe-en-equilibre-sur-les-mains-en-kipping", "sw-rotations-controlees-des-epaules-en-decubitus-ventral", "sw-rowing-menton-avec-kettlebell", "sw-tirage-facial-aux-sangles-de-suspension", "sw-tirage-haut-a-la-barre-depuis-la-suspension", "sw-abduction-de-la-hanche-a-quatre-pattes-avec-extension-du-genou", "sw-coquille-en-decubitus-lateral", "sw-deplacement-lateral-en-pas-chasses", "sw-etirement-en-figure-quatre-en-position-allongee", "sw-extension-de-hanche-a-genoux", "sw-extension-de-hanches-inversee-sur-banc", "sw-extension-de-la-hanche-debout-a-la-poulie", "sw-extension-diagonale-de-la-hanche-a-la-poulie-jambe-tendue", "sw-extension-inversee-a-45-degres", "sw-fente-croisee-arriere-avec-halteres", "sw-fente-croisee-arriere", "sw-hip-thrust-avec-kettlebell", "sw-hip-thrust-avec-mini-bande", "sw-hyperextension-inversee-a-la-machine", "sw-nageurs-superman", "sw-pont-fessier-avec-elevation-alternee-des-genoux", "sw-releve-de-bassin-unilateral-avec-halteres", "sw-retournement-de-pneu", "sw-rotation-des-hanches-90-a-90-avec-appui-des-mains", "sw-rotation-des-hanches-90-a-90", "sw-rotation-du-rachis-en-position-assise", "sw-rotation-externe-de-la-hanche-en-position-assise", "sw-rotation-interne-de-la-hanche-en-position-assise", "sw-sauts-de-patineur", "sw-souleve-de-terre-avec-elastique", "sw-souleve-de-terre-avec-un-haltere-sur-le-cote", "sw-souleve-de-terre-roumain-avec-barre-landmine", "sw-souleve-de-terre-roumain-en-position-sumo", "sw-souleve-de-terre-sumo-avec-deux-halteres", "sw-souleve-de-terre-sumo-avec-tirage-court", "sw-tirage-haut-en-position-sumo-avec-kettlebell", "sw-adduction-de-copenhague", "sw-adduction-de-la-hanche-en-decubitus-lateral", "sw-arrache-a-un-bras-avec-kettlebell", "sw-assis-debout-sur-chaise", "sw-balancement-americain-avec-kettlebell", "sw-balancement-avec-haltere", "sw-chargement-de-la-pierre-d-atlas-sur-plateforme", "sw-course-sur-place", "sw-curl-des-ischio-jambiers-assis-avec-bande-elastique", "sw-curl-des-ischio-jambiers-debout-avec-bande-fixee-au-rack", "sw-curl-des-ischio-jambiers-debout-avec-bande-sous-le-pied", "sw-curl-des-ischio-jambiers-en-suspension", "sw-cyclisme", "sw-devil-press-avec-halteres", "sw-double-passage-a-la-corde", "sw-elevation-des-mollets-debout-a-la-machine", "sw-elevation-des-mollets-debout-a-la-poulie", "sw-elevations-des-mollets-a-la-smith-machine", "sw-epaule-avec-halteres", "sw-epaule-en-puissance-suspendu-avec-halteres", "sw-epaule-et-thruster-avec-deux-kettlebells", "sw-epaule-jete-2", "sw-epaule-musculaire", "sw-epaule-suspendu", "sw-etirement-des-adducteurs-en-position-allongee", "sw-etirement-des-ischio-jambiers-en-position-debout", "sw-etirement-du-mollet-contre-le-mur", "sw-etirement-du-quadriceps-avec-le-pied-arriere-sur-un-banc", "sw-extension-des-jambes-assis-avec-un-haltere", "sw-extension-des-mollets-a-la-machine-a-squat-hack", "sw-extension-des-mollets-a-la-machine-buste-penche-en-avant", "sw-fente-avant-pied-sureleve", "sw-fente-avec-halteres-au-dessus-de-la-tete", "sw-fente-avec-rotation-du-buste", "sw-fente-gobelet-avec-haltere", "sw-fente-sautee", "sw-fente-statique-avec-barre-au-dessus-de-la-tete", "sw-fentes-2", "sw-fentes-avant-avec-sac-de-sable", "sw-glute-ham-raise-avec-elastique", "sw-good-morning-au-poids-du-corps", "sw-good-morning-avec-elastique", "sw-good-morning-avec-haltere", "sw-jete-en-fente", "sw-lancer-de-medecine-ball-contre-le-mur", "sw-marche-avec-sac-leste", "sw-marche-sur-tapis-roulant", "sw-montee-sur-banc-avec-saut", "sw-passage-sous-barre-en-arrache", "sw-planche-inversee", "sw-pont-fessier-avec-pas-vers-l-avant", "sw-posture-du-lotus", "sw-presse-a-cuisses-verticale", "sw-salutation-au-soleil-a", "sw-saut-avec-contre-mouvement", "sw-saut-avec-ecart-des-jambes-et-des-bras", "sw-saut-de-grenouille", "sw-saut-en-contrebas-avec-rebond", "sw-saut-groupe", "sw-sauts-lateraux", "sw-souleve-de-terre-avec-prise-d-arrache", "sw-souleve-de-terre-d-epaule", "sw-souleve-de-terre-roumain-avec-deux-kettlebells", "sw-souleve-de-terre-roumain-avec-elastique", "sw-souleve-de-terre-roumain-sur-une-jambe-au-poids-du-corps", "sw-sprint", "sw-squat-a-genoux-avec-barre-d-halterophilie", "sw-squat-a-la-poulie", "sw-squat-avant-avec-deux-kettlebells", "sw-squat-avant-avec-halteres", "sw-squat-avec-barre-de-securite", "sw-squat-avec-barre-et-pause", "sw-squat-avec-halteres-au-dessus-de-la-tete", "sw-squat-avec-sangles-de-suspension", "sw-squat-avec-saut-ecarte", "sw-squat-du-patineur", "sw-squat-hindou", "sw-squat-jefferson-avec-barre", "sw-squat-pendulaire", "sw-squat-saute-avec-barre-hexagonale", "sw-squat-sur-une-jambe-avec-pied-arriere-tenu", "sw-squat-zercher-isometrique", "sw-step-de-patrick", "sw-talons-fesses", "sw-thruster-avec-deux-kettlebells", "sw-thruster-avec-halteres", "sw-tirage-d-epaule-depuis-le-sol", "sw-traction-de-traineau-en-marche-avant-avec-harnais", "sw-velo-ergometrique-semi-allonge", "sw-around-the-world-couche-avec-halteres", "sw-coups-de-poing-alternes", "sw-developpe-couche-a-la-barre-avec-prise-large", "sw-developpe-couche-a-la-barre-en-prise-supination", "sw-developpe-couche-a-la-barre-vers-le-cou", "sw-developpe-couche-avec-pause", "sw-developpe-debout-avec-bande-elastique", "sw-developpe-pectoral-en-suspension", "sw-ecarte-a-un-bras-de-bas-en-haut-avec-cable", "sw-etirement-en-ouverture-de-livre", "sw-marche-des-mains-avec-pompe", "sw-pompe-avec-protraction-des-omoplates", "sw-pompe-hindoue-modifiee", "sw-pompe-pliometrique", "sw-pompe-suivie-d-une-planche-laterale", "sw-pompes-avec-decollement-des-mains", "sw-pompes-contre-le-mur", "sw-rotation-interne-de-l-epaule-a-la-poulie", "sw-developpe-couche-jm", "sw-dips-assistes-avec-elastique", "sw-dips-entre-deux-bancs-pieds-sureleves", "sw-dips-sur-chaise", "sw-equilibre-sur-les-coudes", "sw-extension-triceps-a-un-bras-a-la-poulie", "sw-maintien-en-appui-sur-anneaux", "sw-muscle-up-avec-assistance-par-bande-elastique", "sw-planche-groupee-aux-anneaux"]);
-const IDS_EXERCICES_LIVRES = new Set(EXERCICES_BASE.map(e => e.id).filter(id => !EXERCICES_SANS_3D.has(id)));
 /* Bibliothèque alignée sur celle de SmartWorkout : noms, muscle principal
    et muscles secondaires repris de sa fiche d'exercice (déduits du nom
    pour les rares fiches sans détail). les
@@ -20988,44 +20939,15 @@ function mediaExercice(exo) {
   if (m && m.img && m.img.some(mediaTiersInterdit)) return m === EXERCICE_MEDIA[exo.id] ? null : { img: [], ins: exo.ins || [] };
   return m;
 }
-/* La miniature d'un exercice de la bibliothèque : le corps de l'atlas qui exécute son mouvement, avec les couleurs de
-   sa fiche (muscles qui travaillent en rose) et son matériel. Rendue d'avance par outils/atlas/outils/vignettes.cjs :
-   une image fixe (WebP, fond transparent : la case lui donne le fond de la fiche, clair ou sombre) et une répétition
-   en boucle qui part de cette même image, une par thème (H.264, le fond de la case dans la vidéo). L'image s'affiche
-   tout de suite ; la boucle se pose par-dessus quand la case reste à l'écran (voir vignetteEnVideo), jamais en
-   mouvement réduit. Un exercice fusionné montre celle de l'exercice qui l'a remplacé, comme son mouvement ; un
-   exercice créé par l'utilisateur, ou sorti de la bibliothèque, n'en a pas. */
-const DOSSIER_VIGNETTES_3D = 'assets/atlas/vignettes/';
-function idVignette3D(exo) {
-  return exo && !exo.perso ? mouvementExercice(exo.id) : null;
-}
-function vignette3DExercice(exo) {
-  const id = idVignette3D(exo);
-  return id ? DOSSIER_VIGNETTES_3D + encodeURIComponent(id) + '.webp' : null;
-}
-function animationVignette3D(id) {
-  return DOSSIER_VIGNETTES_3D + encodeURIComponent(id) + (themeClairActif() ? '.clair' : '.sombre') + '.mp4';
-}
 function vignettes3DAnimees() {
   return !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 /* Vignette utilisée dans les listes (bibliothèque, sélecteurs, séance,
-   programmes) : la miniature 3D de l'exercice, toujours, quand il a son
-   mouvement. Sinon (exercice créé par l'utilisateur, sorti de la
-   bibliothèque) : sa vidéo ou ses photos d'Administration, la photo de
+   programmes) : sa vidéo ou ses photos d'Administration, la photo de
    EXERCICE_MEDIA s'il y est reconnu, à défaut le schéma corps. */
 function medaillonExercice(exo, anime) {
   // « anime » (séance, aperçu d'un programme : quelques exercices à la
   // fois) : une vidéo ajoutée dans Administration joue en boucle, sans son.
-  // Un exercice de la bibliothèque qui a son mouvement montre toujours sa miniature 3D, même si une vidéo ou des
-  // photos lui ont été posées autrefois dans Administration (c'étaient des copies de SmartWorkout, sans licence) :
-  // chargée près de l'écran seulement, la bibliothèque en affiche des centaines.
-  const v3d = vignette3DExercice(exo);
-  if (v3d) {
-    // En séance (« anime ») : l'image seule, comme les vidéos SmartWorkout plus bas (la séance se redessine à chaque série).
-    const boucle = !anime && vignettes3DAnimees() ? ` data-anim3d="${escapeHtml(idVignette3D(exo))}"` : '';
-    return `<img class="vignette-3d${boucle ? ' vignette-differee' : ''}" src="${v3d}" alt="" decoding="async" loading="lazy"${boucle} data-repli="${escapeHtml(exo.groupe || '')}">`;
-  }
   const sw = !exo.perso && videoExercice(exo);
   // Vidéo ajoutée dans Administration : en séance, elle joue en boucle ; dans les listes, son image d'aperçu
   // (chargée près de l'écran seulement).
@@ -21092,8 +21014,8 @@ function vignetteEnVideo(img) {
   ['muted', 'loop', 'playsinline', 'autoplay', 'disablepictureinpicture', 'disableremoteplayback'].forEach(a => v.setAttribute(a, ''));
   v.setAttribute('aria-hidden', 'true');
   v.addEventListener('playing', () => v.classList.add('prete'), { once: true });
-  // Vidéo de l'exercice (copie SmartWorkout dans l'appli), ou miniature 3D : la boucle du thème affiché.
-  v.src = img.dataset.video || animationVignette3D(img.dataset.anim3d);
+  // Vidéo de l'exercice (copie SmartWorkout dans l'appli).
+  v.src = img.dataset.video;
   img.after(v);
   img._video = v;
   vignettesActives.add(img);
@@ -21105,20 +21027,6 @@ function vignetteSansVideo(img) {
   img._video = null;
   vignettesActives.delete(img);
   if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} v.remove(); }
-}
-/* Thème changé : les boucles des miniatures 3D à l'écran prennent celles de l'autre fond. */
-function majVideosVignettes3D() {
-  for (const img of vignettesActives) {
-    const v = img._video, id = img.dataset.anim3d;
-    if (!v || !id) continue;
-    const src = animationVignette3D(id);
-    if (v.getAttribute('src') === src) continue;
-    v.classList.remove('prete');
-    v.addEventListener('playing', () => v.classList.add('prete'), { once: true });
-    v.src = src;
-    const p = v.play();
-    if (p && p.catch) p.catch(() => {});
-  }
 }
 function promouvoirVignetteEnAttente() {
   for (const img of vignettesEnAttente) {
@@ -22228,7 +22136,6 @@ function renderZonesMuscu(idCible) {
   let html = `<div class="titre-section">Cette semaine · ${fmt(lundi)} – ${fmt(decalerJours(lundi, 6))}</div>
     <p class="note" style="margin:0 0 6px;">Seules les séries de travail comptent (proches de l'échec) : 1 pour le muscle principal de l'exercice, 0,5 pour ses muscles secondaires. Les séries marquées « Échauffement » et celles trop légères par rapport à ton 1RM récent (plus de ${RIR_MAX_SERIE_TRAVAIL} répétitions en réserve estimées) sont ignorées.</p>
 `;
-  html += boutonAtlasHTML('semaine', null, 'Voir sur le corps en 3D');
   html += actifs.length
     ? actifs.map(g => ligneZoneHTML(g, semaine[g]) + detailFaisceauxHTML(g, faisceaux)).join('')
     : '<p class="note">Aucune série faite cette semaine pour l\'instant.</p>';
@@ -24092,151 +23999,16 @@ function mediaStatiqueFicheHTML(e, media) {
   return `<div class="fiche-exo-image${corps.mannequin ? ' fiche-exo-corps' : ''}"><div class="schema-repli">${corps.html}</div></div>
     <p class="note fiche-exo-note-source">${corps.mannequin ? corps.legende : 'Pas de photo pour cet exercice précis : schéma du groupe musculaire ciblé.'}</p>`;
 }
-/* ---------- Le mouvement en 3D dans la fiche d'un exercice ----------
-   Dès qu'on ouvre un exercice, le corps de l'atlas l'exécute dans la fiche (même modèle, mêmes couleurs que l'atlas
-   en mode « Exercice »). Le cadre charge le modèle à la demande ; s'il ne peut pas s'afficher, la photo (ou le corps
-   dessiné) reprend sa place. Un seul cadre vivant à la fois : il est défait quand la fiche se ferme, quand on passe
-   à la photo, et pendant que l'atlas est ouvert en grand. */
-const IC_FICHE_3D = {
-  pause: '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1" /><rect x="5" y="3" width="5" height="18" rx="1" /></svg>',
-  lecture: '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5z" /></svg>',
-  grand: '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>'
-};
-let ficheMouvement = null, ficheMouvementJeton = 0;
-/* Vidéos d'exercice filmées dans Blender avec le corps « Bodybuilder Man Anatomy Practice Basemesh » d'AaronJOlson
-   (licence CC BY 4.0 : l'auteur est crédité sous la vidéo), mains et pieds ajoutés, sans tête. Rendues par
-   outils/atlas/video/corps-bodybuilder (lot.sh). Essai, un exercice à la fois avant toute la bibliothèque : la vidéo
-   passe avant le mouvement en 3D de la fiche, qui reste à portée d'un bouton. */
-const VIDEOS_CORPS = {};   // aucune pour l'instant (vidéos Blender retirées de l'appli en attendant)
-const CREDIT_CORPS = 'Corps 3D : <a href="https://sketchfab.com/3d-models/bodybuilder-man-anatomy-practice-basemesh-67f60a34b71e497ead72645e8c5e9151" target="_blank" rel="noopener">« Bodybuilder Man Anatomy Practice Basemesh »</a> par AaronJOlson, licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>, adapté (mains et pieds ajoutés, sans tête).';
-function videoCorpsExercice(e) {
-  return e && !e.perso && Object.prototype.hasOwnProperty.call(VIDEOS_CORPS, e.id) ? VIDEOS_CORPS[e.id] : null;
-}
 function videoSWFicheHTML(e, v) {
   return `<div class="fiche-exo-video"><span class="hd-place" data-url="${escapeHtml(v.video)}"${v.poster ? ` data-poster="${escapeHtml(v.poster)}"` : ''} data-label="Démonstration : ${escapeHtml(libelleExercice(e))}"></span></div>
-    <p class="note fiche-exo-note-source">Vidéo : SmartWorkout.${atlasDisponible() && mouvementExercice(e.id) ? ` <button type="button" class="lien-texte" onclick="basculerMediaFiche(${argJs(e.id)}, '3d')">Voir le mouvement en 3D</button>` : ''}</p>`;
+    <p class="note fiche-exo-note-source">Vidéo : SmartWorkout.</p>`;
 }
-function videoCorpsFicheHTML(e) {
-  const reduit = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return `<div class="fiche-exo-film"><video src="${escapeHtml(videoCorpsExercice(e))}"${reduit ? ' controls' : ' autoplay loop'} muted playsinline preload="auto" aria-label="Démonstration : ${escapeHtml(libelleExercice(e))}"></video></div>
-    <p class="note fiche-exo-note-source">${CREDIT_CORPS}${atlasDisponible() && mouvementExercice(e.id) ? ` <button type="button" class="lien-texte" onclick="basculerMediaFiche(${argJs(e.id)}, '3d')">Voir le mouvement en 3D</button>` : ''}</p>`;
-}
-function mouvementFicheHTML(e, media) {
-  const photo = !!(media && media.img && media.img.length);
-  return `<div class="fiche-exo-3d" id="fiche-exo-3d" data-exercice="${escapeHtml(e.id)}">
-      <div class="atlas-attente" role="status"><i aria-hidden="true"></i>Chargement du mouvement…</div>
-    </div>
-    <p class="note fiche-exo-note-source">Mouvement en 3D : glisse de gauche à droite pour tourner.${estVideoSmartWorkout(videoExercice(e)) ? ` <button type="button" class="lien-texte" onclick="basculerMediaFiche(${argJs(e.id)}, 'sw')">Voir la vidéo</button>` : videoCorpsExercice(e) ? ` <button type="button" class="lien-texte" onclick="basculerMediaFiche(${argJs(e.id)}, 'film')">Voir la vidéo</button>` : photo ? ` <button type="button" class="lien-texte" onclick="basculerMediaFiche(${argJs(e.id)}, 'photo')">Voir la photo</button>` : ''}</p>`;
-}
-function fermerMouvementFiche() {
-  ficheMouvementJeton++;
-  if (!ficheMouvement) return;
-  const m = ficheMouvement; ficheMouvement = null;
-  clearInterval(m.veille);
-  try { m.apercu.detruire(); } catch (err) { /* contexte graphique déjà perdu : rien à défaire */ }
-}
-/* Ferme tout ce qui tourne dans la fiche : l'alternance des photos et le mouvement en 3D. */
-function fermerMediasFiche() { arreterAnimationFiche(); fermerMouvementFiche(); }
-async function monterMouvementFiche(exo) {
-  fermerMouvementFiche();
-  const cadre = document.getElementById('fiche-exo-3d');
-  if (!cadre) return;
-  const jeton = ficheMouvementJeton, mouvement = mouvementExercice(exo.id);
-  try {
-    const [[tampon, peau]] = await Promise.all([chargerModeleAtlas(), chargerScriptAtlas(ATLAS_FICHIERS.moteur), chargerScriptAtlas(ATLAS_FICHIERS.mouvements)]);
-    // Fiche refermée, autre exercice ouvert ou photo demandée pendant le chargement : on ne monte rien.
-    if (jeton !== ficheMouvementJeton || !document.body.contains(cadre)) return;
-    if (!(window.AnqaMouvements && AnqaMouvements.specDe(mouvement))) throw new Error('mouvement');
-    cadre.innerHTML = '';
-    const apercu = AnqaAtlas.apercu(cadre, tampon, {
-      clair: themeClairActif(), accent: couleurCssAtlas('--corps-cible', '#f472b6'), peau,
-      carte: structures => carteExerciceAtlas(exo, structures), exercice: { exercice: mouvement }
-    });
-    if (!apercu.anime) { apercu.detruire(); throw new Error('animation'); }
-    const reduit = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const m = ficheMouvement = { apercu, id: exo.id, voulu: !reduit, veille: 0 };
-    cadre.insertAdjacentHTML('beforeend', `<button type="button" class="fiche-3d-btn fiche-3d-lecture" onclick="basculerLectureFiche()"></button>
-      <button type="button" class="fiche-3d-btn fiche-3d-grand" onclick="agrandirMouvementFiche()" aria-label="Ouvrir l'atlas en grand : muscles, couches, vues">${IC_FICHE_3D.grand}</button>`);
-    majLectureFiche();
-    // Le mouvement ne tourne que lorsqu'il se voit (autre onglet de la fiche, fiche défilée, appli en arrière-plan : en
-    // pause). Une veille regarde la place du cadre à l'écran quatre fois par seconde. Pas d'IntersectionObserver ici :
-    // dans le moteur web d'iOS, il peut rendre son premier verdict (« pas visible ») pendant que la fiche finit de
-    // glisser en place, puis se taire tant que rien ne se redessine — et le mouvement, mis en pause, ne repartait plus.
-    const veiller = () => { if (ficheMouvement !== m) return; const veut = m.voulu && cadreFicheVisible(cadre); if (veut !== apercu.lecture()) apercu.lecture(veut); };
-    m.veille = setInterval(veiller, 250);
-    veiller();
-  } catch (err) {
-    console.warn('[Atlas] fiche', err && err.message);
-    if (jeton !== ficheMouvementJeton) return;
-    fermerMouvementFiche();
-    basculerMediaFiche(exo.id, 'photo', true);
-  }
-}
-/* Le cadre du mouvement se voit-il ? Présent, affiché (un autre onglet de la fiche le réduit à rien), et à l'écran pour
-   une part suffisante de sa hauteur. */
-function cadreFicheVisible(cadre) {
-  if (document.hidden || !cadre.isConnected) return false;
-  const r = cadre.getBoundingClientRect();
-  if (r.width < 2 || r.height < 2) return false;
-  return Math.min(innerHeight, r.bottom) - Math.max(0, r.top) >= 0.15 * r.height;
-}
-function majLectureFiche() {
-  const b = document.querySelector('#fiche-exo-3d .fiche-3d-lecture');
-  if (!b || !ficheMouvement) return;
-  b.innerHTML = ficheMouvement.voulu ? IC_FICHE_3D.pause : IC_FICHE_3D.lecture;
-  b.setAttribute('aria-label', ficheMouvement.voulu ? 'Mettre le mouvement en pause' : 'Lancer le mouvement');
-}
-function basculerLectureFiche() {
-  if (!ficheMouvement) return;
-  ficheMouvement.voulu = !ficheMouvement.voulu;
-  ficheMouvement.apercu.lecture(ficheMouvement.voulu);
-  majLectureFiche();
-}
-/* Passe de la 3D à la photo (ou au corps dessiné) et retour. `repli` : la 3D n'a pas pu s'afficher. */
-function basculerMediaFiche(id, vers, repli) {
-  const zone = document.getElementById('fiche-exo-media'), e = trouverExercice(id);
-  if (!zone || !e) return;
-  const media = mediaExercice(e);
-  fermerMediasFiche();
-  const vsw = videoExercice(e);
-  if (vers === 'sw' && estVideoSmartWorkout(vsw)) {
-    zone.innerHTML = videoSWFicheHTML(e, vsw); brancherVideosHD(zone);
-  } else if (vers === 'film' && videoCorpsExercice(e)) {
-    zone.innerHTML = videoCorpsFicheHTML(e);
-  } else if (vers === 'photo') {
-    zone.innerHTML = mediaStatiqueFicheHTML(e, media)
-      + (repli ? '' : `<p class="note fiche-exo-note-source"><button type="button" class="lien-texte" onclick="basculerMediaFiche(${argJs(e.id)}, '3d')">Voir le mouvement en 3D</button></p>`);
-    if (media && media.img && media.img.length > 1) demarrerAnimationFiche();
-  } else {
-    zone.innerHTML = mouvementFicheHTML(e, media);
-    monterMouvementFiche(e);
-  }
-}
-/* Ouvre l'atlas en grand sur le même exercice. Le cadre de la fiche est défait pendant ce temps (voir
-   suspendreMouvementFiche) ; il revient quand l'atlas se referme. */
-function agrandirMouvementFiche() {
-  const id = ficheMouvement && ficheMouvement.id;
-  if (id) ouvrirAtlas('exercice', { exercice: id });
-}
-/* L'atlas s'ouvre par-dessus la fiche d'un exercice (bouton d'agrandissement ou « Explorer les muscles en 3D ») :
-   le cadre 3D de la fiche est défait, ou son chargement abandonné, pour ne garder qu'un corps en mémoire graphique. */
-function suspendreMouvementFiche() {
-  const cadre = document.getElementById('fiche-exo-3d');
-  if (!cadre) return;
-  fermerMouvementFiche();
-  cadre.innerHTML = '<div class="atlas-attente" role="status">Ouvert en grand</div>';
-}
-/* L'atlas vient de se refermer : si la fiche d'un exercice est restée ouverte dessous, son cadre 3D reprend. */
-function reprendreMouvementFiche() {
-  const cadre = document.getElementById('fiche-exo-3d'), fiche = document.getElementById('fiche-exercice-modal');
-  if (!cadre || ficheMouvement || !fiche || !fiche.classList.contains('show')) return;
-  const e = trouverExercice(cadre.dataset.exercice);
-  if (e) { cadre.innerHTML = '<div class="atlas-attente" role="status"><i aria-hidden="true"></i>Chargement du mouvement…</div>'; monterMouvementFiche(e); }
-}
+/* Ferme ce qui tourne dans la fiche : l'alternance des photos. */
+function fermerMediasFiche() { arreterAnimationFiche(); }
 function afficherFicheExerciceBiblio(id, options) {
   const e = trouverExercice(id);
   if (!e) return;
-  fermerMouvementFiche();
+  fermerMediasFiche();
   const opts = options || {};
   const histoSource = opts.historique || musculationHistorique;
   ficheHisto = { id, historique: histoSource, periode: ficheHisto ? ficheHisto.periode : '6m', metriques: ficheHisto ? ficheHisto.metriques : ['1rm', 'vol', 'reps'], grand: false };
@@ -24260,20 +24032,10 @@ function afficherFicheExerciceBiblio(id, options) {
   const video = videoBrute && videoBrute.video ? videoBrute : null;
   // Image collée à la place d'une vidéo introuvable : affichée comme photo.
   if (videoBrute && !videoBrute.video && videoBrute.poster && !(media && media.img && media.img.length)) media = { img: [videoBrute.poster] };
-  // Le mouvement en trois dimensions s'affiche d'emblée quand l'exercice en a un (et que l'appareil sait l'afficher) :
-  // il prend la place de la photo, qui reste à portée d'un bouton quand il y en a une.
-  // Il passe aussi avant une vidéo posée autrefois dans Administration (des copies de SmartWorkout, sans licence) :
-  // elle ne sert plus qu'aux exercices sans mouvement (créés par l'utilisateur) et aux appareils sans 3D.
-  // Bêta : la vidéo SmartWorkout passe d'abord ; puis la vidéo filmée du corps 3D ; puis le mouvement en 3D.
+  // Bêta : la vidéo SmartWorkout passe d'abord.
   const videoSW = estVideoSmartWorkout(video) ? video : null;
-  const film = !videoSW && videoCorpsExercice(e);
-  const mouvement3d = !videoSW && !film && atlasDisponible() && mouvementExercice(e.id);
   if (videoSW) {
     html += `<div id="fiche-exo-media">${videoSWFicheHTML(e, videoSW)}</div>`;
-  } else if (film) {
-    html += `<div id="fiche-exo-media">${videoCorpsFicheHTML(e)}</div>`;
-  } else if (mouvement3d) {
-    html += `<div id="fiche-exo-media">${mouvementFicheHTML(e, media)}</div>`;
   } else if (video) {
     html += `<div class="fiche-exo-video"><span class="hd-place" data-url="${escapeHtml(video.video)}"${video.poster ? ` data-poster="${escapeHtml(video.poster)}"` : ''} data-label="Démonstration : ${escapeHtml(libelleExercice(e))}"></span></div>`;
   } else {
@@ -24285,7 +24047,6 @@ function afficherFicheExerciceBiblio(id, options) {
     <div class="fiche-muscles"><span class="principal">${escapeHtml(GROUPES_MUSCULAIRES[e.groupe] || '')}</span>${(e.secondaires || []).filter(g => g !== e.groupe && GROUPES_MUSCULAIRES[g]).map(g => `<span>${escapeHtml(GROUPES_MUSCULAIRES[g])}</span>`).join('')}</div>
     ${coiffeExercice(e) ? `<p class="note fiche-coiffe">Coiffe des rotateurs : ${escapeHtml(coiffeExercice(e).texte)}.</p>` : ''}
     ${faisceauxFicheHTML(e)}
-    ${boutonAtlasHTML('exercice', e.id, mouvement3d || film || videoSW ? 'Explorer les muscles en 3D' : mouvementExercice(e.id) ? 'Voir le mouvement en 3D' : 'Voir les muscles en 3D')}
     <div class="fiche-record" style="margin-top:6px;"><span>Matériel</span><b>${MATERIELS[e.materiel].ic} ${escapeHtml(MATERIELS[e.materiel].label)}</b></div>
   </div>`;
 
@@ -24312,8 +24073,7 @@ function afficherFicheExerciceBiblio(id, options) {
   brancherVideosHD(document.getElementById('fiche-exercice-container'));
   rendreHistoriqueFiche();
   ouvrirModal('fiche-exercice-modal');
-  if (mouvement3d) monterMouvementFiche(e);
-  else if (!film && !video && media && media.img && media.img.length > 1) demarrerAnimationFiche();
+  if (!video && media && media.img && media.img.length > 1) demarrerAnimationFiche();
   // Ouverture sur la vidéo (onglet Instructions), sauf onglet demandé
   // (ex. depuis les statistiques, on ouvre sur le résumé).
   choisirOngletFiche(opts.onglet || 'technique');
@@ -24564,8 +24324,6 @@ function prechargerVideosExercices(ids) {
   if (economieDonnees()) return;
   ids.forEach(id => {
     const exo = trouverExercice(id);
-    // Un exercice qui a sa miniature 3D ne montre pas de vidéo : rien à précharger (voir agrandirVideoExercice).
-    if (exo && vignette3DExercice(exo) && !estVideoSmartWorkout(videoExercice(exo))) return;
     const v = exo && (!exo.perso || typeof exo.video === 'string') && videoExercice(exo);
     // Copie dans l'appli (SmartWorkout) : lue sur place sans attente, rien à précharger ; chaque vidéo gardée prête
     // occupe un lecteur de l'iPhone (seize au plus), ce qui le ralentissait en séance.
@@ -24605,11 +24363,7 @@ function agrandirVideoExercice(exerciceId) {
   if (!exo) return;
   const zone = document.getElementById('video-zoom-media');
   document.getElementById('video-zoom-titre').textContent = libelleExercice(exo);
-  // La démonstration en grand est celle que montre la miniature : le mouvement en 3D, dans l'atlas ouvert sur
-  // l'exercice, même si une vidéo lui a été posée autrefois dans Administration. La vidéo, la photo ou le corps
-  // dessiné restent pour un appareil sans 3D et pour les exercices sans miniature (créés par l'utilisateur).
   const v = videoExercice(exo);
-  if (atlasDisponible() && vignette3DExercice(exo) && !estVideoSmartWorkout(v)) { ouvrirAtlas('exercice', { exercice: exo.id }); return; }
   if (v && v.video) {
     zone.innerHTML = `<span class="hd-place" data-url="${escapeHtml(v.video)}"${v.poster ? ` data-poster="${escapeHtml(v.poster)}"` : ''} data-label="Démonstration : ${escapeHtml(libelleExercice(exo))}"></span>`;
     const hd = brancherVideosHD(zone, true)[0];
@@ -25011,8 +24765,7 @@ function niveauxDepuisPoids(poids) {
 function contient(n, ...mots) { return mots.some(m => n.includes(m)); }
 /* Rotations de l'épaule (interne ou externe, bras le long du corps ou à 90°) : c'est la coiffe des rotateurs qui
    travaille d'abord — le sous-scapulaire en rotation interne, le sous-épineux et le petit rond en rotation externe
-   (la rotation cubaine en est une, bras levé). Identifiants des structures de l'atlas ; elles y sont rangées
-   « stabilisateurs » de l'épaule, à peine teintées, alors qu'ici elles font le mouvement. */
+   (la rotation cubaine en est une, bras levé). */
 const COIFFE_ROTATEURS = {
   interne: { muscles: ['subscapulaire'], texte: 'sous-scapulaire' },
   externe: { muscles: ['infra_epineux', 'petit_rond'], texte: 'sous-épineux et petit rond' }
@@ -25882,340 +25635,6 @@ function couleursSemaine() {
   return { series, couleurs: couleursZones(series) };
 }
 
-/* =====================================================================
-   ATLAS MUSCULAIRE 3D — le corps écorché en trois dimensions
-   (assets/atlas : moteur, mouvements et modèle ; voir son LISEZMOI).
-   Chaque muscle y est un objet à part entière : on le touche, il se nomme,
-   on retire les couches pour voir les muscles profonds, et le corps sait
-   exécuter quelques exercices. Ses couleurs viennent des données réelles
-   de l'entraînement, par les mêmes calculs que les écrans existants
-   (séries de travail, zones, faisceaux) : rien n'est inventé, et un muscle
-   sans donnée reste neutre.
-   Chargé à la demande. Sans WebGL 2, les boutons d'accès n'apparaissent
-   pas : le mannequin dessiné reste seul.
-   ===================================================================== */
-const ATLAS_FICHIERS = { moteur: 'assets/atlas/atlas3d.js', mouvements: 'assets/atlas/atlas-mouvements.js', modele: 'assets/atlas/atlas.bin', peau: 'assets/atlas/atlas-peau.bin' };
-/* Tous les exercices de la bibliothèque ont leur mouvement (la table est dans atlas-mouvements.js, chargé à la
-   demande). Un exercice fusionné dans un autre joue le mouvement de celui qui l'a remplacé, comme partout ailleurs
-   dans l'appli. Un exercice créé par l'utilisateur ou venu de la communauté, ou un ancien exercice sorti de la
-   bibliothèque, montre ses muscles, corps immobile. Renvoie l'identifiant dont jouer le mouvement, ou null. */
-/* Mouvements en 3D des exercices (fiche, miniatures des listes, atlas ouvert sur un exercice) : coupés pour l'instant,
-   les vidéos SmartWorkout (bêta) les remplacent ; l'atlas des muscles reste. true les remet partout. */
-let MOUVEMENTS_3D = false;
-function mouvementExercice(id) {
-  if (!MOUVEMENTS_3D) return null;
-  const cible = cibleFusion(id);
-  return IDS_EXERCICES_LIVRES.has(cible) ? cible : IDS_EXERCICES_LIVRES.has(id) ? id : null;
-}
-const MODES_ATLAS = [['exercice', 'Exercice'], ['semaine', 'Semaine'], ['seance', 'Dernière séance'], ['frequence', 'Fréquence'], ['progression', 'Progression'], ['equilibre', 'Équilibre'], ['anatomie', 'Anatomie']];
-/* Part de la couleur du groupe que prend un muscle selon son rôle dans ce groupe. */
-const POIDS_ROLE_ATLAS = { principal: 1, synergiste: 0.6, stabilisateur: 0.35 };
-const LIBELLES_ROLE_ATLAS = { principal: 'muscle moteur', synergiste: "muscle d'appoint", stabilisateur: 'stabilisateur' };
-const JOURS_ATLAS = 28;
-let atlasMonte = null, atlasScripts = {}, atlasExercice = null, atlasDonnees = null;
-
-/* Toute la 3D (atlas des muscles, ses boutons, le modèle) est coupée pour l'instant : les vidéos SmartWorkout (bêta)
-   la remplacent. true la remet (avec MOUVEMENTS_3D pour les mouvements des exercices). */
-let ATLAS_3D = false;
-function atlasDisponible() { return ATLAS_3D && typeof WebGL2RenderingContext !== 'undefined'; }
-/* Le modèle et la peau, lus une seule fois par visite : la fiche d'un exercice et l'atlas s'en servent tour à tour
-   (le moteur ne modifie pas ces tampons). La peau est facultative : si son fichier manque ou ne se charge pas, le
-   corps reste l'écorché. Un échec n'est pas retenu : la prochaine ouverture réessaie. */
-let atlasModele = null;
-function chargerModeleAtlas() {
-  if (!atlasModele) {
-    atlasModele = Promise.all([
-      fetch(ATLAS_FICHIERS.modele).then(r => { if (!r.ok) throw new Error('modèle'); return r.arrayBuffer(); }),
-      fetch(ATLAS_FICHIERS.peau).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
-    ]);
-    atlasModele.catch(() => { atlasModele = null; });
-  }
-  return atlasModele;
-}
-function chargerScriptAtlas(src) {
-  if (!atlasScripts[src]) atlasScripts[src] = new Promise((ok, ko) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.onload = ok;
-    s.onerror = () => { delete atlasScripts[src]; s.remove(); ko(new Error('script')); };
-    document.head.appendChild(s);
-  });
-  return atlasScripts[src];
-}
-function couleurCssAtlas(nom, repli) {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
-  return /^#[0-9a-f]{6}$/i.test(v) ? v : repli;
-}
-/* Mélange de deux couleurs « #rrggbb » : t = 0 donne a, t = 1 donne b. */
-function melangerCouleurs(a, b, t) {
-  const n = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const x = n(a), y = n(b);
-  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
-}
-
-/* Ce que l'atlas montre, calculé une fois à l'ouverture sur l'historique réel :
-   - semaine : séries de travail par groupe et par faisceau, semaine en cours (séance active comprise) ;
-   - seance : la dernière séance (ou celle en cours), séries directes et indirectes par groupe ;
-   - frequence, derniere : jours d'entraînement par groupe sur 28 jours, et dernière date ;
-   - progression : meilleur 1RM estimé des 28 derniers jours contre les 28 précédents, mêmes exercices ;
-   - equilibre : volume moyen par semaine sur 28 jours, et faisceaux en retard d'après les règles des faisceaux. */
-function donneesAtlas() {
-  const auj = todayStr(), lundi = lundiDeLaSemaine(auj);
-  const faisceauxSemaine = {};
-  const semaine = seriesSemaine(lundi, true, null, faisceauxSemaine);
-  const debut = decalerJours(auj, -(JOURS_ATLAS - 1)), avantDebut = decalerJours(auj, -(2 * JOURS_ATLAS - 1));
-  const cache = new Map();
-  const jours = {}, derniere = {}, volume = {}, faisceaux = {};
-  musculationHistorique.forEach(h => {
-    if (!h || !h.date || h.date > auj) return;
-    const parGroupe = ajouterSeriesParGroupe({}, h.exercices, { date: h.date, historique: musculationHistorique, cache, faisceaux: h.date >= debut ? faisceaux : null });
-    Object.keys(parGroupe).forEach(g => {
-      if (parGroupe[g] < 1) return;
-      if (!derniere[g] || h.date > derniere[g]) derniere[g] = h.date;
-      if (h.date >= debut) (jours[g] = jours[g] || new Set()).add(h.date);
-    });
-    if (h.date >= debut) Object.keys(parGroupe).forEach(g => { volume[g] = (volume[g] || 0) + parGroupe[g]; });
-  });
-  // Dernière séance : celle en cours, sinon toutes les séances du dernier jour d'entraînement.
-  const seance = { date: null, enCours: false, directs: {}, indirects: {} };
-  const compter = (exercices, date) => (exercices || []).forEach(e => {
-    const exo = trouverExercice(e.exerciceId);
-    if (!exo) return;
-    const ref = reference1RMExercice(e.exerciceId, date, musculationHistorique, exercices, cache);
-    const n = (e.series || []).filter(x => estSerieDeTravail(x, ref)).length;
-    if (!n) return;
-    if (ZONES_VOLUME[exo.groupe]) seance.directs[exo.groupe] = (seance.directs[exo.groupe] || 0) + n;
-    (exo.secondaires || []).forEach(g => { if (g !== exo.groupe && ZONES_VOLUME[g]) seance.indirects[g] = (seance.indirects[g] || 0) + n; });
-  });
-  if (musculationSessionActive && (musculationSessionActive.exercices || []).some(e => (e.series || []).some(x => x.fait))) {
-    seance.date = auj; seance.enCours = true; compter(musculationSessionActive.exercices, auj);
-  } else {
-    const dates = musculationHistorique.map(h => h && h.date).filter(d => d && d <= auj).sort();
-    seance.date = dates.length ? dates[dates.length - 1] : null;
-    if (seance.date) musculationHistorique.filter(h => h.date === seance.date).forEach(h => compter(h.exercices, h.date));
-  }
-  // Progression : par groupe, les exercices faits dans les deux périodes, et le rapport de leur meilleur 1RM estimé.
-  const recent = musculationHistorique.filter(h => h && h.date >= debut && h.date <= auj), avant = musculationHistorique.filter(h => h && h.date >= avantDebut && h.date < debut);
-  const progression = {};
-  [...new Set(recent.flatMap(h => (h.exercices || []).map(e => e.exerciceId)))].forEach(id => {
-    const exo = trouverExercice(id);
-    if (!exo || !ZONES_VOLUME[exo.groupe]) return;
-    const a = meilleur1RM(id, avant), b = meilleur1RM(id, recent);
-    // Sans charge ou au temps : la valeur ne se lit pas en kilos, la fiche dit les deux séries telles quelles.
-    if (a && b) (progression[exo.groupe] = progression[exo.groupe] || []).push({ nom: libelleExercice(exo), avant: a.valeur, apres: b.valeur, rapport: b.valeur / a.valeur, texte: mesureExercice(exo).aPart ? texteSerie(exo, a.poids, a.reps) + ' → ' + texteSerie(exo, b.poids, b.reps) : '' });
-  });
-  Object.keys(progression).forEach(g => {
-    const r = progression[g].map(x => x.rapport).sort((x, y) => x - y), m = r.length % 2 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2;
-    progression[g] = { exercices: progression[g], evolution: m - 1 };
-  });
-  // Équilibre : faisceaux en retard dans leur groupe (règles des faisceaux, sur 28 jours).
-  const retards = {};
-  Object.keys(FAISCEAUX).forEach(g => {
-    const total = FAISCEAUX[g].reduce((s, [cle]) => s + (faisceaux[cle] || 0), 0);
-    avisFaisceaux(g, faisceaux, total).forEach(a => { retards[a.faisceau] = a.texte; });
-  });
-  return { auj, lundi, semaine, faisceauxSemaine, seance, jours, derniere, volume, faisceaux, progression, retards, entraine: Object.keys(volume).some(g => volume[g] > 0) };
-}
-
-/* « d'aujourd'hui », « d'hier », « du 3 novembre » : une date dans une phrase. */
-function dateDansPhraseAtlas(iso) {
-  const t = formatDateDisplay(iso).toLowerCase();
-  return (/^(aujourd|hier|avant-hier)/.test(t) ? "d'" : 'du ') + t;
-}
-/* Couleurs neutres du corps quand il sert de carte (les couleurs sont réservées aux données). */
-function neutresAtlas() {
-  return avecPeauAtlas(themeClairActif() ? { muscle: '#c9c9d0', tendon: '#e3e3e8', os: '#dadadf' } : { muscle: '#6c6c75', tendon: '#9d9da5', os: '#8c8c94' });
-}
-/* Pendant un exercice, le corps bouge : il lui faut plus de lumière que sur une carte immobile. */
-function neutresExerciceAtlas() {
-  return avecPeauAtlas(themeClairActif() ? { muscle: '#c3c4cc', tendon: '#e6e6ea', os: '#dcdce0' } : { muscle: '#a2a4af', tendon: '#d3d4da', os: '#c0c1c8' });
-}
-/* La peau gardée sur la tête, les mains et les pieds prend la teinte du corps, pour un corps d'un seul tenant : un ton
-   entre celui des muscles au repos et celui des tendons (lisse, sans sillons, elle paraîtrait plus sombre que les
-   muscles à teinte égale). Le mode « Anatomie », aux couleurs naturelles, garde une peau naturelle. */
-function avecPeauAtlas(N) { N.peau = melangerCouleurs(N.muscle, N.tendon, 0.35); return N; }
-/* Niveaux des faisceaux d'un exercice, tous groupes confondus : 2 = principal, 1 = un peu (comme sur sa fiche). */
-function niveauxFaisceauxExercice(exo) {
-  const tous = {};
-  groupesAFaisceaux(exo).forEach(g => Object.assign(tous, niveauxFaisceauxManuels(exo, g) || niveauxDepuisPoids(repartitionFaisceauxEstimee(exo, g))));
-  return tous;
-}
-/* Pour une structure, la teinte que donne chacun de ses liens (groupe, faisceau, rôle) dans le mode demandé :
-   { c: couleur, k: force de 0 à 1 } ou null quand il n'y a rien à montrer. */
-function teinteLienAtlas(mode, lien, D) {
-  const g = lien.groupe, rose = couleurCssAtlas('--corps-cible', '#f472b6');
-  if (mode === 'semaine') {
-    const n = D.semaine[g] || 0;
-    if (!(n > 0)) return null;
-    // Comme sur la figure des faisceaux : plus le faisceau a de séries dans son groupe, plus sa couleur est franche.
-    let k = 1;
-    if (lien.faisceau && FAISCEAUX[g]) { const max = Math.max(...FAISCEAUX[g].map(([cle]) => D.faisceauxSemaine[cle] || 0)); if (max > 0) k = 0.3 + 0.7 * (D.faisceauxSemaine[lien.faisceau] || 0) / max; }
-    return { c: ZONES_INFO[cleZoneVolume(g, n)].couleur, k };
-  }
-  if (mode === 'seance') return D.seance.directs[g] ? { c: rose, k: 1 } : D.seance.indirects[g] ? { c: rose, k: 0.45 } : null;
-  if (mode === 'frequence') { const n = D.jours[g] ? D.jours[g].size : 0; return n ? { c: rose, k: 0.3 + 0.7 * Math.min(1, n / (3 * JOURS_ATLAS / 7)) } : null; }
-  if (mode === 'progression') {
-    const p = D.progression[g];
-    if (!p) return null;
-    return { c: p.evolution >= 0.02 ? couleurCssAtlas('--ok', '#32d74b') : p.evolution <= -0.02 ? couleurCssAtlas('--attention', '#ff9f0a') : (themeClairActif() ? '#7d8799' : '#8e98ab'), k: 1 };
-  }
-  if (mode === 'equilibre') {
-    if (lien.faisceau && D.retards[lien.faisceau]) return { c: couleurCssAtlas('--attention', '#ff9f0a'), k: 1 };
-    if (D.entraine && ZONES_VOLUME[g] && cleZoneVolume(g, (D.volume[g] || 0) * 7 / JOURS_ATLAS) === 'sous') return { c: ZONES_INFO.sous.couleur, k: 1 };
-    return null;
-  }
-  if (mode === 'exercice' && atlasExercice) return teinteExerciceAtlas(atlasExercice, lien);
-  return null;
-}
-/* La teinte d'un lien pour un exercice donné. ctx : { exo, niveaux (mis de côté ici) }. */
-function teinteExerciceAtlas(ctx, lien) {
-  const exo = ctx.exo, g = lien.groupe, principal = g === exo.groupe, secondaire = !principal && (exo.secondaires || []).includes(g);
-  if (!principal && !secondaire) return null;
-  const niveaux = ctx.niveaux || (ctx.niveaux = niveauxFaisceauxExercice(exo));
-  let k = principal ? 1 : 0.45;
-  // Les faisceaux de la fiche de l'exercice : principal, un peu, ou à peine.
-  if (lien.faisceau && groupesAFaisceaux(exo).includes(g)) k *= niveaux[lien.faisceau] === 2 ? 1 : niveaux[lien.faisceau] === 1 ? 0.55 : 0.25;
-  return { c: couleurCssAtlas('--corps-cible', '#f472b6'), k };
-}
-/* Les couleurs du corps pour un exercice (l'atlas en mode « Exercice », et le mouvement dans la fiche de l'exercice) :
-   les muscles qui travaillent en rose, les autres dans un gris clair qui laisse lire le corps en mouvement. */
-function carteExerciceAtlas(exo, structures, ctx) {
-  const N = neutresExerciceAtlas(), c = ctx || { exo }, couleurs = {}, coiffe = coiffeExercice(exo);
-  structures.forEach(s => {
-    let mieux = null;
-    // Les muscles de la coiffe qui font la rotation : muscle principal, en plein.
-    if (coiffe && coiffe.muscles.includes(s.id)) mieux = { c: couleurCssAtlas('--corps-cible', '#f472b6'), k: 1 };
-    else s.app.forEach(lien => { const t = teinteExerciceAtlas(c, lien); if (t) { const k = t.k * POIDS_ROLE_ATLAS[lien.role]; if (!mieux || k > mieux.k) mieux = { c: t.c, k }; } });
-    if (mieux) couleurs[s.id] = melangerCouleurs(N.muscle, mieux.c, Math.max(0.18, Math.min(1, mieux.k)));
-  });
-  return { couleurs, muscle: N.muscle, tendon: N.tendon, os: N.os, peau: N.peau, tendons: 0.3, estompe: 0.5 };
-}
-/* Les couleurs de tout le corps pour un mode : appelée par l'atlas à chaque changement de mode. */
-function carteAtlas(mode, structures) {
-  const D = atlasDonnees;
-  if (mode === 'anatomie' || !D) return { estompe: 0.7 };
-  if (mode === 'exercice' && atlasExercice) {
-    const rose = couleurCssAtlas('--corps-cible', '#f472b6'), carte = carteExerciceAtlas(atlasExercice.exo, structures, atlasExercice);
-    carte.legende = [{ c: rose, t: 'Muscle principal' }, { c: melangerCouleurs(carte.muscle, rose, 0.45), t: 'Travaille aussi' }];
-    carte.note = atlasExercice.mouvement ? '' : 'Pas de mouvement animé pour cet exercice : ses muscles, corps au repos.';
-    return carte;
-  }
-  const N = neutresAtlas(), couleurs = {};
-  structures.forEach(s => {
-    let mieux = null;
-    s.app.forEach(lien => { const t = teinteLienAtlas(mode, lien, D); if (t) { const k = t.k * POIDS_ROLE_ATLAS[lien.role]; if (!mieux || k > mieux.k) mieux = { c: t.c, k }; } });
-    if (mieux) couleurs[s.id] = melangerCouleurs(N.muscle, mieux.c, Math.max(0.18, Math.min(1, mieux.k)));
-  });
-  const carte = { couleurs, muscle: N.muscle, tendon: N.tendon, os: N.os, peau: N.peau, tendons: 0.3, estompe: 0.5 };
-  const rose = couleurCssAtlas('--corps-cible', '#f472b6');
-  if (mode === 'semaine') {
-    carte.legende = ['sous', 'mv', 'mev', 'mav', 'mrv'].map(k => ({ c: ZONES_INFO[k].couleur, t: ZONES_INFO[k].court }));
-    carte.note = Object.keys(couleurs).length ? '' : 'Aucune série de travail cette semaine pour l\'instant.';
-  } else if (mode === 'seance') {
-    carte.legende = [{ c: rose, t: 'Travaillé directement' }, { c: melangerCouleurs(N.muscle, rose, 0.45), t: 'Sollicité aussi' }];
-    carte.note = D.seance.date ? (D.seance.enCours ? 'Séance en cours' : 'Séance ' + dateDansPhraseAtlas(D.seance.date)) : 'Aucune séance enregistrée pour l\'instant.';
-  } else if (mode === 'frequence') {
-    carte.legende = [{ c: melangerCouleurs(N.muscle, rose, 0.3), t: 'Rarement' }, { c: melangerCouleurs(N.muscle, rose, 0.65), t: '1 à 2 fois par semaine' }, { c: rose, t: '3 fois et plus' }];
-    carte.note = D.entraine ? `Jours d'entraînement de chaque muscle sur ${JOURS_ATLAS} jours` : `Aucune séance sur les ${JOURS_ATLAS} derniers jours.`;
-  } else if (mode === 'progression') {
-    carte.legende = [{ c: couleurCssAtlas('--ok', '#32d74b'), t: 'En progrès' }, { c: themeClairActif() ? '#7d8799' : '#8e98ab', t: 'Stable' }, { c: couleurCssAtlas('--attention', '#ff9f0a'), t: 'En recul' }];
-    carte.note = Object.keys(D.progression).length ? `Force estimée (1RM) des ${JOURS_ATLAS} derniers jours, comparée aux ${JOURS_ATLAS} précédents, sur les mêmes exercices`
-      : `Pas encore de comparaison possible : il faut les mêmes exercices sur deux périodes de ${JOURS_ATLAS} jours.`;
-  } else if (mode === 'equilibre') {
-    carte.legende = [{ c: couleurCssAtlas('--attention', '#ff9f0a'), t: 'Faisceau en retard dans son groupe' }, { c: ZONES_INFO.sous.couleur, t: 'Sous le volume d\'entretien' }];
-    carte.note = !D.entraine ? `Aucune séance sur les ${JOURS_ATLAS} derniers jours.` : Object.keys(couleurs).length ? `Sur ${JOURS_ATLAS} jours` : `Rien à signaler sur ${JOURS_ATLAS} jours.`;
-  }
-  return carte;
-}
-/* Le groupe d'une structure, pour l'isoler avec ses voisins : son premier lien. */
-function groupeAtlas(s) {
-  if (!s.app.length || !atlasMonte) return null;
-  const g = s.app[0].groupe;
-  return { nom: GROUPES_MUSCULAIRES[g] || g, ids: atlasMonte.atlas.structures.filter(x => x.app.some(a => a.groupe === g)).map(x => x.id) };
-}
-/* Ce que la fiche d'un muscle dit de l'entraînement, dans le mode affiché. */
-function ficheAtlas(s, mode) {
-  const D = atlasDonnees;
-  if (!D) return '';
-  if (!s.app.length) return `<p class="atlas-ligne atlas-ligne--muette">${s.type === 'muscle' ? "Ce muscle n'a pas de suivi dédié dans l'appli : aucun exercice de la base ne le compte à part." : 'Structure fibreuse, montrée pour situer les muscles.'}</p>`;
-  const series = n => `${formatSeries(n)} série${arrondiSeries(n) >= 2 ? 's' : ''}`, date = iso => formatDateDisplay(iso).toLowerCase();
-  return s.app.map(lien => {
-    const g = lien.groupe, fx = lien.faisceau && (FAISCEAUX[g] || []).find(x => x[0] === lien.faisceau);
-    let corps = '';
-    if (mode === 'semaine' || mode === 'anatomie') {
-      corps = ligneZoneHTML(g, D.semaine[g] || 0, true);
-      const total = fx ? FAISCEAUX[g].reduce((t, [cle]) => t + (D.faisceauxSemaine[cle] || 0), 0) : 0;
-      if (fx && total > 0) corps += `<p class="atlas-ligne">${escapeHtml(fx[1])} : environ ${series(D.faisceauxSemaine[lien.faisceau] || 0)}, soit ${Math.round((D.faisceauxSemaine[lien.faisceau] || 0) / total * 100)} % du groupe (estimation d'après le type de mouvement).</p>`;
-    } else if (mode === 'seance') {
-      const d = D.seance.directs[g] || 0, i = D.seance.indirects[g] || 0, quand = D.seance.enCours ? 'Séance en cours' : D.seance.date ? 'Séance ' + dateDansPhraseAtlas(D.seance.date) : '';
-      corps = `<p class="atlas-ligne">${!D.seance.date ? 'Aucune séance enregistrée pour l\'instant.' : d ? `${quand} : ${series(d)} de travail en muscle principal${i ? `, et ${series(i)} en muscle secondaire` : ''}.` : i ? `${quand} : sollicité indirectement (${series(i)} où il est muscle secondaire).` : `${quand} : pas travaillé.`}</p>`;
-    } else if (mode === 'frequence') {
-      const n = D.jours[g] ? D.jours[g].size : 0, parSem = n * 7 / JOURS_ATLAS;
-      corps = `<p class="atlas-ligne">${n ? `${n} jour${n > 1 ? 's' : ''} d'entraînement sur ${JOURS_ATLAS} jours, soit ${String(Math.round(parSem * 10) / 10).replace('.', ',')} par semaine.` : `Pas travaillé sur les ${JOURS_ATLAS} derniers jours.`}${D.derniere[g] ? ` Dernière fois : ${date(D.derniere[g])}.` : ''}</p>`;
-    } else if (mode === 'progression') {
-      const p = D.progression[g];
-      corps = p ? `<p class="atlas-ligne">Force estimée : ${p.evolution >= 0 ? '+' : '−'}${String(Math.round(Math.abs(p.evolution) * 1000) / 10).replace('.', ',')} % en ${JOURS_ATLAS} jours (${p.exercices.length} exercice${p.exercices.length > 1 ? 's' : ''} comparé${p.exercices.length > 1 ? 's' : ''}).</p>
-        <ul class="atlas-liste">${p.exercices.slice(0, 4).map(x => `<li><span>${escapeHtml(x.nom)}</span><b>${x.texte ? escapeHtml(x.texte) : `${Math.round(x.avant)} → ${Math.round(x.apres)} kg`}</b></li>`).join('')}</ul>`
-        : `<p class="atlas-ligne atlas-ligne--muette">Pas de comparaison possible : aucun exercice de ce groupe fait sur les deux périodes de ${JOURS_ATLAS} jours.</p>`;
-    } else if (mode === 'equilibre') {
-      const moyenne = (D.volume[g] || 0) * 7 / JOURS_ATLAS, retard = lien.faisceau && D.retards[lien.faisceau];
-      corps = `<p class="atlas-ligne">En moyenne ${series(moyenne)} par semaine sur ${JOURS_ATLAS} jours${ZONES_VOLUME[g] ? ` : ${ZONES_INFO[cleZoneVolume(g, moyenne)].nom.toLowerCase()}` : ''}.</p>${retard ? `<p class="atlas-ligne atlas-ligne--alerte">${escapeHtml(retard)}</p>` : ''}`;
-    } else if (mode === 'exercice' && atlasExercice) {
-      const exo = atlasExercice.exo, niveau = lien.faisceau && groupesAFaisceaux(exo).includes(g) ? niveauxFaisceauxExercice(exo)[lien.faisceau] : null;
-      corps = `<p class="atlas-ligne">${g === exo.groupe ? 'Groupe principal de cet exercice' : (exo.secondaires || []).includes(g) ? 'Groupe qui travaille aussi dans cet exercice' : 'Groupe peu sollicité par cet exercice'}${niveau === 2 ? ' ; ce faisceau est le plus sollicité' : niveau === 1 ? ' ; ce faisceau travaille un peu' : ''}.</p>`;
-    }
-    return `<div class="atlas-lien"><div class="atlas-lien-tete"><b>${escapeHtml(GROUPES_MUSCULAIRES[g] || g)}</b><span>${LIBELLES_ROLE_ATLAS[lien.role]}${fx ? ' · ' + escapeHtml(fx[2]) : ''}</span></div>${corps}</div>`;
-  }).join('');
-}
-
-/* Ouvre l'atlas. mode : 'semaine', 'seance', 'frequence', 'progression', 'equilibre' ou 'anatomie' ;
-   options.exercice : identifiant d'un exercice dont montrer les muscles (et le mouvement, s'il est animé). */
-async function ouvrirAtlas(mode, options) {
-  const opts = options || {};
-  if (!atlasDisponible()) { informer("L'atlas en 3D demande un appareil plus récent. Le corps dessiné reste là."); return; }
-  const exo = opts.exercice ? trouverExercice(opts.exercice) : null;
-  atlasExercice = exo ? { exo, mouvement: mouvementExercice(exo.id) } : null;
-  const scene = document.getElementById('atlas-scene');
-  fermerSceneAtlas();
-  suspendreMouvementFiche();
-  document.getElementById('titre-atlas').textContent = exo ? libelleExercice(exo) : 'Atlas musculaire';
-  scene.innerHTML = '<div class="atlas-attente" role="status"><i aria-hidden="true"></i>Chargement du corps…</div>';
-  ouvrirModal('atlas-modal', true);
-  try {
-    const [[tampon, peau]] = await Promise.all([
-      chargerModeleAtlas(),
-      chargerScriptAtlas(ATLAS_FICHIERS.moteur),
-      atlasExercice && atlasExercice.mouvement ? chargerScriptAtlas(ATLAS_FICHIERS.mouvements) : null
-    ]);
-    if (!document.getElementById('atlas-modal').classList.contains('show')) return;   // refermé pendant le chargement
-    // La table des mouvements fait foi : un exercice qu'elle ne connaît pas reste au repos, et la fenêtre le dit.
-    if (atlasExercice && atlasExercice.mouvement && !(window.AnqaMouvements && AnqaMouvements.specDe(atlasExercice.mouvement))) atlasExercice.mouvement = null;
-    atlasDonnees = donneesAtlas();
-    scene.innerHTML = '';
-    const modes = MODES_ATLAS.filter(([id]) => id !== 'exercice' || atlasExercice).map(([id, nom]) => ({ id, nom }));
-    atlasMonte = AnqaAtlas.monter(scene, tampon, {
-      clair: themeClairActif(), accent: couleurCssAtlas('--corps-cible', '#f472b6'), modes,
-      mode: atlasExercice ? 'exercice' : (modes.some(m => m.id === mode) ? mode : 'semaine'),
-      carte: carteAtlas, fiche: ficheAtlas, groupe: groupeAtlas, peau,
-      exercice: atlasExercice && atlasExercice.mouvement ? { exercice: atlasExercice.mouvement } : null
-    });
-  } catch (e) {
-    console.warn('[Atlas]', e && e.message);
-    fermerSceneAtlas();
-    scene.innerHTML = '<div class="atlas-attente" role="alert">L\'atlas ne peut pas s\'afficher pour le moment.<small>Vérifie ta connexion, puis rouvre-le.</small></div>';
-  }
-}
-function fermerSceneAtlas() {
-  if (atlasMonte) { try { atlasMonte.detruire(); } catch (e) {} atlasMonte = null; }
-  atlasDonnees = null;
-}
-function fermerAtlas() { fermerModal('atlas-modal'); }
-/* Bouton d'accès à l'atlas : rien du tout si l'appareil ne sait pas l'afficher. */
-function boutonAtlasHTML(mode, exercice, libelle, classe) {
-  if (!atlasDisponible()) return '';
-  return `<button type="button" class="${classe || 'btn btn-secondaire'} btn-atlas" onclick="event.stopPropagation(); ouvrirAtlas(${argJs(mode)}${exercice ? `, { exercice: ${argJs(exercice)} }` : ''})">
-    <svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><b>${escapeHtml(libelle)}</b></button>`;
-}
 
 /* ---------- Musculation ---------- */
 function groupesProgramme(p) {
@@ -26316,7 +25735,7 @@ function renderVitrineMuscu() {
   const hx = `
     <div class="hx hx--pivot" onclick="ouvrirStats('muscu')">
       <button type="button" class="carte-action" aria-label="Ta semaine de musculation : voir le détail"></button>
-      <div class="hx-corps">${corpsPivotHTML(couleurs)}</div>${boutonCorpsPivotHTML()}${boutonAtlasHTML('semaine', null, '3D', 'cp-bouton cp-bouton--atlas')}
+      <div class="hx-corps">${corpsPivotHTML(couleurs)}</div>${boutonCorpsPivotHTML()}
       <div class="hx-k">${libelleSemaine(auj)} · Musculation</div><div class="hx-titre">Ta semaine</div>
       ${total ? `<div class="hx-geant" data-compte="${total}">${total}</div><div class="hx-unite">série${total > 1 ? 's' : ''} · ${seancesSem.length} séance${seancesSem.length > 1 ? 's' : ''}</div>`
         : `<div class="hx-vide">${totalPrec ? `<small>Semaine passée</small><b>${totalPrec}</b> série${totalPrec > 1 ? 's' : ''} · ${seancesPrec.length} séance${seancesPrec.length > 1 ? 's' : ''}` : 'Ta première série de la semaine allume le corps.'}</div>`}
@@ -31541,7 +30960,6 @@ function fermerBackdropSiCible(target) {
     if (target.id === 'modal-bienvenue' && bilanForce) return false;
     if (target.id === 'barcode-modal') stopperScanner();
     if (target.id === 'fiche-exercice-modal') fermerMediasFiche();
-    if (target.id === 'atlas-modal') { fermerSceneAtlas(); setTimeout(reprendreMouvementFiche, 0); }
     // Sans ça, un clic sur le fond laisse la promesse de
     // demanderResetMdp() sans réponse pour toujours : le bouton "Se
     // connecter" resterait bloqué sur "Connexion en cours…".
@@ -31607,9 +31025,6 @@ window.addEventListener('keydown', (e) => {
     if (dessus.id === 'modal-bienvenue' && bilanForce) return;
     if (dessus.id === 'barcode-modal') stopperScanner();
     if (dessus.id === 'fiche-exercice-modal') fermerMediasFiche();
-    // L'atlas : sa scène est défaite (sinon elle resterait en mémoire graphique, fenêtre cachée), et la fiche de
-    // l'exercice restée ouverte dessous reprend son mouvement.
-    if (dessus.id === 'atlas-modal') { fermerSceneAtlas(); setTimeout(reprendreMouvementFiche, 0); }
     if (dessus.id === 'modal-creer-compte' && confirmCompteResolve) { confirmCompteResolve(false); confirmCompteResolve = null; }
     if (dessus.id === 'modal-dialogue' && dialogueFin) { dialogueFin(false); return; }
     dessus.classList.remove('show');
@@ -32871,206 +32286,6 @@ async function lireSignalementsAdmin(traites) {
     return { liste: lignes.map(s => Object.assign({}, s, { auteur_pseudo: pseudoDe(s.auteur), cible_pseudo: pseudoDe(s.cible),
       cible_nb: nb[s.cible], cible_statut: (adminComptes[s.cible] || {}).statut || null })), complet: false };
   }
-}
-/* Animations à valider (Administration seulement) : les vidéos du corps anatomique faites à partir de la vidéo de
-   référence (outils/atlas/video), dans assets/animations/<fichier>.mp4. Rien ne les montre hors de cette feuille ; une
-   fois validées, elles pourront remplacer la référence dans la fiche de l'exercice. */
-// [exercice, fichier] : seulement les vidéos déjà faites (la liste s'allonge à mesure qu'elles sortent).
-const ANIMATIONS_A_VALIDER = [
-  ['e265', 'squat'], ['e1', 'developpe-couche'], ['e29', 'souleve-de-terre'], ['e30', 'souleve-roumain'],
-  ['e39', 'developpe-militaire'], ['e24', 'rowing-barre'], ['e20', 'traction'], ['sw-tirage-vertical-a-la-poulie', 'tirage-vertical'],
-  ['e13', 'pompe'], ['e42', 'elevations-laterales'], ['e99', 'hip-thrust'], ['e82', 'presse-a-cuisses'],
-  ['sw-extensions-a-la-poulie', 'extension-triceps-poulie'], ['e84', 'fente-avant'],
-  ['e338', 'curl'],
-  ['e225', 'e225'],
-  ['e119', 'e119'],
-  ['e244', 'e244'],
-  ['e226', 'e226'],
-  ['e123', 'e123'],
-  ['e200', 'e200'],
-  ['e204', 'e204'],
-  ['e199', 'e199'],
-  ['e1101', 'e1101'],
-  ['e114', 'e114'],
-  ['e1104', 'e1104'],
-  ['e120', 'e120'],
-  ['e115', 'e115'],
-  ['e1130', 'e1130'],
-  ['e116', 'e116'],
-  ['e205', 'e205'],
-  ['e202', 'e202'],
-  ['e140', 'e140'],
-  ['e122', 'e122'],
-  ['e201', 'e201'],
-  ['e239', 'e239'],
-  ['e1026', 'e1026'],
-  ['e243', 'e243'],
-  ['e67', 'e67'],
-  ['e125', 'e125'],
-  ['e124', 'e124'],
-  ['e312', 'e312'],
-  ['e127', 'e127'],
-  ['e341', 'e341'],
-  ['e206', 'e206'],
-  ['e1190', 'e1190'],
-  ['e336', 'e336'],
-  ['e245', 'e245'],
-  ['e172', 'e172'],
-  ['e61', 'e61'],
-  ['e303', 'e303'],
-  ['e323', 'e323'],
-  ['e60', 'e60'],
-  ['e328', 'e328'],
-  ['e58', 'e58'],
-  ['e247', 'e247'],
-  ['e56', 'e56'],
-  ['e173', 'e173'],
-  ['e417', 'e417'],
-  ['e295', 'e295'],
-  ['e170', 'e170'],
-  ['e215', 'e215'],
-  ['e135', 'e135'],
-  ['e1086', 'e1086'],
-  ['e131', 'e131'],
-  ['e1139', 'e1139'],
-  ['e212', 'e212'],
-  ['e211', 'e211'],
-  ['e154', 'e154'],
-  ['e1005', 'e1005'],
-  ['e157', 'e157'],
-  ['e23', 'e23'],
-  ['e22', 'e22'],
-  ['e1213', 'e1213'],
-  ['e159', 'e159'],
-  ['e1099', 'e1099'],
-  ['e1215', 'e1215'],
-  ['e21', 'e21'],
-  ['e275', 'e275'],
-  ['e9', 'e9'],
-  ['e1066', 'e1066'],
-  ['e1074', 'e1074'],
-  ['e353', 'e353'],
-  ['e155', 'e155'],
-  ['e1266', 'e1266'],
-  ['e160', 'e160'],
-  ['e149', 'e149']
-];
-const ANIMATIONS_LOCAL = 'assets/animations/';
-/* Nouvelle 3D (Administration) : le corps détaillé (assets/atlas/atlas-detail.bin, même chaîne que atlas.bin avec un
-   allègement de 0,05 mm au lieu de 0,5 : trois à quatre fois plus de détails), l'écorché couleur argile des vidéos, les
-   muscles travaillés en rouge, la peau de la tête, des mains et des pieds seulement (niveau 2), l'éclairage « studio ».
-   Chargé à la demande, ici seulement : l'appli garde sa 3D tant que celle-ci n'est pas validée. */
-const ATLAS_DETAIL = 'assets/atlas/atlas-detail.bin';
-const STUDIO_ATLAS = { muscle: '#d6d2cb', tendon: '#ece8e0', os: '#e6dfd0', peau: '#d9d4cc', poil: '#b9b2a6', rouge: '#c3302a' };
-let atlasDetailTampon = null, admin3D = null, admin3DJeton = 0;
-async function chargerAtlasDetail() {
-  if (!atlasDetailTampon) {
-    const r = await fetch(ATLAS_DETAIL);
-    if (!r.ok) throw new Error('atlas détaillé : ' + r.status);
-    atlasDetailTampon = await r.arrayBuffer();
-  }
-  return atlasDetailTampon;
-}
-// Les couleurs d'un exercice sur l'écorché argile : chaque muscle prend le rouge à la mesure de sa part dans l'exercice.
-function carteStudioAtlas(exo, structures) {
-  const S = STUDIO_ATLAS, c = { exo }, couleurs = {}, coiffe = coiffeExercice(exo);
-  structures.forEach(s => {
-    let k = 0;
-    if (coiffe && coiffe.muscles.includes(s.id)) k = 1;
-    else s.app.forEach(lien => { const t = teinteExerciceAtlas(c, lien); if (t) k = Math.max(k, t.k * POIDS_ROLE_ATLAS[lien.role]); });
-    if (k > 0) couleurs[s.id] = melangerCouleurs(S.muscle, S.rouge, Math.max(0.3, Math.min(1, k)));
-  });
-  return { couleurs, muscle: S.muscle, tendon: S.tendon, os: S.os, peau: S.peau, poil: S.poil, tendons: 0.3, estompe: 0 };
-}
-// Le mouvement d'un exercice pour la nouvelle 3D : la table des mouvements, même quand les mouvements 3D sont
-// éteints pour les autres comptes (MOUVEMENTS_3D).
-function mouvementNouvelle3D(id) {
-  const cible = cibleFusion(id);
-  return IDS_EXERCICES_LIVRES.has(cible) ? cible : IDS_EXERCICES_LIVRES.has(id) ? id : null;
-}
-function fermerNouvelle3DAdmin() {
-  admin3DJeton++;
-  if (admin3D) { try { admin3D.detruire(); } catch (err) { /* contexte graphique déjà perdu */ } admin3D = null; }
-  const ref = document.getElementById('admin-3d-ref'); if (ref) ref.innerHTML = '';
-  const vue = document.getElementById('admin-3d-vue'); if (vue) { vue.innerHTML = ''; vue.classList.add('hidden'); }
-}
-function ouvrirNouvelle3DAdmin() {
-  ouvrirFeuille('feuille-admin-3d');
-  const q = document.getElementById('admin-3d-recherche');
-  listerNouvelle3DAdmin(q ? q.value : '');
-}
-function listerNouvelle3DAdmin(texte) {
-  const liste = document.getElementById('admin-3d-liste');
-  if (!liste) return;
-  const q = normaliserRecherche(texte || '');
-  const exos = toutesLesExercices().filter(e => mouvementNouvelle3D(e.id) && (!q || normaliserRecherche(e.nom).includes(q)));
-  liste.innerHTML = exos.length ? exos.slice(0, 80).map(e => `<button type="button" class="ligne-reglage ligne-reglage--bouton" onclick="montrerNouvelle3DAdmin(${argJs(e.id)})"><span class="ligne-txt"><b>${escapeHtml(e.nom)}</b></span><span class="ligne-chevron"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></span></button>`).join('')
-    + (exos.length > 80 ? `<p class="note">${exos.length - 80} autres : affine la recherche.</p>` : '')
-    : '<p class="note">Aucun exercice animé ne correspond.</p>';
-}
-async function montrerNouvelle3DAdmin(id) {
-  fermerNouvelle3DAdmin();
-  const jeton = admin3DJeton, exo = trouverExercice(id), vue = document.getElementById('admin-3d-vue'), ref = document.getElementById('admin-3d-ref');
-  if (!exo || !vue) return;
-  vue.classList.remove('hidden');
-  vue.innerHTML = '<div class="atlas-attente" role="status"><i aria-hidden="true"></i>Chargement du corps détaillé…</div>';
-  vue.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  try {
-    const [tampon, [, peau]] = await Promise.all([chargerAtlasDetail(), chargerModeleAtlas(), chargerScriptAtlas(ATLAS_FICHIERS.moteur), chargerScriptAtlas(ATLAS_FICHIERS.mouvements)]);
-    if (jeton !== admin3DJeton) return;
-    vue.innerHTML = `<div class="adm-3d-titre">${escapeHtml(exo.nom)}</div>`;
-    const ap = admin3D = AnqaAtlas.apercu(vue, tampon, { clair: false, accent: STUDIO_ATLAS.rouge, peau, niveauPeau: 2, studio: true, carte: s => carteStudioAtlas(exo, s), exercice: { exercice: mouvementNouvelle3D(id) } });
-    if (!ap.anime) throw new Error('animation');
-    ap.lecture(true);
-    const sw = videoSmartWorkout(id), loc = sw && videoSWLocale(sw[0]);
-    if (ref) ref.innerHTML = loc ? `<figure><video src="${escapeHtml(loc + '.mp4')}" autoplay loop muted playsinline preload="auto"></video><figcaption>Référence</figcaption></figure>` : '<p class="note">Pas de vidéo de référence pour cet exercice.</p>';
-  } catch (err) {
-    if (jeton !== admin3DJeton) return;
-    console.warn('[Atlas] nouvelle 3D', err && err.message);
-    vue.innerHTML = '<p class="note">Le corps détaillé n’a pas pu s’afficher sur cet appareil.</p>';
-  }
-}
-function ouvrirAnimationsAdmin() {
-  const liste = document.getElementById('admin-animations-liste');
-  if (!liste) return;
-  liste.innerHTML = '<p class="note">Chargement&hellip;</p>';
-  ouvrirFeuille('feuille-admin-animations');
-  const presentes = ANIMATIONS_A_VALIDER, exos = toutesLesExercices();
-  liste.innerHTML = presentes.length ? presentes.map(([id, f]) => {
-    const e = exos.find(x => x.id === id), nom = e ? e.nom : f;
-    return `<div class="adm-anim" data-fichier="${escapeHtml(f)}" data-exo="${escapeHtml(id)}"><button type="button" class="ligne-reglage ligne-reglage--bouton" onclick="basculerAnimationAdmin(this)"><span class="ligne-txt"><b>${escapeHtml(nom)}</b><small>Toucher pour comparer à la référence</small></span><span class="ligne-chevron"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></span></button><div class="adm-anim-duo hidden"></div></div>`;
-  }).join('') : '<p class="note">Aucune animation à valider pour l\u2019instant.</p>';
-}
-// Une seule comparaison ouverte à la fois : deux vidéos en boucle, pas davantage (les vidéos en boucle figeaient l'appli).
-function basculerAnimationAdmin(btn) {
-  const bloc = btn.closest('.adm-anim'), duo = bloc.querySelector('.adm-anim-duo'), ouvrir = duo.classList.contains('hidden');
-  document.querySelectorAll('#admin-animations-liste .adm-anim-duo').forEach(d => { d.innerHTML = ''; d.classList.add('hidden'); });
-  if (!ouvrir) return;
-  const sw = videoSmartWorkout(bloc.dataset.exo), ref = sw && videoSWLocale(sw[0]);
-  const video = (src, titre) => `<figure onclick="agrandirAnimationAdmin(this)"><video src="${escapeHtml(src)}" autoplay loop muted playsinline preload="auto"></video><figcaption>${titre} · toucher pour agrandir</figcaption></figure>`;
-  duo.innerHTML = video(ANIMATIONS_LOCAL + bloc.dataset.fichier + '.mp4', 'Anqā') + (ref ? video(ref + '.mp4', 'Référence') : '<figure class="adm-anim-vide"><figcaption>Pas de vidéo de référence</figcaption></figure>');
-  duo.classList.remove('hidden');
-}
-
-// En grand : la vidéo touchée sur tout l'écran ; un toucher passe de l'une à l'autre (Anqā / Référence), la croix ferme.
-function agrandirAnimationAdmin(fig) {
-  const duo = fig.closest('.adm-anim-duo'), vids = [...duo.querySelectorAll('video')];
-  let i = vids.indexOf(fig.querySelector('video'));
-  if (i < 0) return;
-  document.querySelectorAll('.adm-anim-plein').forEach(e => e.remove());
-  vids.forEach(v => v.pause());
-  const titres = [...duo.querySelectorAll('figcaption')].map(c => c.textContent.split(' · ')[0]);
-  const plein = document.createElement('div');
-  plein.className = 'adm-anim-plein';
-  plein.setAttribute('role', 'dialog'); plein.setAttribute('aria-modal', 'true');
-  const montrer = () => {
-    plein.innerHTML = `<video src="${escapeHtml(vids[i].getAttribute('src'))}" autoplay loop muted playsinline></video><div class="adm-anim-plein-barre"><span>${escapeHtml(titres[i] || '')}</span>${vids.length > 1 ? `<button type="button" class="adm-anim-plein-autre">${escapeHtml(titres[1 - i] || '')}</button>` : ''}<button type="button" class="adm-anim-plein-fermer" aria-label="Fermer">&times;</button></div>`;
-    const autre = plein.querySelector('.adm-anim-plein-autre');
-    if (autre) autre.onclick = () => { i = 1 - i; montrer(); };
-    plein.querySelector('.adm-anim-plein-fermer').onclick = () => { plein.remove(); vids.forEach(v => v.play().catch(() => {})); };
-  };
-  montrer();
-  document.body.appendChild(plein);
 }
 
 async function ouvrirSignalementsAdmin() {
@@ -35187,12 +34402,7 @@ window.alert = message => { informer(message); };
 /* --- Fermeture de toutes les feuilles ------------------------------- */
 function fermerFeuilles() {
   document.querySelectorAll('.feuille.show').forEach(f => f.classList.remove('show'));
-  // Les vidéos de la feuille des animations s'arrêtent avec elle (elles tourneraient en boucle, cachées).
-  document.querySelectorAll('#admin-animations-liste .adm-anim-duo').forEach(d => { d.innerHTML = ''; d.classList.add('hidden'); });
-  // La nouvelle 3D aussi : elle tournerait cachée.
-  fermerNouvelle3DAdmin();
   majCoucheOuverte();
-  document.querySelectorAll('.adm-anim-plein').forEach(e => e.remove());
 }
 
 </script>
