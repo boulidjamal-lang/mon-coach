@@ -5104,7 +5104,7 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-al { display: flex; align-items: center; gap: 10px; padding: 11px 12px 11px 14px; border-bottom: 1px solid var(--verre-brd); }
 .ia-al:last-child { border-bottom: 0; }
 .ia-al-txt { flex: 1; min-width: 0; }
-.ia-al-txt b { display: block; font-size: .95rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ia-al-txt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .95rem; font-weight: 600; line-height: 1.25; overflow: hidden; overflow-wrap: anywhere; }
 .ia-al-txt small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; font-size: .76rem; color: var(--text-muted); }
 .ia-src { display: inline-flex; align-items: center; gap: 4px; }
 .ia-src .icone-ui { width: 12px; height: 12px; color: inherit; }
@@ -5124,6 +5124,13 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-qte input::-webkit-outer-spin-button, .ia-qte input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .ia-qte > span { padding-left: 2px; font-size: .8rem; font-weight: 600; color: var(--text-muted); }
 .ia-kc { width: 44px; flex: none; text-align: right; font-size: .88rem; font-weight: 650; color: var(--text); }
+.ia-retirer { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.ia-retirer .icone-ui { width: 13px; height: 13px; }
+.ia-ajout { display: flex; gap: 8px; margin-top: 10px; }
+.ia-ajout input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid var(--verre-brd); border-radius: 12px; background: var(--verre-creux); color: var(--text); font: inherit; font-size: 16px; outline: none; }
+.ia-ajout input:focus { border-color: var(--text-muted); }
+.ia-ajout button { flex: none; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 12px; background: var(--verre-fort); color: var(--text); cursor: pointer; }
+.ia-ajout button .icone-ui { width: 16px; height: 16px; }
 .ia-note { margin: 8px 6px 0; font-size: .76rem; line-height: 1.45; color: var(--text-muted); }
 .ia-note:empty { display: none; }
 .ia-pied { position: sticky; bottom: -22px; display: flex; gap: 10px; align-items: center; margin: 14px -22px -22px; padding: 12px 22px 22px; background: var(--verre-fort); border-top: 1px solid var(--verre-brd); }

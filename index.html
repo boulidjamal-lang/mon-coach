@@ -2480,6 +2480,11 @@
         <input type="text" id="ai-recette-nom" oninput="nomRecetteGemini=this.value">
       </div>
       <div id="detected-ingredients-list" class="ia-liste"></div>
+      <form class="ia-ajout" id="ia-ajout" onsubmit="event.preventDefault(); ajouterAlimentIA()">
+        <input type="text" id="ia-ajout-nom" placeholder="Ajouter un aliment" autocomplete="off" enterkeyhint="done" aria-label="Aliment à ajouter">
+        <button type="submit" aria-label="Ajouter l'aliment"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </form>
+      <p class="ia-note" id="ia-ajout-msg" role="status"></p>
       <p class="ia-note" id="ai-note-marge"></p>
       <div class="ia-pied">
         <button type="button" class="ia-refaire" onclick="refaireAnalyseIA()" aria-label="Refaire l'analyse"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg></button>
@@ -8016,6 +8021,7 @@ function ouvrirPhoto(mealId, apres) {
   retirerPhotoIA();
   detectedBufferGemini = [];
   document.getElementById('detected-ingredients-list').innerHTML = '';
+  { const m = document.getElementById('ia-ajout-msg'); if (m) m.textContent = ''; }
   document.getElementById('ia-citation').textContent = '';
   document.getElementById('ia-photo-img').removeAttribute('src');
   const desc = document.getElementById('ai-description');
@@ -10485,6 +10491,7 @@ function etatFenetreIA(etat) {
 function refaireAnalyseIA() {
   detectedBufferGemini = [];
   document.getElementById('detected-ingredients-list').innerHTML = '';
+  { const m = document.getElementById('ia-ajout-msg'); if (m) m.textContent = ''; }
   etatFenetreIA('saisie');
 }
 /* Les aliments repérés sur la photo : une étiquette à leur place. */
@@ -10512,6 +10519,7 @@ async function analyserRepasGemini() {
   // Analyse : la photo en grand, le moteur, la phrase de l'utilisateur.
   document.getElementById('error-display').classList.add('hidden');
   document.getElementById('detected-ingredients-list').innerHTML = '';
+  { const m = document.getElementById('ia-ajout-msg'); if (m) m.textContent = ''; }
   document.getElementById('ia-reperes').innerHTML = '';
   const img = document.getElementById('ia-photo-img'), apercu = document.getElementById('preview-image');
   if (avecPhoto && apercu.getAttribute('src')) img.src = apercu.src; else img.removeAttribute('src');
@@ -10684,14 +10692,48 @@ function renderDetectedRows() {
     return `<div class="detected-row ia-al" data-i="${i}">
       <span class="ia-al-txt"><b>${escapeHtml(a.name)}</b><small class="ai-marge">${source}${detail ? '<span class="ia-detail">' + detail + '</span>' : ''}</small></span>
       <span class="ia-qte"><button type="button" onclick="pasQuantiteIA(${i}, -1)" aria-label="Moins">−</button><input type="number" inputmode="numeric" value="${Math.round(a.grams)}" aria-label="Quantité de ${escapeHtml(a.name)}, en grammes" onchange="reglerQuantiteIA(${i}, this.value)"><span aria-hidden="true">g</span><button type="button" onclick="pasQuantiteIA(${i}, 1)" aria-label="Plus">+</button></span>
-      <span class="ia-kc">${nombreFr(a.kcal100 * a.grams / 100, 0)}</span>${puces}
+      <span class="ia-kc">${nombreFr(a.kcal100 * a.grams / 100, 0)}</span>
+      <button type="button" class="ia-retirer" onclick="retirerAlimentIA(${i})" aria-label="Retirer ${escapeHtml(a.name)}"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${puces}
     </div>`;
   }).join('');
   document.getElementById('ai-note-marge').textContent = detectedBufferGemini.some(a => a.ramene)
     ? 'Poids ramenés au total que tu as donné, dans les proportions vues par l\'IA.'
     : detectedBufferGemini.some(a => a.marge)
       ? "Poids comptés au haut de la marge d'erreur de l'IA, pour ne pas sous-estimer tes calories. Corrige-les si tu les connais." : '';
+  const vide = !detectedBufferGemini.length;
+  document.getElementById('ai-results-btn').disabled = vide;
+  if (vide) document.getElementById('ai-note-marge').textContent = 'Aucun aliment : ajoute-en un ci-dessus.';
   majTotalIA();
+}
+
+/* Un aliment en trop se retire ; un oubli s'ajoute par son nom, cherché
+   d'abord dans ta base (les autres entrées restent proposées dessous). */
+function retirerAlimentIA(i) {
+  if (!detectedBufferGemini[i]) return;
+  detectedBufferGemini.splice(i, 1);
+  renderDetectedRows();
+}
+async function ajouterAlimentIA() {
+  const champ = document.getElementById('ia-ajout-nom'), msg = document.getElementById('ia-ajout-msg');
+  const nom = (champ.value || '').trim();
+  if (!nom) { champ.focus(); return; }
+  champ.value = ''; msg.textContent = '';
+  const it = { name: nom, grams: 100, kcal100: 0, p100: 0, c100: 0, f100: 0, cherche: false };
+  detectedBufferGemini.push(it);
+  renderDetectedRows();
+  const propositions = await candidatsIA(nom).catch(() => []);
+  const i = detectedBufferGemini.indexOf(it);
+  if (i < 0) return;
+  if (!propositions.length) {
+    detectedBufferGemini.splice(i, 1);
+    msg.textContent = `Rien trouvé pour « ${nom} ». Essaie un autre nom.`;
+  } else {
+    it.propositions = propositions;
+    const identique = propositions.find(e => e.dansTaBase && normaliserRecherche(e.name) === normaliserRecherche(nom));
+    appliquerEntreeIA(it, identique || propositions[0]);
+    it.cherche = true;
+  }
+  renderDetectedRows();
 }
 
 function confirmerDetectionGemini() {

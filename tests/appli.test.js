@@ -8957,6 +8957,40 @@ test("analyse IA : l'IA choisit parmi les entrées de ta base (nom identique pri
   assert.deepEqual(r.partages, ['poivrons rouges', 'sauce maison'], 'seuls les aliments créés partent dans ta base');
 }));
 
+test("analyse IA : un aliment se retire d'un toucher, un oubli s'ajoute par son nom (cherché dans ta base), rien trouvé → message ; liste vide → bouton désactivé", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const entree = (name, source, kcal, p, c, f) => ({ name, source, nutriments: { 'energy-kcal_100g': kcal, proteins_100g: p, carbohydrates_100g: c, fat_100g: f } });
+    rechercherTousAliments = async q => ({ deja: [], suite: normaliserRecherche(q).includes('sauce') ? [entree('Sauce tomate', 'base', 45, 1.5, 7, 1.2)] : [] });
+    chercherOpenFoodFactsNom = async () => [];
+    ouvrirModal('ai-modal', true);
+    typeDetectionGemini = 'recette';
+    const al = (name, kcal100) => ({ name, grams: 100, kcal100, p100: 1, c100: 1, f100: 1, cherche: true, source: 'Ta base' });
+    detectedBufferGemini = [al('Pâte à pizza', 260), al('Légumes vapeur', 35)];
+    etatFenetreIA('resultat');
+    renderDetectedRows();
+    const res = {};
+    document.querySelectorAll('#detected-ingredients-list .ia-retirer')[1].click();
+    res.apresRetrait = detectedBufferGemini.map(a => a.name);
+    document.getElementById('ia-ajout-nom').value = 'sauce tomate';
+    await ajouterAlimentIA();
+    res.apresAjout = detectedBufferGemini.map(a => [a.name, a.grams, a.kcal100]);
+    res.total = document.querySelector('#ia-total .ia-gros').textContent;
+    document.getElementById('ia-ajout-nom').value = 'truc introuvable';
+    await ajouterAlimentIA();
+    res.msg = document.getElementById('ia-ajout-msg').textContent;
+    res.nb = detectedBufferGemini.length;
+    document.querySelectorAll('#detected-ingredients-list .ia-retirer').forEach(() => document.querySelector('#detected-ingredients-list .ia-retirer').click());
+    res.desactive = document.getElementById('ai-results-btn').disabled;
+    return res;
+  });
+  assert.deepEqual(r.apresRetrait, ['Pâte à pizza']);
+  assert.deepEqual(r.apresAjout, [['Pâte à pizza', 100, 260], ['Sauce tomate', 100, 45]]);
+  assert.match(r.total, /^305/);
+  assert.equal(r.msg, 'Rien trouvé pour « truc introuvable ». Essaie un autre nom.');
+  assert.equal(r.nb, 2);
+  assert.equal(r.desactive, true);
+}));
+
 
 test("app iPhone : avec Apple Intelligence, le choix de l'entrée passe par le modèle de l'iPhone (réponse guidée), sans réseau vers une IA", () => avecAppli({ natif: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
