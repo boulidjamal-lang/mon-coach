@@ -10420,6 +10420,7 @@ function dessinerReglagesIA() {
     </div>
     ${prete && !etatIAIphone.vision ? '<p class="ia-note">Avec iOS 26, Apple Intelligence lit ta description ; la photo arrive avec iOS 27.</p>' : ''}
     ${telechargement}
+    ${journalIALocaleHTML(loc)}
     <div class="ia-sec">Internet</div>
     <div class="carte-liste">
       ${inter('web', 'Chercher les valeurs en ligne', "Des calories trouvées dans les tables officielles plutôt qu'estimées.")}
@@ -10431,6 +10432,16 @@ function dessinerReglagesIA() {
       ${inter('coach', 'Coach du jour et bilans', 'Conseils, idées de repas, bilan de la période')}
     </div>
     <p class="ia-note">Les programmes d'entraînement restent créés en ligne : le catalogue d'exercices est trop long pour l'IA de l'iPhone.</p>`;
+}
+/* Le journal de l'IA locale (étapes, mémoire libre) : affiché quand le
+   dernier essai ne s'est pas terminé, par exemple si iOS a fermé l'app. */
+function journalIALocaleHTML(loc) {
+  const lignes = Array.isArray(loc && loc.journal) ? loc.journal : [];
+  if (!lignes.length) return '';
+  const derniere = lignes[lignes.length - 1];
+  const interrompu = !/· Terminé|· Erreur/.test(derniere);
+  return `<details class="ia-journal"${interrompu ? ' open' : ''}><summary>${interrompu ? 'Dernier essai de l’IA locale interrompu' : 'Journal de l’IA locale'}</summary>`
+    + `<pre>${lignes.slice(-12).map(escapeHtml).join('\n')}</pre></details>`;
 }
 function majLigneIA() {
   const s = document.getElementById('ia-ligne-etat');

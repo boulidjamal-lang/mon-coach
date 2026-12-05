@@ -9071,3 +9071,14 @@ test("IA locale, cas réel : consigne courte, une estimation sans calories n'est
   // Riz : trouvé dans ta base (choisi par l'IA) ; poulet : sans calories → à vérifier, pas créé ; brocoli : estimation plausible → créé.
   assert.deepEqual(r.lignes, [['Riz blanc, cuit', 150, 'Ta base'], ['poulet', 200, 'à vérifier'], ['brocoli', 90, 'créé']]);
 }));
+
+test("app iPhone : le journal de l'IA locale s'affiche dans Profil, ouvert quand le dernier essai a été interrompu", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__reponsesNatives['IAApple.etat'] = { appareil: false };
+    window.__reponsesNatives['IALocale.etat'] = { compatible: true, telecharge: true, journal: ['20:01:02 · Analyse demandée (format imposé, avec photo) · 5200 Mo libres', '20:01:03 · Chargement du modèle… · 5100 Mo libres'] };
+    await ouvrirReglagesIA();
+    const j = document.querySelector('#ia-reglages .ia-journal');
+    return [j.open, j.querySelector('summary').textContent, j.querySelector('pre').textContent.split('\n').length];
+  });
+  assert.deepEqual(r, [true, 'Dernier essai de l’IA locale interrompu', 2]);
+}));

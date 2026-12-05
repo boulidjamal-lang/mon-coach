@@ -5155,3 +5155,7 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-pastille.ok { background: color-mix(in srgb, var(--ok, #1f9d55) 16%, transparent); color: var(--ok-t, #1a7a43); }
 .ia-sources { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 12px; }
 .ia-sources span { padding: 5px 10px; border-radius: 999px; background: var(--verre-fort); font-size: .74rem; font-weight: 600; color: var(--text); }
+
+.ia-journal { margin-top: 12px; font-size: .78rem; color: var(--text-muted); }
+.ia-journal summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.ia-journal pre { margin: 8px 0 0; padding: 10px; border-radius: 12px; background: var(--verre-creux); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .72rem; line-height: 1.45; }
