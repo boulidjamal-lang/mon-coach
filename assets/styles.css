@@ -1284,13 +1284,10 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="
   background: var(--verre-creux); color: var(--text);
 }
 
-#preview-image { max-width: 100%; max-height: 180px; margin: 12px 0; border-radius: 14px; object-fit: cover; border: 0; }
 .hidden { display: none !important; }
 .loader { text-align: center; font-weight: 700; color: var(--ai-color); margin: 18px 0; letter-spacing: 0.4px; font-size: 0.88rem; }
 .error-box { background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger); padding: 14px; border-radius: 13px; font-size: 0.85rem; margin-top: 10px; word-break: break-word; }
 
-.detected-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--verre-creux); border: 0; padding: 11px 14px; border-radius: 13px; margin-bottom: 9px; }
-.detected-row input[type="number"] { width: 80px; min-height: 42px; padding: 8px; text-align: center; border-radius: 11px; border: 0; background: var(--verre-creux); color: var(--text); font-family: inherit; font-weight: 700; }
 #reader { width: 100%; border-radius: 14px; overflow: hidden; margin-bottom: 14px; background: #000; min-height: 160px; border: 0; }
 .analysis-output { background: var(--verre-creux); border: 0; padding: 16px; border-radius: 14px; font-size: 0.9rem; line-height: 1.6; margin-top: 14px; white-space: pre-line; color: var(--text); }
 
@@ -5040,19 +5037,107 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 #gymbro-modal :is(.fil-exos, .gseance ul) li small { color: var(--text); }
 
 /* Essai de comparaison des IA (Gemini, Apple Intelligence). */
-.ia-comp { display: grid; gap: 8px; margin-top: 10px; }
-.ia-comp-col { padding: 12px; border-radius: 14px; background: var(--s2, var(--verre-creux)); }
-.ia-comp-col > b { display: block; font-size: .95rem; color: var(--text); }
-.ia-comp-col > small { display: block; font-size: .75rem; color: var(--text-muted); }
-.ia-comp-col > em { display: block; margin-top: 4px; font-style: normal; font-weight: 800; font-size: 1.1rem; color: var(--text); }
-.ia-comp-col ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
-.ia-comp-col li { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; }
-.ia-comp-col li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-.ia-comp-col li small { flex: none; color: var(--text-muted); }
-.ia-comp-brut { margin: 6px 0 0; font-size: .75rem; color: var(--text-muted); overflow-wrap: anywhere; }
 
 /* Quantité + choix de l'unité (g / ml) côte à côte : saisie d'un aliment, fiche d'un aliment du jour. */
 .champ-unite { display: flex; gap: 8px; align-items: stretch; }
 .champ-unite > input { flex: 1; min-width: 0; }
 .segment-unite { flex: none; padding: 3px; gap: 2px; border-radius: 12px; }
 .segment-unite button { flex: none; min-width: 38px; min-height: 36px; padding: 0 8px; border-radius: 9px; font-size: 0.8rem; text-transform: none; }
+
+/* ---------- Analyse d'un repas par l'IA : saisie, analyse, résultat ---------- */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ia-modal .modal-entete h3 { font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; }
+.ia-saisie { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; background: var(--verre-creux); }
+.ia-vignettes { display: flex; gap: 8px; }
+.ia-vignette { position: relative; width: 74px; height: 74px; border-radius: 12px; overflow: hidden; flex: none; }
+.ia-vignette img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ia-vignette-x { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.ia-vignette-x .icone-ui { width: 11px; height: 11px; color: inherit; }
+.ia-ajout-photo { width: 74px; height: 74px; border-radius: 12px; border: 1.5px dashed var(--verre-brd-vive); display: grid; place-items: center; color: var(--text-muted); cursor: pointer; flex: none; }
+.ia-ajout-photo .icone-ui { width: 22px; height: 22px; color: inherit; }
+.ia-saisie textarea { width: 100%; min-height: 76px; resize: none; border: 0; padding: 2px 4px; background: transparent; outline: none; font: inherit; font-size: 16px; line-height: 1.45; color: var(--text); }
+.ia-saisie textarea::placeholder { color: var(--text-muted); }
+.ia-outils { display: flex; align-items: center; gap: 8px; }
+.ia-outil { min-height: 38px; padding: 0 13px; border-radius: 999px; background: var(--verre-fort); display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 600; color: var(--text); cursor: pointer; }
+.ia-outil .icone-ui { width: 16px; height: 16px; color: inherit; }
+.ia-envoyer { margin-left: auto; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; cursor: pointer; }
+.ia-envoyer .icone-ui { width: 19px; height: 19px; color: inherit; }
+.ia-astuce { display: block; margin: 8px 4px 0; font-size: .76rem; line-height: 1.4; color: var(--text-muted); }
+.ia-idees { margin-top: 16px; }
+.ia-idees-titre { display: block; margin: 0 0 8px 4px; font-size: .9rem; font-weight: 600; color: var(--text-muted); }
+.ia-idees-puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.ia-idees-puces button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--verre-creux); color: var(--text); font: inherit; font-size: .84rem; cursor: pointer; }
+.ia-idees-puces button::before { content: '« '; color: var(--text-muted); }
+.ia-idees-puces button::after { content: ' »'; color: var(--text-muted); }
+
+.ia-photo { position: relative; height: 232px; border-radius: 20px; overflow: hidden; background: var(--verre-creux); transition: height .35s cubic-bezier(.32,.72,0,1); }
+.ia-photo.petite { height: 168px; }
+.ia-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ia-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.35)); pointer-events: none; }
+.ia-moteur { position: absolute; left: 12px; top: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px 6px 8px; border-radius: 999px;
+  background: rgba(10,12,16,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; font-size: .74rem; font-weight: 650; }
+.ia-moteur .icone-ui { width: 14px; height: 14px; color: inherit; }
+.ia-balayage { position: absolute; left: 0; right: 0; height: 70px; top: -70px; z-index: 1; background: linear-gradient(180deg, transparent, rgba(255,255,255,.28), transparent); animation: iaBalayage 1.8s ease-in-out infinite; }
+.ia-balayage::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(255,255,255,.85); box-shadow: 0 0 12px #fff; }
+@keyframes iaBalayage { from { top: -70px; } to { top: 100%; } }
+.ia-repere { position: absolute; z-index: 1; transform: translate(-12px, -50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 4px; border-radius: 999px;
+  background: rgba(255,255,255,.92); color: #0e1420; font-size: .74rem; font-weight: 650; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.25); animation: iaRepere .3s ease-out both; }
+.ia-repere i { width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(14,20,32,.2); }
+@keyframes iaRepere { from { opacity: 0; transform: translate(-12px, -30%) scale(.9); } to { opacity: 1; transform: translate(-12px, -50%); } }
+.ia-citation { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--verre-creux); font-size: .88rem; line-height: 1.4; color: var(--text); }
+.ia-etat { display: flex; align-items: center; gap: 10px; margin: 12px 4px 0; font-size: .86rem; color: var(--text-muted); }
+.ia-etat b { color: var(--text); font-weight: 600; }
+.ia-roue { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2.2px solid var(--verre-brd); border-top-color: var(--text); animation: iaRoue .8s linear infinite; }
+@keyframes iaRoue { to { transform: rotate(360deg); } }
+
+.ia-total { margin-top: 14px; }
+.ia-total-ligne { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 0 4px; }
+.ia-gros { font-size: 2.1rem; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--text); }
+.ia-gros small { margin-left: 3px; font-size: 1rem; font-weight: 600; letter-spacing: 0; color: var(--text-muted); }
+.ia-macros { display: flex; gap: 10px; font-size: .78rem; color: var(--text-muted); }
+.ia-macros b { color: var(--text); font-weight: 650; }
+.ia-macros i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; vertical-align: 1px; }
+.ia-barre { display: flex; gap: 3px; height: 6px; margin: 10px 4px 0; }
+.ia-barre span { border-radius: 3px; min-width: 3px; }
+.ia-liste { margin-top: 14px; border-radius: 16px; background: var(--verre-creux); overflow: hidden; }
+.ia-liste:empty { display: none; }
+.ia-al { display: flex; align-items: center; gap: 10px; padding: 11px 12px 11px 14px; border-bottom: 1px solid var(--verre-brd); }
+.ia-al:last-child { border-bottom: 0; }
+.ia-al-txt { flex: 1; min-width: 0; }
+.ia-al-txt b { display: block; font-size: .95rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ia-al-txt small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 3px; font-size: .76rem; color: var(--text-muted); }
+.ia-src { display: inline-flex; align-items: center; gap: 4px; }
+.ia-src .icone-ui { width: 12px; height: 12px; color: inherit; }
+.ia-verif { color: var(--attention-t, #b45309); font-weight: 600; }
+.ia-cherche { opacity: .7; }
+.ia-detail { width: 100%; }
+.ia-qte { display: flex; align-items: center; flex: none; height: 36px; border-radius: 10px; background: var(--verre-fort); }
+.ia-qte button { width: 30px; height: 36px; padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 1.1rem; cursor: pointer; }
+.ia-qte input { width: 42px; height: 34px; padding: 0; border: 0; background: transparent; outline: none; text-align: right; font: inherit; font-size: .88rem; font-weight: 650; color: var(--text); -moz-appearance: textfield; }
+.ia-qte input::-webkit-outer-spin-button, .ia-qte input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ia-qte > span { padding-left: 2px; font-size: .8rem; font-weight: 600; color: var(--text-muted); }
+.ia-kc { width: 44px; flex: none; text-align: right; font-size: .88rem; font-weight: 650; color: var(--text); }
+.ia-note { margin: 8px 6px 0; font-size: .76rem; line-height: 1.45; color: var(--text-muted); }
+.ia-note:empty { display: none; }
+.ia-pied { position: sticky; bottom: -22px; display: flex; gap: 10px; align-items: center; margin: 14px -22px -22px; padding: 12px 22px 22px; background: var(--verre-fort); border-top: 1px solid var(--verre-brd); }
+.ia-pied .btn { flex: 1; margin: 0; border-radius: 999px; }
+.ia-pied .btn small { font-weight: 500; opacity: .75; }
+.ia-refaire { width: 52px; height: 52px; flex: none; padding: 0; border: 0; border-radius: 50%; background: var(--verre-creux); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.ia-refaire .icone-ui { width: 20px; height: 20px; color: inherit; }
+@media (prefers-reduced-motion: reduce) { .ia-balayage, .ia-roue, .ia-repere { animation: none; } .ia-balayage { top: 45%; } }
+
+/* Réglages de l'IA (Profil, app iPhone) */
+.ia-sec { margin: 16px 4px 8px; font-size: .9rem; font-weight: 600; color: var(--text-muted); }
+.ia-cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ia-carte { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 150px; padding: 14px; border: 2px solid transparent; border-radius: 18px;
+  background: var(--verre-creux); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ia-carte.choisie { border-color: var(--text); background: var(--verre-fort); }
+.ia-carte:disabled { opacity: .6; cursor: default; }
+.ia-carte b { font-size: .95rem; font-weight: 700; padding-right: 22px; }
+.ia-carte small { font-size: .78rem; line-height: 1.4; color: var(--text-muted); }
+.ia-coche { position: absolute; right: 12px; top: 12px; width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; }
+.ia-coche .icone-ui { width: 13px; height: 13px; color: inherit; }
+.ia-pastille { margin-top: auto; padding: 4px 9px; border-radius: 999px; background: var(--verre-fort); font-size: .72rem; font-weight: 650; color: var(--text-muted); }
+.ia-pastille.ok { background: color-mix(in srgb, var(--ok, #1f9d55) 16%, transparent); color: var(--ok-t, #1a7a43); }
+.ia-sources { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 12px; }
+.ia-sources span { padding: 5px 10px; border-radius: 999px; background: var(--verre-fort); font-size: .74rem; font-weight: 600; color: var(--text); }

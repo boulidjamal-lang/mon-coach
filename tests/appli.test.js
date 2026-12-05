@@ -8320,6 +8320,7 @@ test('Administration : l\'historique de l\'objectif adapté d\'un compte, semain
 test('photo IA : Gemini mesure (unités, volume × densité), trois estimations en une demande, la médiane, puis le haut de la marge', () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
     geminiKey = 'cle-test';
+    changerReglageIA('web', false);   // les estimations seules, sans valeurs cherchées en ligne
     let envoi = null;
     const estimation = (riz, pomme, huile) => JSON.stringify({ type: 'aliment', echelle: 'assiette ~26 cm', aliments: [
       { name: 'Riz cuit', surface_cm2: 120, hauteur_cm: 2.5, volume_ml: riz, densite: 0.8, grams: 999, marge: 25, kcal100: 130, p100: 2.7, c100: 28, f100: 0.3 },
@@ -8342,7 +8343,7 @@ test('photo IA : Gemini mesure (unités, volume × densité), trois estimations 
     const res = {
       envoi: { type: envoi.type, n: envoi.n, mesure: /Mesure avant d'estimer/.test(envoi.texte) && /"volume_ml": number ou null/.test(envoi.texte) && /"poids_unite": number ou null/.test(envoi.texte) && /"marge": number/.test(envoi.texte) },
       retenus: detectedBufferGemini.map(a => [a.name, a.estime, a.marge, a.grams, a.nbEstimations]),
-      lignes: [...document.querySelectorAll('#detected-ingredients-list .detected-row')].map(l => [l.querySelector('span').textContent, l.querySelector('input').value]),
+      lignes: [...document.querySelectorAll('#detected-ingredients-list .detected-row')].map(l => [l.querySelector('span').textContent.replace(/\s/g, ' '), l.querySelector('input').value]),
       astuce: document.getElementById('ai-astuce-photo').textContent
     };
     activeMealId = 'lunch';
@@ -8353,19 +8354,19 @@ test('photo IA : Gemini mesure (unités, volume × densité), trois estimations 
     ouvrirModal('ai-modal', true);
     await analyserRepasGemini();
     res.seule = detectedBufferGemini.map(a => [a.name, a.estime, a.nbEstimations]);
-    res.ligneSeule = document.querySelector('#detected-ingredients-list .detected-row span').textContent;
+    res.ligneSeule = document.querySelector('#detected-ingredients-list .detected-row span').textContent.replace(/\s/g, ' ');
     return res;
   });
   assert.deepEqual(r.envoi, { type: 'photo', n: 3, mesure: true });
   // Riz : 200, 160, 240 g → médiane 200 g, marge médiane 25 % → 250 g. Pomme : 170, 180, 190 → 180 g ; marges 2, 10, 2 → 2, remontée à 5 %.
   // Huile : 9,2 g, 11 g (densité impossible), 12,9 g → 11 g, marge 20 % par défaut. Le persil, vu une seule fois, ne reste pas.
   assert.deepEqual(r.retenus, [['Riz cuit', 200, 25, 250, 3], ['Pomme', 180, 5, 189, 3], ['Huile d\'olive', 11, 20, 13, 3]]);
-  assert.deepEqual(r.lignes[0], ['Riz cuit≈ 250 ml × 0,8 g/ml → 200 g · +25 % · médiane de 3', '250']);
-  assert.deepEqual(r.lignes[1], ['Pomme1 × 180 g → 180 g · +5 % · médiane de 3', '189']);
+  assert.deepEqual(r.lignes[0], ['Riz cuitÀ vérifier · estimé≈ 250 ml × 0,8 g/ml → 200 g · +25 % · médiane de 3', '250']);
+  assert.deepEqual(r.lignes[1], ['PommeÀ vérifier · estimé1 × 180 g → 180 g · +5 % · médiane de 3', '189']);
   assert.match(r.astuce, /^Prends la photo un peu de biais/);
   assert.deepEqual(r.repas, [['Riz cuit', 250, 325], ['Pomme', 189, 98], ['Huile d\'olive', 13, 117]]);
   assert.deepEqual(r.seule, [['Riz cuit', 200, 1], ['Pomme', 170, 1], ['Huile d\'olive', 9, 1]]);
-  assert.equal(r.ligneSeule, 'Riz cuit≈ 250 ml × 0,8 g/ml → 200 g · +25 %');
+  assert.equal(r.ligneSeule, 'Riz cuitÀ vérifier · estimé≈ 250 ml × 0,8 g/ml → 200 g · +25 %');
 }));
 
 test('Gemini : trois réponses demandées en une requête ; si le modèle refuse, une seule, et il s\'en souvient', () => avecAppli({}, async ({ page }) => {
@@ -8784,30 +8785,99 @@ test("analyse IA : la photo est réduite (1536 px au plus, JPEG) avant l'envoi",
   assert.ok(r.apres < r.avant, `plus légère (${r.avant} → ${r.apres} octets)`);
 }));
 
-test("app iPhone : essai « Comparer » — la même photo part à Gemini et aux deux modèles Apple Intelligence, résultats côte à côte (aliments, grammes, kcal, temps)", () => avecAppli({ natif: true }, async ({ page }) => {
+test("app iPhone : Apple Intelligence analyse le repas (photo et texte), les valeurs sont cherchées en ligne, l'aliment introuvable reste « à vérifier », quantités réglables, total et ajout au repas", () => avecAppli({ natif: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
-    const json = (nom, g, k) => JSON.stringify({ type: 'aliment', aliments: [{ name: nom, grams: g, marge: 10, kcal100: k, p100: 1, c100: 1, f100: 1 }] });
-    window.__reponsesNatives['IAApple.etat'] = { appareil: true, serveur: true, vision: true };
     const recu = [];
-    window.__reponsesNatives['IAApple.analyser'] = async a => { recu.push([a.modele, a.image.length > 100, /JSON/.test(a.prompt)]); return { texte: a.modele === 'appareil' ? json('Riz', 200, 130) : json('Riz basmati', 180, 120) }; };
-    geminiGenerate = async () => json('Riz blanc', 210, 130);
-    iaDisponible = () => true;
-    ouvrirPhoto('lunch');
-    await new Promise(ok => setTimeout(ok, 50));
-    const visible = !document.getElementById('ai-comparer').classList.contains('hidden');
+    window.__reponsesNatives['IAApple.etat'] = { appareil: true, vision: true, raison: '' };
+    window.__reponsesNatives['IAApple.analyserRepas'] = async a => {
+      recu.push([a.texte, a.image.length > 100]);
+      return { json: JSON.stringify({ type: 'aliment', nom: '', aliments: [
+        { name: 'Saumon fumé', grams: 80, marge: 10, kcal100: 150, p100: 20, c100: 0, f100: 8, x: 55, y: 40 },
+        { name: 'Piments marinés', grams: 40, marge: 20, kcal100: 30, p100: 1, c100: 5, f100: 0, x: 22, y: 47 }] }) };
+    };
+    // La base : le saumon y est (Ciqual), pas les piments ; Open Food Facts ne répond pas.
+    rechercherTousAliments = async q => ({ deja: [], suite: /saumon/i.test(q) ? [{ name: 'Saumon fumé', source: 'base', nutriments: { 'energy-kcal_100g': 178, proteins_100g: 22.5, carbohydrates_100g: 0.5, fat_100g: 9.9 } }] : [] });
+    chercherOpenFoodFactsNom = async () => [];
+    etatIAIphoneLu = false;
+    await ouvrirPhoto('lunch');
+    const res = { puce: document.querySelector('#ai-modal .puce-ia').classList.contains('hidden') };
     const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.getContext('2d').fillRect(0, 0, 30, 30);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg'));
     const dt = new DataTransfer(); dt.items.add(new File([blob], 'r.jpg', { type: 'image/jpeg' }));
-    document.getElementById('ai-file-input').files = dt.files;
-    await comparerIA();
-    const cols = [...document.querySelectorAll('#ai-comparaison .ia-comp-col')].map(e => e.textContent.replace(/\s+/g, ' ').trim());
-    return { visible, recu, cols };
+    const inp = document.getElementById('ai-file-input'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+    await new Promise(ok => setTimeout(ok, 100));
+    document.getElementById('ai-description').value = 'grosse part de saumon';
+    await analyserRepasGemini();
+    res.recu = recu.slice();
+    res.moteur = document.getElementById('ia-moteur').textContent;
+    res.citation = document.getElementById('ia-citation').textContent;
+    res.reperes = [...document.querySelectorAll('#ia-reperes .ia-repere')].map(e => e.textContent);
+    res.lignes = [...document.querySelectorAll('#detected-ingredients-list .ia-al')].map(l => [l.querySelector('b').textContent, l.querySelector('small').textContent, l.querySelector('input').value, l.querySelector('.ia-kc').textContent]);
+    pasQuantiteIA(0, 1);
+    res.apresPlus = document.querySelector('#detected-ingredients-list .ia-al input').value;
+    res.total = document.querySelector('#ia-total .ia-gros').textContent;
+    res.bouton = document.getElementById('ai-results-btn-texte').textContent;
+    activeMealId = 'lunch';
+    confirmerDetectionGemini();
+    res.repas = getDay(currentDate).meals.lunch.map(i => [i.name, i.grams, Math.round(i.kcal)]);
+    // Sans iOS 27 (pas de vision) : une photo seule ne suffit pas, le texte oui.
+    window.__reponsesNatives['IAApple.etat'] = { appareil: true, vision: false, raison: '' };
+    etatIAIphoneLu = false;
+    await ouvrirPhoto('dinner');
+    const dt2 = new DataTransfer(); dt2.items.add(new File([blob], 'r.jpg', { type: 'image/jpeg' }));
+    inp.files = dt2.files; inp.dispatchEvent(new Event('change'));
+    await new Promise(ok => setTimeout(ok, 100));
+    await analyserRepasGemini();
+    res.sansVision = document.getElementById('error-display').textContent;
+    document.getElementById('ai-description').value = 'saumon';
+    recu.length = 0;
+    await analyserRepasGemini();
+    res.texteSeul = [recu[0], document.getElementById('ia-photo').classList.contains('hidden')];
+    return res;
   });
-  assert.ok(r.visible, 'le bouton « Comparer » apparaît quand Apple Intelligence est là');
-  assert.deepEqual(r.recu.map(x => x[0]).sort(), ['appareil', 'serveur']);
-  assert.ok(r.recu.every(x => x[1] && x[2]), 'photo et consigne envoyées aux modèles Apple');
-  assert.equal(r.cols.length, 3);
-  assert.match(r.cols[0], /Gemini.*273 kcal.*Riz blanc/);
-  assert.match(r.cols[1], /Apple · iPhone.*260 kcal/);
-  assert.match(r.cols[2], /Apple · serveur.*216 kcal/);
+  assert.equal(r.puce, true, "pas de compteur d'essais avec Apple Intelligence");
+  assert.deepEqual(r.recu, [['grosse part de saumon', true]]);
+  assert.equal(r.moteur, 'Apple Intelligence');
+  assert.equal(r.citation, '« grosse part de saumon »');
+  assert.deepEqual(r.reperes, ['Saumon fumé', 'Piments marinés']);
+  // Saumon : 80 g + 10 % = 88 g, valeurs de Ciqual (178 kcal/100 g). Piments : estimés, 40 g + 20 % = 48 g.
+  assert.deepEqual(r.lignes, [['Saumon fumé', 'Ciqual80 g · +10 %', '88', '157'], ['Piments marinés', 'À vérifier · estimé40 g · +20 %', '48', '14']]);
+  assert.equal(r.apresPlus, '90');
+  assert.equal(r.total, '175kcal');
+  assert.equal(r.bouton, 'Ajouter au déjeuner · 175 kcal');
+  assert.deepEqual(r.repas, [['Saumon fumé', 90, 160], ['Piments marinés', 48, 14]]);
+  assert.match(r.sansVision, /pas encore les photos \(iOS 27\)/);
+  assert.deepEqual(r.texteSeul, [['saumon', false], true]);
+}));
+
+test("app iPhone : réglages de l'IA (Apple Intelligence ou IA en ligne, valeurs en ligne, coach) ; le coach du jour passe par Apple Intelligence", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__reponsesNatives['IAApple.etat'] = { appareil: true, vision: false, raison: '' };
+    const consignes = [];
+    window.__reponsesNatives['IAApple.analyser'] = async a => { consignes.push(a.prompt); return { texte: 'Bravo, continue.' }; };
+    await ouvrirReglagesIA();
+    const res = {};
+    const cartes = () => [...document.querySelectorAll('#ia-reglages .ia-carte')].map(c => [c.querySelector('b').textContent, c.getAttribute('aria-pressed'), c.querySelector('.ia-pastille').textContent]);
+    res.cartes = cartes();
+    res.note = document.querySelector('#ia-reglages .ia-note').textContent;
+    res.interrupteurs = [...document.querySelectorAll('#ia-reglages input.interrupteur')].map(i => i.checked);
+    res.coach = await geminiGenerate([{ text: 'Analyse ma journée' }], 'journee');
+    res.consignes = consignes.slice();
+    document.querySelectorAll('#ia-reglages .ia-carte')[1].click();
+    res.apres = [cartes().map(c => c[1]), moteurIAActif()];
+    changerReglageIA('moteur', 'apple');
+    document.querySelectorAll('#ia-reglages input.interrupteur')[0].click();
+    res.web = reglagesIA().web;
+    majLigneIA();
+    res.ligne = document.getElementById('ia-ligne-etat').textContent;
+    return res;
+  });
+  assert.deepEqual(r.cartes, [['Apple Intelligence', 'true', 'Prête · texte'], ['IA en ligne', 'false', 'Internet nécessaire']]);
+  assert.match(r.note, /la photo arrive avec iOS 27/);
+  assert.deepEqual(r.interrupteurs, [true, true]);
+  assert.equal(r.coach, 'Bravo, continue.');
+  assert.deepEqual(r.consignes, ['Analyse ma journée']);
+  assert.deepEqual(r.apres, [['false', 'true'], 'gemini']);
+  assert.equal(r.web, false);
+  assert.equal(r.ligne, 'Apple Intelligence');
 }));

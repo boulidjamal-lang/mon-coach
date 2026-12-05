@@ -2033,6 +2033,11 @@
         <span id="sante-inactive"><button type="button" class="pilule" onclick="activerSante()">Connecter</button></span>
         <span id="sante-active" class="hidden"><button type="button" class="pilule" onclick="desactiverSante()">Déconnecter</button></span>
       </div>
+      <div class="ligne-reglage seulement-ios">
+        <span class="action-ic"><svg class="icone-ui" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1z"/></svg></span>
+        <span class="ligne-txt"><small id="ia-ligne-etat">Apple Intelligence</small><b>Intelligence artificielle</b></span>
+        <button type="button" class="pilule" onclick="ouvrirReglagesIA()">Régler</button>
+      </div>
     </div>
     <p class="note reglages-note seulement-web">Bloqué dans l'appli Withings au lieu de revenir ici ? Reste appuyé sur « Connecter » pour choisir « Ouvrir dans Safari ».</p>
 
@@ -2419,45 +2424,77 @@
 </div>
 
 <!-- Modal Gemini Vision Photo -->
-<div id="ai-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="titre-ai">
+<div id="ai-modal" class="modal ia-modal" role="dialog" aria-modal="true" aria-labelledby="titre-ai">
   <div class="modal-content">
     <div class="modal-entete">
-      <h3 id="titre-ai"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg> Analyse d'un repas</h3>
+      <h3 id="titre-ai">Analyser un repas</h3>
       <button class="close-modal" onclick="fermerModal('ai-modal')" aria-label="Fermer">&times;</button>
     </div>
 
-    <div class="input-group">
-      <label for="ai-description">Description du plat</label>
-      <textarea id="ai-description" rows="2" placeholder="ex : poulet basquaise maison, riz basmati, un filet d'huile d'olive"
-                style="width:100%; resize:vertical; font-family:inherit;"></textarea>
-      <small style="color:var(--text-muted); display:block; margin-top:6px; font-size:0.75rem;">
-        Précise ce qui ne se voit pas (recette, cuisson, matière grasse). Sans photo, décris le plat le plus précisément possible.
-      </small>
+    <!-- 1. Saisie : une photo, un texte, ou les deux -->
+    <div id="ia-saisie" class="ia-saisie">
+      <div class="ia-vignettes">
+        <div id="ia-vignette" class="ia-vignette hidden">
+          <img id="preview-image" alt="Photo du repas">
+          <button type="button" class="ia-vignette-x" onclick="retirerPhotoIA()" aria-label="Retirer la photo"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <label class="ia-ajout-photo" for="ai-file-camera" aria-label="Prendre une photo"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></label>
+      </div>
+      <label for="ai-description" class="sr-only">Ton repas, en quelques mots</label>
+      <textarea id="ai-description" rows="3" placeholder="Décris ton repas : « 2 œufs, une tartine beurrée », « Big Mac et petite frite »…"></textarea>
+      <div class="ia-outils">
+        <label class="ia-outil" for="ai-file-camera"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo</label>
+        <label class="ia-outil" for="ai-file-input"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 9"/></svg>Galerie</label>
+        <button type="button" class="ia-envoyer" onclick="analyserRepasGemini()" aria-label="Analyser le repas"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+      </div>
+      <input type="file" id="ai-file-input" accept="image/*" class="sr-only" tabindex="-1" onchange="previsualiserPhoto(event)">
+      <input type="file" id="ai-file-camera" accept="image/*" capture="environment" class="sr-only" tabindex="-1" onchange="previsualiserPhoto(event)">
     </div>
-    <div class="input-group">
-      <label for="ai-file-input">Photo (facultative)</label>
-      <input type="file" id="ai-file-input" accept="image/*" onchange="previsualiserPhoto(event)">
-      <small id="ai-astuce-photo" style="color:var(--text-muted); display:block; margin-top:6px; font-size:0.75rem;">Prends la photo un peu de biais, l'assiette entière dans le cadre&nbsp;: la hauteur des aliments se voit mieux.</small>
+    <small id="ai-astuce-photo" class="ia-astuce">Prends la photo un peu de biais, l'assiette entière dans le cadre&nbsp;: la hauteur des aliments compte pour estimer leur poids.</small>
+    <div id="ia-idees" class="ia-idees">
+      <span class="ia-idees-titre">Photo, texte ou les deux</span>
+      <div class="ia-idees-puces">
+        <button type="button" onclick="ideeIA(this)">2 œufs, une tartine beurrée</button>
+        <button type="button" onclick="ideeIA(this)">Big Mac et petite frite</button>
+        <button type="button" onclick="ideeIA(this)">Bol de riz poulet curry, 400 g</button>
+      </div>
     </div>
     <span class="puce-ia"></span>
-    <img id="preview-image" class="hidden" alt="Aperçu du plat photographié">
 
-    <button class="btn btn-primary" style="width:100%; margin-top:12px;" onclick="analyserRepasGemini()"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 18V5" /><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" /><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5" /><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77" /><path d="M18 18a4 4 0 0 0 2-7.464" /><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517" /><path d="M6 18a4 4 0 0 1-2-7.464" /><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77" /></svg> Analyser</button>
-
-    <button type="button" id="ai-comparer" class="btn btn-secondaire hidden" style="width:100%; margin-top:8px;" onclick="comparerIA()">Comparer : Gemini, Apple (iPhone), Apple (serveur)</button>
-    <div id="ai-comparaison" class="ia-comp hidden"></div>
-    <div id="ai-loader" class="loader hidden"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 18V5" /><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4" /><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5" /><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77" /><path d="M18 18a4 4 0 0 0 2-7.464" /><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517" /><path d="M6 18a4 4 0 0 1-2-7.464" /><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77" /></svg> Détection des aliments…</div>
+    <!-- 2. Analyse, puis 3. résultat -->
+    <div id="ia-photo" class="ia-photo hidden">
+      <img id="ia-photo-img" alt="">
+      <span class="ia-moteur" id="ia-moteur"></span>
+      <div class="ia-balayage" id="ia-balayage"></div>
+      <div id="ia-reperes"></div>
+    </div>
+    <div id="ia-citation" class="ia-citation hidden"></div>
+    <div id="ai-loader" class="ia-etat hidden" role="status"><span class="ia-roue" aria-hidden="true"></span><span id="ia-etat-texte">Analyse en cours…</span></div>
     <div id="error-display" class="error-box hidden"></div>
 
     <div id="ai-results-container" class="hidden">
-      <h4 id="ai-results-titre" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; color: var(--text-muted);">Aliments détectés</h4>
+      <div id="ia-total" class="ia-total"></div>
+      <h4 id="ai-results-titre" class="sr-only">Aliments détectés</h4>
       <div id="ai-recette-nom-group" class="input-group hidden">
         <label for="ai-recette-nom">Nom de la recette</label>
         <input type="text" id="ai-recette-nom" oninput="nomRecetteGemini=this.value">
       </div>
-      <div id="detected-ingredients-list"></div>
-      <button class="btn btn-primary" id="ai-results-btn" onclick="confirmerDetectionGemini()" style="margin-top: 16px;"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></svg> <span id="ai-results-btn-texte">Tout ajouter au repas</span></button>
+      <div id="detected-ingredients-list" class="ia-liste"></div>
+      <p class="ia-note" id="ai-note-marge"></p>
+      <div class="ia-pied">
+        <button type="button" class="ia-refaire" onclick="refaireAnalyseIA()" aria-label="Refaire l'analyse"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg></button>
+        <button class="btn btn-primary" id="ai-results-btn" onclick="confirmerDetectionGemini()"><span id="ai-results-btn-texte">Ajouter au repas</span></button>
+      </div>
     </div>
+  </div>
+</div>
+
+<!-- ============ FEUILLE : réglages de l'IA (app iPhone) ============ -->
+<div class="feuille" id="feuille-ia" role="dialog" aria-modal="true" aria-labelledby="titre-feuille-ia">
+  <div class="feuille-contenu">
+    <div class="feuille-poignee"></div>
+    <div class="feuille-titre" id="titre-feuille-ia">Intelligence artificielle</div>
+    <div id="ia-reglages"></div>
   </div>
 </div>
 
@@ -7971,20 +8008,21 @@ function ouvrirManuel(mealId, produit, nomLibre) {
   // sur mobile, ouvrir le clavier n'est pas toujours ce que veut l'utilisateur.
   setTimeout(() => afficherRecherche('', true), 90);
 }
-function ouvrirPhoto(mealId) {
+function ouvrirPhoto(mealId, apres) {
+  // Dans l'app : Apple Intelligence est-elle là ? (demandé une fois, au besoin)
+  if (NATIF && NATIF.IAApple && !etatIAIphoneLu) return majEtatIAIphone().then(() => ouvrirPhoto(mealId, apres));
   if (iaIndisponible()) return;
   activeMealId = mealId;
-  document.getElementById('ai-file-input').value = '';
-  document.getElementById('preview-image').classList.add('hidden');
-  document.getElementById('ai-results-container').classList.add('hidden');
-  document.getElementById('error-display').classList.add('hidden');
-  document.getElementById('ai-loader').classList.add('hidden');
+  retirerPhotoIA();
+  detectedBufferGemini = [];
+  document.getElementById('detected-ingredients-list').innerHTML = '';
+  document.getElementById('ia-citation').textContent = '';
+  document.getElementById('ia-photo-img').removeAttribute('src');
   const desc = document.getElementById('ai-description');
   if (desc) desc.value = '';
-  const comp = document.getElementById('ai-comparaison');
-  if (comp) { comp.innerHTML = ''; comp.classList.add('hidden'); }
-  majBoutonComparerIA();
+  etatFenetreIA('saisie');
   ouvrirModal('ai-modal');
+  if (apres) apres();
 }
 function ouvrirBarcode(mealId) {
   activeMealId = mealId;
@@ -9955,10 +9993,11 @@ async function ajouterAlimentBarcode() {
 // (ou de ne mettre aucune photo et de décrire le plat à la place).
 function previsualiserPhoto(event) {
   const file = event.target.files[0];
+  if (!file) return;
+  photoIA = file;
   const img = document.getElementById('preview-image');
-  if (!file) { img.classList.add('hidden'); img.removeAttribute('src'); return; }
   const reader = new FileReader();
-  reader.onload = (e) => { img.src = e.target.result; img.classList.remove('hidden'); };
+  reader.onload = (e) => { img.src = e.target.result; document.getElementById('ia-vignette').classList.remove('hidden'); };
   reader.readAsDataURL(file);
 }
 
@@ -10050,84 +10089,243 @@ function margeIA(v) {
 /* Photo, description, ou les deux : les deux champs sont maintenant
    indépendants (avant, seule une photo pouvait déclencher l'analyse — pas
    moyen de dire à l'IA ce qu'on a mangé quand on n'a pas de photo). */
-/* ESSAI : la même photo (et la même consigne) envoyée en même temps à Gemini
-   et aux deux modèles d'Apple Intelligence (celui de l'iPhone et celui des
-   serveurs privés d'Apple), pour comparer sur de vrais repas : aliments,
-   grammes, calories et temps de réponse. Seulement dans l'app iPhone, en
-   iOS 27, quand Apple Intelligence est disponible. */
-let etatIAApple = null;
-async function majBoutonComparerIA() {
-  const b = document.getElementById('ai-comparer');
-  if (!b) return;
-  b.classList.add('hidden');
-  if (!NATIF || !NATIF.IAApple) return;
-  try { etatIAApple = await NATIF.IAApple.etat(); } catch (e) { etatIAApple = null; }
-  if (etatIAApple && (etatIAApple.appareil || etatIAApple.serveur)) b.classList.remove('hidden');
+/* =====================================================================
+   IA : MOTEUR ET RÉGLAGES
+   Dans l'app iPhone, l'IA tourne sur le téléphone : Apple Intelligence
+   (le texte dès iOS 26, la photo avec iOS 27). Rien ne part sur internet,
+   sauf, si on le veut, le NOM des aliments reconnus, pour aller chercher
+   leurs vraies valeurs (base Ciqual, aliments partagés, USDA, Open Food
+   Facts) au lieu de garder l'estimation du modèle. Sur le site, ou sur un
+   iPhone sans Apple Intelligence, l'IA en ligne (Gemini) reste.
+   ===================================================================== */
+var IA_REGLAGES_LS = 'askesis-ia-reglages';
+function reglagesIA() {
+  let r = {};
+  try { r = JSON.parse(localStorage.getItem(IA_REGLAGES_LS) || '{}') || {}; } catch (e) {}
+  return { moteur: r.moteur === 'gemini' ? 'gemini' : 'apple', web: r.web !== false, coach: r.coach !== false };
 }
-function totalEstimationIA(texte) {
-  const data = combinerEstimationsIA([parseJsonObject(texte)]);
-  const aliments = data && Array.isArray(data.aliments) ? data.aliments : [];
-  const lignes = aliments.map(a => { const g = a.mesure ? a.mesure.grams : 100; return { nom: a.name || 'Aliment', g: Math.round(g), kcal: Math.round(g * (Number(a.kcal100) || 0) / 100) }; });
-  return { lignes, kcal: lignes.reduce((t, l) => t + l.kcal, 0) };
+function changerReglageIA(cle, valeur) {
+  const r = Object.assign(reglagesIA(), { [cle]: valeur });
+  try { localStorage.setItem(IA_REGLAGES_LS, JSON.stringify(r)); } catch (e) {}
+  dessinerReglagesIA();
 }
-async function comparerIA() {
-  const file = document.getElementById('ai-file-input').files[0];
-  const desc = (document.getElementById('ai-description')?.value || '').trim();
-  const zone = document.getElementById('ai-comparaison');
-  if (!file && !desc) { showAiError('Ajoute une photo, une description, ou les deux.'); return; }
-  const prompt = (file ? (desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". " : '') + 'Analyse cette photo de repas. '
-    : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". ") + PROMPT_JSON_ALIMENTS;
-  const image = file ? await photoPourIA(file) : null;
-  const candidats = [['Gemini', null]];
-  if (etatIAApple && etatIAApple.appareil) candidats.push(['Apple · iPhone', 'appareil']);
-  if (etatIAApple && etatIAApple.serveur) candidats.push(['Apple · serveur', 'serveur']);
-  zone.classList.remove('hidden');
-  zone.innerHTML = candidats.map((c, i) => `<div class="ia-comp-col" id="ia-comp-${i}"><b>${escapeHtml(c[0])}</b><small>en cours…</small></div>`).join('');
-  await Promise.all(candidats.map(async ([nom, modele], i) => {
-    const col = document.getElementById('ia-comp-' + i), debut = performance.now();
-    try {
-      let texte;
-      if (!modele) texte = await geminiGenerate([{ text: prompt }].concat(image ? [{ inline_data: image }] : []), 'photo');
-      else texte = (await NATIF.IAApple.analyser({ prompt, image: image ? image.data : '', modele })).texte;
-      const s = ((performance.now() - debut) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-      const t = totalEstimationIA(texte);
-      col.innerHTML = `<b>${escapeHtml(nom)}</b><small>${s} s · ${t.lignes.length} aliment${t.lignes.length > 1 ? 's' : ''}</small><em>${nombreFr(t.kcal, 0)} kcal</em>`
-        + (t.lignes.length ? `<ul>${t.lignes.map(l => `<li><span>${escapeHtml(l.nom)}</span><small>${l.g} g · ${l.kcal} kcal</small></li>`).join('')}</ul>`
-          : `<p class="ia-comp-brut">Réponse illisible : ${escapeHtml(String(texte || '').slice(0, 160))}</p>`);
-    } catch (e) {
-      const s = ((performance.now() - debut) / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-      col.innerHTML = `<b>${escapeHtml(nom)}</b><small>${s} s</small><p class="ia-comp-brut">Échec : ${escapeHtml(String((e && e.message) || e).slice(0, 160))}</p>`;
-    }
+/* Ce que l'iPhone sait faire : { appareil (texte), vision (photo), raison }. */
+var etatIAIphone = null, etatIAIphoneLu = false;
+async function majEtatIAIphone() {
+  if (!NATIF || !NATIF.IAApple) { etatIAIphone = null; return null; }
+  try { etatIAIphone = await NATIF.IAApple.etat(); } catch (e) { etatIAIphone = null; }
+  etatIAIphoneLu = true;
+  return etatIAIphone;
+}
+function appleIntelligencePrete() { return !!(etatIAIphone && etatIAIphone.appareil); }
+/* Le moteur d'une analyse : Apple Intelligence quand elle est là et choisie,
+   sinon l'IA en ligne. */
+function moteurIAActif() {
+  return appleIntelligencePrete() && reglagesIA().moteur === 'apple' ? 'apple' : 'gemini';
+}
+const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', gemini: 'IA en ligne' };
+
+/* Les valeurs d'un aliment cherchées par son nom : déjà mangé, base Ciqual,
+   aliments partagés, USDA, puis Open Food Facts (produits de marque). Le
+   premier dont le nom correspond (mêmes mots, à l'ordre et au pluriel près). */
+const SOURCES_VALEURS_IA = { historique: 'Déjà mangé', base: 'Ciqual', perso: 'Base Askēsis', partage: 'Aliments partagés', usda: 'USDA', off: 'Open Food Facts' };
+function nomsCorrespondentIA(cherche, trouve) {
+  const mots = n => new Set(cleProcheAliment(n).split(' ').filter(Boolean));
+  const a = mots(cherche), b = mots(trouve);
+  if (!a.size || !b.size) return false;
+  let communs = 0; a.forEach(m => { if (b.has(m)) communs++; });
+  // Tous les mots cherchés retrouvés, et pas noyés dans un nom bien plus long.
+  return communs === a.size && communs / b.size >= 0.5;
+}
+function avecDelaiIA(promesse, ms) {
+  return Promise.race([promesse, new Promise(ok => setTimeout(() => ok(null), ms))]);
+}
+async function chercherOpenFoodFactsNom(nom) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return [];
+  try {
+    const url = 'https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&json=1&page_size=8&fields=product_name,product_name_fr,brands,nutriments&search_terms=' + encodeURIComponent(nom);
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.products || []).map(p => ({
+      name: String(p.product_name_fr || p.product_name || '').trim(), marque: String(p.brands || '').split(',')[0].trim(),
+      source: 'off', nutriments: p.nutriments || {}
+    })).filter(p => p.name && Number(p.nutriments['energy-kcal_100g']) > 0);
+  } catch (e) { return []; }
+}
+async function valeursEnLigneIA(nom) {
+  const r = await avecDelaiIA(rechercherTousAliments(nom).catch(() => null), 6000);
+  const candidats = r ? r.deja.concat(r.suite) : [];
+  let trouve = candidats.find(p => normaliserRecherche(p.name) === normaliserRecherche(nom))
+    || candidats.find(p => nomsCorrespondentIA(nom, p.name));
+  if (!trouve) {
+    const off = await avecDelaiIA(chercherOpenFoodFactsNom(nom), 6000) || [];
+    trouve = off.find(p => nomsCorrespondentIA(nom, p.name + ' ' + p.marque)) || null;
+  }
+  if (!trouve) return null;
+  const n = trouve.nutriments || {};
+  const kcal = Number(n['energy-kcal_100g']);
+  if (!(kcal >= 0)) return null;
+  return {
+    name: trouve.name, kcal100: Math.round(kcal), p100: round1(n['proteins_100g']) || 0,
+    c100: round1(n['carbohydrates_100g']) || 0, f100: round1(n['fat_100g']) || 0,
+    source: (SOURCES_VALEURS_IA[trouve.source] || 'Ciqual') + (trouve.marque ? ' · ' + trouve.marque : ''),
+    dejaEnBase: trouve.source !== 'off'
+  };
+}
+/* Chaque aliment reconnu : ses valeurs trouvées en ligne remplacent
+   l'estimation du modèle ; sinon il reste « à vérifier ». La liste se
+   redessine au fil des réponses. */
+async function completerValeursEnLigne(items, apresChaque) {
+  await Promise.all(items.map(async it => {
+    const v = await valeursEnLigneIA(it.name).catch(() => null);
+    if (v) Object.assign(it, { kcal100: v.kcal100, p100: v.p100, c100: v.c100, f100: v.f100, source: v.source, dejaEnBase: v.dejaEnBase, nomTrouve: v.name });
+    else it.dejaEnBase = false;
+    it.cherche = true;
+    if (apresChaque) apresChaque();
   }));
 }
+
+/* ---------- Réglages (Profil, app iPhone) ---------- */
+async function ouvrirReglagesIA() {
+  await majEtatIAIphone();
+  dessinerReglagesIA();
+  ouvrirFeuille('feuille-ia');
+}
+function dessinerReglagesIA() {
+  const zone = document.getElementById('ia-reglages');
+  if (!zone) return;
+  const r = reglagesIA(), prete = appleIntelligencePrete();
+  const raison = etatIAIphone && etatIAIphone.raison ? etatIAIphone.raison : 'Apple Intelligence indisponible sur cet iPhone';
+  const carte = (id, titre, texte, pied, actif, dispo) => `<button type="button" class="ia-carte${actif ? ' choisie' : ''}" ${dispo ? `onclick="changerReglageIA('moteur', '${id}')"` : 'disabled'} aria-pressed="${actif}">
+      ${actif ? '<span class="ia-coche" aria-hidden="true"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : ''}
+      <b>${titre}</b><small>${texte}</small>${pied}</button>`;
+  const inter = (cle, titre, texte) => `<label class="ligne-reglage"><span class="ligne-txt"><b>${titre}</b><small>${texte}</small></span>
+      <input type="checkbox" class="interrupteur" role="switch" ${r[cle] ? 'checked' : ''} onchange="changerReglageIA('${cle}', this.checked)"></label>`;
+  zone.innerHTML = `
+    <div class="ia-sec">Moteur</div>
+    <div class="ia-cartes">
+      ${carte('apple', 'Apple Intelligence', "Sur l'iPhone, gratuit. Rien ne sort du téléphone.",
+        prete ? `<span class="ia-pastille ok">${etatIAIphone.vision ? 'Prête · photo et texte' : 'Prête · texte'}</span>` : `<span class="ia-pastille">${escapeHtml(raison)}</span>`, r.moteur === 'apple' && prete, prete)}
+      ${carte('gemini', 'IA en ligne', 'Gemini, par notre serveur. Pour les iPhone sans Apple Intelligence.', '<span class="ia-pastille">Internet nécessaire</span>', r.moteur === 'gemini' || !prete, true)}
+    </div>
+    ${prete && !etatIAIphone.vision ? '<p class="ia-note">Avec iOS 26, Apple Intelligence lit ta description ; la photo arrive avec iOS 27.</p>' : ''}
+    <div class="ia-sec">Internet</div>
+    <div class="carte-liste">
+      ${inter('web', 'Chercher les valeurs en ligne', "Des calories trouvées dans les tables officielles plutôt qu'estimées.")}
+      <div class="ia-sources"><span>Ciqual · Anses</span><span>Open Food Facts</span><span>Aliments partagés</span><span>USDA</span></div>
+    </div>
+    <p class="ia-note">Seuls les noms des aliments partent sur internet. Ta photo et ton journal restent sur l'iPhone.</p>
+    <div class="ia-sec">Aussi avec Apple Intelligence</div>
+    <div class="carte-liste">
+      ${inter('coach', 'Coach du jour et bilans', 'Conseils, idées de repas, bilan de la période')}
+    </div>
+    <p class="ia-note">Les programmes d'entraînement restent créés en ligne : le catalogue d'exercices est trop long pour l'IA de l'iPhone.</p>`;
+}
+function majLigneIA() {
+  const s = document.getElementById('ia-ligne-etat');
+  if (s) s.textContent = NOMS_MOTEURS_IA[moteurIAActif()];
+}
+
+/* ---------- Fenêtre d'analyse : saisie ---------- */
+var photoIA = null;
+function photoChoisieIA() {
+  if (photoIA) return photoIA;
+  const i = document.getElementById('ai-file-input');
+  return i && i.files && i.files[0] || null;
+}
+function retirerPhotoIA() {
+  photoIA = null;
+  ['ai-file-input', 'ai-file-camera'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
+  const img = document.getElementById('preview-image');
+  img.removeAttribute('src');
+  document.getElementById('ia-vignette').classList.add('hidden');
+}
+function ideeIA(b) {
+  const d = document.getElementById('ai-description');
+  d.value = b.textContent; d.focus();
+}
+/* Les trois états de la fenêtre : saisie, analyse, résultat. */
+function etatFenetreIA(etat) {
+  const saisie = etat === 'saisie';
+  ['ia-saisie', 'ai-astuce-photo', 'ia-idees'].forEach(id => document.getElementById(id).classList.toggle('hidden', !saisie));
+  // Le compteur d'essais ne concerne que l'IA en ligne.
+  document.querySelector('#ai-modal .puce-ia').classList.toggle('hidden', !saisie || moteurIAActif() === 'apple');
+  document.getElementById('ia-photo').classList.toggle('hidden', saisie || !document.getElementById('ia-photo-img').getAttribute('src'));
+  document.getElementById('ia-photo').classList.toggle('petite', etat === 'resultat');
+  document.getElementById('ia-balayage').classList.toggle('hidden', etat !== 'analyse');
+  document.getElementById('ia-citation').classList.toggle('hidden', saisie || !document.getElementById('ia-citation').textContent);
+  document.getElementById('ai-loader').classList.toggle('hidden', etat !== 'analyse');
+  document.getElementById('ai-results-container').classList.toggle('hidden', etat !== 'resultat' && etat !== 'analyse');
+  document.querySelector('#ai-results-container .ia-pied').classList.toggle('hidden', etat !== 'resultat');
+  document.getElementById('ia-total').classList.toggle('hidden', etat !== 'resultat');
+  if (saisie) document.getElementById('error-display').classList.add('hidden');
+}
+function refaireAnalyseIA() {
+  detectedBufferGemini = [];
+  document.getElementById('detected-ingredients-list').innerHTML = '';
+  etatFenetreIA('saisie');
+}
+/* Les aliments repérés sur la photo : une étiquette à leur place. */
+function dessinerReperesIA() {
+  const zone = document.getElementById('ia-reperes');
+  if (!zone) return;
+  zone.innerHTML = (detectedBufferGemini || []).filter(a => a.x >= 0 && a.y >= 0).slice(0, 6).map(a =>
+    `<span class="ia-repere" style="left:${Math.min(80, Math.max(4, a.x))}%;top:${Math.min(92, Math.max(8, a.y))}%"><i aria-hidden="true"></i>${escapeHtml(a.name)}</span>`).join('');
+}
+
 async function analyserRepasGemini() {
-  if (!iaDisponible()) { showAiError("L'IA n'est pas activée sur ton compte."); return; }
-  const file = document.getElementById('ai-file-input').files[0];
+  const file = photoChoisieIA();
   const desc = (document.getElementById('ai-description')?.value || '').trim();
   if (!file && !desc) { showAiError('Ajoute une photo, une description, ou les deux.'); return; }
+  if (NATIF && !etatIAIphone) await majEtatIAIphone();
+  const moteur = moteurIAActif();
+  if (moteur === 'gemini' && !iaEnLigneDisponible()) { showAiError("L'IA n'est pas activée sur ton compte."); return; }
+  // Apple Intelligence sans la photo (avant iOS 27) : la description suffit, sinon on le dit.
+  const avecPhoto = !!file && (moteur === 'gemini' || !!(etatIAIphone && etatIAIphone.vision));
+  if (file && !avecPhoto && !desc) {
+    showAiError("Sur cet iPhone, Apple Intelligence lit le texte mais pas encore les photos (iOS 27). Décris ton repas en quelques mots.");
+    return;
+  }
 
-  document.getElementById('ai-results-container').classList.add('hidden');
+  // Analyse : la photo en grand, le moteur, la phrase de l'utilisateur.
   document.getElementById('error-display').classList.add('hidden');
-  document.getElementById('ai-loader').classList.remove('hidden');
+  document.getElementById('detected-ingredients-list').innerHTML = '';
+  document.getElementById('ia-reperes').innerHTML = '';
+  const img = document.getElementById('ia-photo-img'), apercu = document.getElementById('preview-image');
+  if (avecPhoto && apercu.getAttribute('src')) img.src = apercu.src; else img.removeAttribute('src');
+  document.getElementById('ia-moteur').innerHTML = (moteur === 'apple'
+    ? '<svg class="icone-ui" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.9-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1.1.1 2.1-.5 2.7-1.3z"/></svg>'
+    : '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>')
+    + NOMS_MOTEURS_IA[moteur];
+  document.getElementById('ia-citation').textContent = desc ? '« ' + desc + ' »' : '';
+  document.getElementById('ia-etat-texte').textContent = 'Reconnaissance des aliments…';
+  etatFenetreIA('analyse');
 
   try {
-    let prompt;
-    if (file && desc) {
-      prompt = "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite sur ta seule lecture de l'image (recette, cuisson, marque, matieres grasses ajoutees). Analyse cette photo de repas. " + PROMPT_JSON_ALIMENTS;
-    } else if (file) {
-      prompt = "Analyse cette photo de repas. " + PROMPT_JSON_ALIMENTS;
+    let data;
+    if (moteur === 'apple') {
+      const image = avecPhoto ? await photoPourIA(file) : null;
+      const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '' });
+      data = combinerEstimationsIA([parseJsonObject(r && r.json || '')]);
     } else {
-      // Pas de photo : l'IA n'a que la description pour estimer les aliments.
-      prompt = "Aucune photo n'est fournie. Voici uniquement la description par l'utilisateur de ce qu'il/elle a mangé : \"" + desc.replace(/"/g, "'") + "\". A partir de cette seule description, estime les aliments et leurs quantités probables. " + PROMPT_JSON_ALIMENTS;
+      let prompt;
+      if (file && desc) {
+        prompt = "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite sur ta seule lecture de l'image (recette, cuisson, marque, matieres grasses ajoutees). Analyse cette photo de repas. " + PROMPT_JSON_ALIMENTS;
+      } else if (file) {
+        prompt = "Analyse cette photo de repas. " + PROMPT_JSON_ALIMENTS;
+      } else {
+        // Pas de photo : l'IA n'a que la description pour estimer les aliments.
+        prompt = "Aucune photo n'est fournie. Voici uniquement la description par l'utilisateur de ce qu'il/elle a mangé : \"" + desc.replace(/"/g, "'") + "\". A partir de cette seule description, estime les aliments et leurs quantités probables. " + PROMPT_JSON_ALIMENTS;
+      }
+      const parts = [{ text: prompt }];
+      if (file) parts.push({ inline_data: await photoPourIA(file) });
+      // Trois estimations en une seule demande ; on garde la médiane de chaque poids.
+      const textes = await geminiCandidats(parts, 'photo', 3);
+      data = combinerEstimationsIA(textes.map(parseJsonObject));
     }
-    const parts = [{ text: prompt }];
-    if (file) parts.push({ inline_data: await photoPourIA(file) });
-
-    // Trois estimations en une seule demande ; on garde la médiane de chaque poids.
-    const textes = await geminiCandidats(parts, 'photo', 3);
-    const data = combinerEstimationsIA(textes.map(parseJsonObject));
     const aliments = data && Array.isArray(data.aliments) ? data.aliments : null;
-    if (!aliments || !aliments.length) { document.getElementById('ai-loader').classList.add('hidden'); showAiError('Aucun aliment détecté.'); return; }
+    if (!aliments || !aliments.length) { etatFenetreIA('saisie'); showAiError('Aucun aliment détecté.'); return; }
 
     typeDetectionGemini = data.type === 'recette' ? 'recette' : 'aliment';
     nomRecetteGemini = String(data.nom || '').trim() || 'Recette détectée';
@@ -10135,74 +10333,101 @@ async function analyserRepasGemini() {
     // mieux vaut compter un peu trop que pas assez (voir margeIA).
     detectedBufferGemini = aliments.map(a => {
       const estime = a.mesure ? a.mesure.grams : 100, marge = margeIA(a.marge);
+      const pos = v => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100 ? Number(v) : -1);
       return {
         name: a.name || 'Aliment', grams: Math.round(estime * (1 + marge / 100)), estime: Math.round(estime), marge,
         calcul: texteCalculIA(a.mesure), nbEstimations: a.nbEstimations || 1, fourchette: a.fourchette,
         kcal100: Number(a.kcal100) || 0, p100: Number(a.p100) || 0,
-        c100: Number(a.c100) || 0, f100: Number(a.f100) || 0
+        c100: Number(a.c100) || 0, f100: Number(a.f100) || 0,
+        x: avecPhoto ? pos(a.x) : -1, y: avecPhoto ? pos(a.y) : -1, source: null, cherche: false
       };
     });
+    dessinerReperesIA();
 
-    /* Une recette est enregistrée comme réutilisable : avant de la créer, on
-       vérifie si chaque ingrédient existe déjà dans la base (historique,
-       CIQUAL, aliments partagés, USDA — mêmes sources que la recherche
-       manuelle), pour réutiliser ses valeurs nutritionnelles de référence
-       plutôt que la seule estimation de Gemini. Pas fait pour un simple
-       "aliment" détecté : ce chemin existait déjà et fonctionne bien tel quel. */
-    if (typeDetectionGemini === 'recette') {
-      await completerIngredientsDepuisBase(detectedBufferGemini);
+    /* Les vraies valeurs, cherchées par le nom (base Ciqual, aliments
+       partagés, USDA, Open Food Facts) ; sans ce réglage, une recette
+       cherche quand même ses ingrédients dans la base, comme avant. */
+    if (reglagesIA().web) {
+      const n = detectedBufferGemini.length;
+      document.getElementById('ia-etat-texte').innerHTML = `<b>${n} aliment${n > 1 ? 's' : ''} reconnu${n > 1 ? 's' : ''}</b> · valeurs en ligne…`;
+      renderDetectedRows();
+      await completerValeursEnLigne(detectedBufferGemini, renderDetectedRows);
+    } else if (typeDetectionGemini === 'recette') {
+      await completerValeursEnLigne(detectedBufferGemini);
+      detectedBufferGemini.forEach(a => { if (!a.dejaEnBase) a.source = null; });
     }
-
-    document.getElementById('ai-loader').classList.add('hidden');
+    detectedBufferGemini.forEach(a => { a.cherche = true; });
+    etatFenetreIA('resultat');
     renderDetectedRows();
   } catch (err) {
-    document.getElementById('ai-loader').classList.add('hidden');
-    showAiError(messageIA(err));
+    etatFenetreIA('saisie');
+    showAiError(moteur === 'apple' ? 'Apple Intelligence : ' + ((err && err.message) || err) : messageIA(err));
   }
 }
 
-// Pour chaque ingrédient détecté, cherche une correspondance exacte de nom
-// dans les sources déjà utilisées par la recherche manuelle d'aliments ; si
-// trouvée, ses valeurs/100g (plus fiables qu'une estimation visuelle)
-// remplacent celles de Gemini. Sinon l'ingrédient est marqué "nouveau" pour
-// rejoindre la base partagée une fois la recette créée (voir creerEtLoguerRecetteGemini).
-async function completerIngredientsDepuisBase(items) {
-  for (const it of items) {
-    try {
-      const { deja, suite } = await rechercherTousAliments(it.name);
-      const cible = normaliserRecherche(it.name);
-      const match = deja.concat(suite).find(p => normaliserRecherche(p.name) === cible);
-      if (match) {
-        const n = match.nutriments || {};
-        it.name = match.name || it.name;
-        it.kcal100 = Math.round(n['energy-kcal_100g'] || 0);
-        it.p100 = round1(n['proteins_100g']) || 0;
-        it.c100 = round1(n['carbohydrates_100g']) || 0;
-        it.f100 = round1(n['fat_100g']) || 0;
-        it.dejaEnBase = true;
-      } else {
-        it.dejaEnBase = false;
-      }
-    } catch (e) { it.dejaEnBase = false; }
-  }
+/* Le résultat : le total et ses macros, puis chaque aliment avec sa source
+   (ou « à vérifier » s'il n'a pas été trouvé) et sa quantité, réglable. */
+function totalDetecteIA() {
+  return detectedBufferGemini.reduce((t, a) => {
+    const k = (Number(a.grams) || 0) / 100;
+    t.kcal += a.kcal100 * k; t.p += a.p100 * k; t.c += a.c100 * k; t.f += a.f100 * k;
+    return t;
+  }, { kcal: 0, p: 0, c: 0, f: 0 });
 }
-
+function majTotalIA() {
+  const t = totalDetecteIA(), z = document.getElementById('ia-total');
+  if (z) {
+    const m = (cle, v, nom) => `<span><i style="background:var(--${cle})"></i><b>${nombreFr(v, 0)} g</b> ${nom}</span>`;
+    const somme = Math.max(1, t.p + t.c + t.f);
+    z.innerHTML = `<div class="ia-total-ligne"><span class="ia-gros">${nombreFr(t.kcal, 0)}<small>kcal</small></span>
+      <span class="ia-macros">${m('protein', t.p, 'prot.')}${m('carbs', t.c, 'gluc.')}${m('fat', t.f, 'lip.')}</span></div>
+      <div class="ia-barre" aria-hidden="true"><span style="flex:${t.p / somme};background:var(--protein)"></span><span style="flex:${t.c / somme};background:var(--carbs)"></span><span style="flex:${t.f / somme};background:var(--fat)"></span></div>`;
+  }
+  const estRecette = typeDetectionGemini === 'recette';
+  const repas = MEAL_LABELS[activeMealId || 'lunch'] || 'repas';
+  document.getElementById('ai-results-btn-texte').innerHTML = estRecette
+    ? 'Créer la recette et l\'ajouter'
+    : `Ajouter au ${escapeHtml(repas.toLowerCase())} <small>· ${nombreFr(t.kcal, 0)} kcal</small>`;
+}
+function reglerQuantiteIA(i, valeur) {
+  const a = detectedBufferGemini[i];
+  if (!a) return;
+  a.grams = Math.max(0, Math.round(Number(valeur) || 0));
+  const ligne = document.querySelector(`#detected-ingredients-list .detected-row[data-i="${i}"]`);
+  if (ligne) {
+    ligne.querySelector('input').value = a.grams;
+    ligne.querySelector('.ia-kc').textContent = nombreFr(a.kcal100 * a.grams / 100, 0);
+  }
+  majTotalIA();
+}
+function pasQuantiteIA(i, sens) {
+  const a = detectedBufferGemini[i];
+  if (!a) return;
+  // Au multiple du pas suivant (88 g → 90 g → 100 g ; 88 g → 80 g).
+  const pas = a.grams >= 200 ? 25 : a.grams >= 50 ? 10 : 5;
+  const g = sens > 0 ? Math.floor(a.grams / pas) * pas + pas : Math.ceil(a.grams / pas) * pas - pas;
+  reglerQuantiteIA(i, Math.max(0, g));
+}
 function renderDetectedRows() {
   const estRecette = typeDetectionGemini === 'recette';
   document.getElementById('ai-results-titre').textContent = estRecette ? 'Ingrédients de la recette' : 'Aliments détectés';
-  document.getElementById('ai-results-btn-texte').textContent = estRecette ? 'Créer la recette et l\'ajouter au repas' : 'Tout ajouter au repas';
   const groupeNom = document.getElementById('ai-recette-nom-group');
   groupeNom.classList.toggle('hidden', !estRecette);
   if (estRecette) document.getElementById('ai-recette-nom').value = nomRecetteGemini;
-
-  document.getElementById('detected-ingredients-list').innerHTML = `<p class="note" id="ai-note-marge" style="margin:0 0 8px;">Poids comptés au haut de la marge d'erreur de l'IA, pour ne pas sous-estimer tes calories. Corrige-les si tu les connais.</p>` + detectedBufferGemini.map((a, i) => `
-    <div class="detected-row">
-      <span style="font-weight:600;font-size:0.88rem;">${escapeHtml(a.name)}${estRecette && a.dejaEnBase ? ' <span style="font-weight:400;color:var(--text-muted);font-size:0.75rem;">(déjà en base)</span>' : ''}${a.marge ? `<small class="ai-marge">${a.calcul ? escapeHtml(a.calcul) + ' → ' : 'estimé '}${a.estime}\u00a0g · +${a.marge}\u00a0%${a.nbEstimations > 1 ? ` · médiane de ${a.nbEstimations}` : ''}</small>` : ''}</span>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <input type="number" value="${Math.round(a.grams)}" onchange="detectedBufferGemini[${i}].grams=Number(this.value)"> <span style="font-size:0.75rem;color:var(--text-muted);">g</span>
-      </div>
-    </div>`).join('');
-  document.getElementById('ai-results-container').classList.remove('hidden');
+  const globe = '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
+  document.getElementById('detected-ingredients-list').innerHTML = detectedBufferGemini.map((a, i) => {
+    const detail = a.marge ? `${a.calcul ? a.calcul + ' → ' : ''}${a.estime} g · +${a.marge} %${a.nbEstimations > 1 ? ' · médiane de ' + a.nbEstimations : ''}` : '';
+    const source = a.source ? `<span class="ia-src">${globe}${escapeHtml(a.source)}</span>`
+      : a.cherche ? '<span class="ia-verif">À vérifier · estimé</span>' : '<span class="ia-cherche">recherche…</span>';
+    return `<div class="detected-row ia-al" data-i="${i}">
+      <span class="ia-al-txt"><b>${escapeHtml(a.name)}</b><small class="ai-marge">${source}${detail ? '<span class="ia-detail">' + detail + '</span>' : ''}</small></span>
+      <span class="ia-qte"><button type="button" onclick="pasQuantiteIA(${i}, -1)" aria-label="Moins">−</button><input type="number" inputmode="numeric" value="${Math.round(a.grams)}" aria-label="Quantité de ${escapeHtml(a.name)}, en grammes" onchange="reglerQuantiteIA(${i}, this.value)"><span aria-hidden="true">g</span><button type="button" onclick="pasQuantiteIA(${i}, 1)" aria-label="Plus">+</button></span>
+      <span class="ia-kc">${nombreFr(a.kcal100 * a.grams / 100, 0)}</span>
+    </div>`;
+  }).join('');
+  document.getElementById('ai-note-marge').textContent = detectedBufferGemini.some(a => a.marge)
+    ? "Poids comptés au haut de la marge d'erreur de l'IA, pour ne pas sous-estimer tes calories. Corrige-les si tu les connais." : '';
+  majTotalIA();
 }
 
 function confirmerDetectionGemini() {
@@ -10588,7 +10813,19 @@ function majAccordIA() {
   el.innerHTML = d && !isNaN(d) ? `Partage avec l'IA (Gemini) accepté le ${escapeHtml(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))}.<button type="button" onclick="retirerAccordIA()">Retirer</button>` : '';
 }
 
-async function geminiGenerate(parts, type) { return (await geminiTextes(parts, type, 1))[0]; }
+/* Coach du jour, idées de recettes, bilan de période : par Apple
+   Intelligence quand elle est choisie (sur l'iPhone, sans réseau) ; si elle
+   échoue (demande trop longue…), l'IA en ligne prend le relais quand elle
+   est là. Les programmes restent en ligne (catalogue trop long). */
+const TYPES_IA_IPHONE = ['journee', 'recettes', 'periode'];
+async function geminiGenerate(parts, type) {
+  if (TYPES_IA_IPHONE.includes(type) && moteurIAActif() === 'apple' && reglagesIA().coach && parts.every(p => p.text)) {
+    try { return (await NATIF.IAApple.analyser({ prompt: parts.map(p => p.text).join('\n') })).texte; }
+    catch (e) { if (!iaEnLigneDisponible()) throw new Error('Apple Intelligence : ' + ((e && e.message) || e)); }
+  }
+  return (await geminiTextes(parts, type, 1))[0];
+}
+if (NATIF && NATIF.IAApple) majEtatIAIphone().then(majLigneIA);
 /* Plusieurs réponses à une même demande, en une seule requête (candidateCount) :
    le texte de chacune. Si le modèle refuse plusieurs réponses, une seule (et
    on s'en souvient pour ce modèle). */
@@ -12276,7 +12513,9 @@ function dupliquerAliment(mealId, index) {
    la clé était retirée), un message clair plutôt qu'une erreur de Google. */
 /* L'IA est disponible par le serveur (fonction « ia », clé côté serveur) ou,
    à défaut, par une clé personnelle saisie dans les réglages. */
-function iaDisponible() { return !!(iaServeur && iaServeur.pret) || !!geminiKey; }
+function iaEnLigneDisponible() { return !!(iaServeur && iaServeur.pret) || !!geminiKey; }
+/* Dans l'app, Apple Intelligence suffit (analyse des repas, coach). */
+function iaDisponible() { return iaEnLigneDisponible() || appleIntelligencePrete(); }
 function iaIndisponible() {
   if (iaDisponible()) return false;
   alert("L'IA n'est pas activée sur ton compte.");
@@ -13158,7 +13397,7 @@ async function afficherResultatsAjout(q) {
   // Plusieurs mots (« 2 œufs et une tartine ») : l'IA peut en faire les aliments et les quantités.
   if (/\s/.test(q) && typeof iaDisponible === 'function' && iaDisponible()) {
     const ia = ligneAjout({ nom: 'Demander à l’IA : « ' + q + ' »', meta: 'Elle trouve les aliments et les quantités', icone: '✨',
-      detailler: () => { ouvrirPhoto(repasFeuille || repasDuMoment()); const d = document.getElementById('ai-description'); if (d) { d.value = q; analyserRepasGemini(); } } });
+      detailler: () => ouvrirPhoto(repasFeuille || repasDuMoment(), () => { const d = document.getElementById('ai-description'); if (d) { d.value = q; analyserRepasGemini(); } }) });
     ia.classList.add('ajout-ia');
     corps.appendChild(ia);
   }
