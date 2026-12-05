@@ -9082,3 +9082,37 @@ test("app iPhone : le journal de l'IA locale s'affiche dans Profil, ouvert quand
   });
   assert.deepEqual(r, [true, 'Dernier essai de l’IA locale interrompu', 2]);
 }));
+
+test("IA locale avec une photo : la voie normale (image transmise), puis le format imposé en texte seul si la réponse est illisible ; sans photo, le format imposé direct", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__reponsesNatives['IAApple.etat'] = { appareil: false };
+    window.__reponsesNatives['IALocale.etat'] = { compatible: true, telecharge: true };
+    const appels = [];
+    window.__reponsesNatives['IALocale.analyser'] = async a => { appels.push(['texte', a.image.length > 100]); return { texte: 'Je vois du riz (200 g) et du poulet grillé (150 g).' }; };
+    window.__reponsesNatives['IALocale.analyserJSON'] = async a => {
+      appels.push(['json', a.image.length > 100, /Je vois du riz/.test(a.prompt)]);
+      if (JSON.parse(a.schema).properties.choix) return { json: '{"choix": []}' };
+      return { json: JSON.stringify({ type: 'aliment', nom: '', aliments: [{ name: 'riz cuit', grams: 200, kcal100: 130, p100: 2.7, c100: 28, f100: 0.3 }, { name: 'poulet grillé', grams: 150, kcal100: 165, p100: 31, c100: 0, f100: 3.6 }] }) };
+    };
+    rechercherTousAliments = async () => ({ deja: [], suite: [] });
+    chercherOpenFoodFactsNom = async () => [];
+    etatIAIphoneLu = false;
+    await ouvrirPhoto('lunch');
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.getContext('2d').fillRect(0, 0, 30, 30);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg'));
+    const dt = new DataTransfer(); dt.items.add(new File([blob], 'r.jpg', { type: 'image/jpeg' }));
+    const inp = document.getElementById('ai-file-input'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+    await new Promise(ok => setTimeout(ok, 100));
+    await analyserRepasGemini();
+    const avecPhoto = { appels: appels.slice(), noms: detectedBufferGemini.map(a => a.name) };
+    appels.length = 0;
+    await ouvrirPhoto('lunch');
+    document.getElementById('ai-description').value = 'riz et poulet';
+    await analyserRepasGemini();
+    return { avecPhoto, sansPhoto: appels.slice() };
+  });
+  // Photo : la voie normale avec l'image, réponse illisible → format imposé en texte seul, sur cette réponse.
+  assert.deepEqual(r.avecPhoto.appels, [['texte', true], ['json', false, true]]);
+  assert.deepEqual(r.avecPhoto.noms, ['riz cuit', 'poulet grillé']);
+  assert.deepEqual(r.sansPhoto, [['json', false, false]]);
+}));

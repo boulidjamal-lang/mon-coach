@@ -10536,8 +10536,20 @@ async function analyserRepasGemini() {
         + PROMPT_JSON_IA_LOCALE
         + (connus.length ? " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.' : '');
       const image = file ? await photoPourIA(file) : null;
-      // Réponse au format imposé : un objet conforme au schéma, à coup sûr.
-      data = combinerEstimationsIA([await iaLocaleJSON(prompt, SCHEMA_REPAS_IA, image ? image.data : '', 900)]);
+      if (image) {
+        /* Avec une photo : la voie normale de MLX (le format imposé ne transmet pas
+           l'image au modèle, et l'app tombait). Réponse illisible : une seconde passe,
+           en texte seul, la remet au format imposé. */
+        const texte = await iaLocaleTexte(prompt, image.data, 900);
+        let lu = parseJsonObject(texte);
+        if (!lu || !Array.isArray(lu.aliments) || !lu.aliments.length) {
+          lu = await iaLocaleJSON("Voici la description d'un repas : « " + String(texte).slice(0, 1500).replace(/"/g, "'") + " ». Mets-la au format demandé, sans rien inventer. " + PROMPT_JSON_IA_LOCALE, SCHEMA_REPAS_IA, '', 900);
+        }
+        data = combinerEstimationsIA([lu]);
+      } else {
+        // Texte seul : réponse au format imposé, un objet conforme au schéma à coup sûr.
+        data = combinerEstimationsIA([await iaLocaleJSON(prompt, SCHEMA_REPAS_IA, '', 900)]);
+      }
     } else if (moteur === 'apple') {
       const image = avecPhoto ? await photoPourIA(file) : null;
       const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '', connus: nomsConnusIA(80).join(' ; ') });
