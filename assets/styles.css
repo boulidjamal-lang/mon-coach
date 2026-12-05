@@ -905,38 +905,40 @@ html:root #manual-modal .modal-entete { position: sticky; top: 0; z-index: 40; m
 .feuille-ajout .feuille-contenu:focus { outline: none; }
 .ajout-entete { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 html:root .ajout-entete .feuille-titre { flex: 1; min-width: 0; margin: 0; text-align: left; text-transform: none; letter-spacing: 0;
-  font-size: 1.12rem; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ajout-ok { flex: none; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--verre-creux);
-  color: var(--text); font: inherit; font-weight: 800; font-size: .9rem; cursor: pointer; }
+  font-size: 1.38rem; font-weight: 800; letter-spacing: -.02em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ajout-repas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; margin-bottom: 10px;
   border-radius: 12px; background: var(--verre-creux); }
 .ajout-repas button { min-height: 34px; padding: 0 4px; border: 0; border-radius: 9px; background: transparent; cursor: pointer;
   font: inherit; font-size: .78rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
 .ajout-repas button[aria-pressed="true"] { background: var(--verre-fort); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-.ajout-recherche { display: flex; gap: 8px; margin-bottom: 4px; }
-.ajout-champ { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
-  border-radius: 12px; background: var(--verre-creux); color: var(--text-muted); cursor: text; }
+.ajout-recherche { display: flex; align-items: center; margin-bottom: 4px; padding-right: 4px; border-radius: 12px; background: var(--verre-creux); }
+.ajout-recherche:focus-within { box-shadow: inset 0 0 0 2px var(--primary); }
+.ajout-champ { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 8px 0 12px;
+  background: transparent; color: var(--text-muted); cursor: text; }
 .ajout-champ .icone-ui { flex: none; width: 18px; height: 18px; }
 .ajout-champ input { flex: 1; min-width: 0; height: 42px; padding: 0; border: 0; background: transparent; outline: none;
   font: inherit; font-size: 16px; color: var(--text); -webkit-appearance: none; appearance: none; }
-.ajout-champ:focus-within { box-shadow: inset 0 0 0 2px var(--primary); }
 .ajout-outil { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 12px; background: var(--verre-creux); color: var(--text); cursor: pointer; }
+  border: 0; border-radius: 10px; background: transparent; color: var(--text); cursor: pointer; }
+.ajout-outil + .ajout-outil { position: relative; }
+.ajout-outil + .ajout-outil::before { content: ''; position: absolute; left: 0; top: 11px; bottom: 11px; width: 1px; background: var(--verre-brd); }
 .ajout-outil .icone-ui { width: 21px; height: 21px; }
 .ajout-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   margin: 0 -16px; padding: 0 16px 8px; touch-action: pan-y; }
 .ajout-section { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 16px 2px 7px;
-  font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .9px; color: var(--text-muted); }
+  font-size: .9rem; font-weight: 600; color: var(--text-muted); }
 .ajout-section button { flex: none; padding: 4px 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: .8rem;
-  font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--primary); }
+  font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 .ajout-reprises { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 0 16px 2px;
   scroll-padding: 0 16px; scrollbar-width: none; }
 .ajout-reprises::-webkit-scrollbar { display: none; }
 .ajout-reprise { flex: 0 0 74%; max-width: 270px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 2px;
   padding: 11px 13px; border: 0; border-radius: 14px; background: var(--verre-creux); color: var(--text); text-align: left;
   font: inherit; cursor: pointer; }
-.ajout-reprise b { font-size: .9rem; }
-.ajout-reprise small { font-size: .74rem; color: var(--text-muted); }
+.ajout-reprise b { font-size: .95rem; }
+.ajout-reprise-action { display: flex; align-items: center; gap: 4px; margin-top: 7px; font-size: .86rem; font-weight: 700; color: var(--text); }
+.ajout-reprise-action .icone-ui { width: 16px; height: 16px; }
+.ajout-reprise small { font-size: .8rem; color: var(--text-muted); }
 .ajout-reprise .ajout-reprise-noms { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ajout-liste { border-radius: 14px; background: var(--verre-creux); overflow: hidden; }
 .ajout-ligne { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 0 8px 0 0; border-bottom: 1px solid var(--verre-brd); }
@@ -944,13 +946,16 @@ html:root .ajout-entete .feuille-titre { flex: 1; min-width: 0; margin: 0; text-
 .ajout-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 8px 0 8px 12px; border: 0;
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ajout-texte { flex: 1; min-width: 0; }
-.ajout-nom { display: block; font-weight: 700; font-size: .89rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ajout-meta { display: block; margin-top: 1px; font-size: .74rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ajout-plus { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0;
-  border-radius: 50%; background: var(--primary); color: var(--primary-txt, #fff); font: inherit; font-size: 1.45rem; font-weight: 600; line-height: 1;
+.ajout-nom { display: block; font-weight: 600; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ajout-meta { display: block; margin-top: 1px; font-size: .8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ajout-plus { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--verre-brd-vive); border-radius: 50%; background: transparent; color: var(--text); font: inherit; font-size: 1.45rem; font-weight: 600; line-height: 1;
   cursor: pointer; transition: transform .15s, background .2s; }
 .ajout-plus:active { transform: scale(.9); }
-.ajout-plus.fait { background: var(--ok, #30d158); color: #fff; }
+.ajout-plus.fait { background: var(--ok, #30d158); border-color: transparent; color: #fff; }
+/* « + » de 34 px : la zone touchée garde 44 px. */
+.ajout-plus { position: relative; }
+.ajout-plus::after { content: ''; position: absolute; inset: -5px; }
 .ajout-plus .icone-ui { width: 18px; height: 18px; }
 .ajout-gestion { flex: none; display: flex; align-items: stretch; align-self: stretch; }
 .ajout-gestion .off-favori, .ajout-gestion .off-retirer { width: 42px; }
@@ -959,13 +964,18 @@ html:root .ajout-entete .feuille-titre { flex: 1; min-width: 0; margin: 0; text-
 .ajout-libre { margin-top: 12px; border-radius: 14px; background: var(--verre-creux); border-bottom: 0; }
 .ajout-vide { margin: 14px 4px 4px; font-size: .84rem; line-height: 1.45; color: var(--text-muted); }
 .ajout-note { margin: 8px 4px 0; font-size: .76rem; line-height: 1.4; color: var(--text-muted); }
-.ajout-pied { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding-top: 8px;
-  border-top: 1px solid var(--verre-brd); font-size: .8rem; color: var(--text-muted); }
+.ajout-pied { flex: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding-top: 10px;
+  border-top: 1px solid var(--verre-brd); font-size: .86rem; color: var(--text-muted); }
 .ajout-pied-texte { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ajout-pied-texte b { color: var(--text); }
-.ajout-annuler { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--verre-creux);
+.ajout-pied-texte b { color: var(--text); font-size: .95rem; }
+.ajout-jauge { display: block; height: 4px; margin-top: 7px; border-radius: 2px; background: var(--verre-brd); overflow: hidden; }
+.ajout-jauge i { display: block; height: 100%; border-radius: 2px; background: var(--text); transition: width .3s; }
+.ajout-jauge.depasse i { background: var(--danger); }
+.ajout-termine { flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg);
+  font: inherit; font-size: .92rem; font-weight: 700; cursor: pointer; }
+.ajout-annuler { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--verre-creux);
   color: var(--text); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
-.ajout-reste { display: block; margin-top: 1px; font-size: .72rem; color: var(--text-muted); }
+.ajout-reste { display: block; margin-top: 1px; font-size: .8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
 .ajout-ia .ajout-nom { color: var(--primary); }
 .ajout-ia { margin-bottom: 4px; border-radius: 14px; background: var(--verre-creux); border-bottom: 0; }
 .ajout-ligne.ouverte { border-bottom-color: transparent; }
@@ -3153,9 +3163,6 @@ html:root .feuille-action .ic { width: 42px; height: 42px; flex: none; border-ra
   background: linear-gradient(135deg, #94a3b8, #64748b); box-shadow: 0 10px 20px -10px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.35); }
 html:root .feuille-action .ic .icone-ui { width: 21px; height: 21px; color: #fff; }
 html:root .modal-entete h3 { font-family: 'Manrope', 'Inter', sans-serif; font-size: 1.25rem; }
-/* Feuille d'ajout : le code-barres et la photo gardent leurs couleurs. */
-html:root .feuille-ajout #opt-barcode { background: linear-gradient(135deg, #22d3ee, #0ea5e9); color: #fff; }
-html:root .feuille-ajout #opt-photo { background: linear-gradient(135deg, #a78bfa, #6366f1); color: #fff; }
 .apercu-macros { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; padding: 14px; margin-bottom: 16px; border-radius: 18px; background: var(--piste); }
 .apercu-macros:empty { display: none; }
 .apercu-macros b { font-family: 'Manrope', 'Inter', sans-serif; font-size: 1.5rem; font-weight: 800; letter-spacing: -.04em; margin-right: 4px; }

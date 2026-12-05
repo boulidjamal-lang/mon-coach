@@ -771,7 +771,7 @@ test("barre d'onglets : Repas, Activité, +, Progrès, Profil ; plus de bouton f
   await page.evaluate(() => allerA('repas'));
   await page.click('#onglet-plus');
   r = await page.evaluate(() => ({ feuille: document.getElementById('feuille-repas').classList.contains('show'), cache: document.body.classList.contains('couche-ouverte'), titre: document.getElementById('feuille-repas-titre').textContent }));
-  assert.equal(r.feuille, true); assert.equal(r.cache, true); assert.match(r.titre, /^Ajouter à : /);
+  assert.equal(r.feuille, true); assert.equal(r.cache, true); assert.equal(r.titre, 'Ajouter');
 }));
 
 test('Repas du jour : toucher une macro ouvre sa courbe face à son objectif', () => avecAppli({}, async ({ page }) => {
@@ -4738,7 +4738,7 @@ test('repas : annuler une suppression, « Comme hier », favoris, pesée et pas 
     res.favoriEnTete = chercherDansHistorique('')[0].name;
     return res;
   });
-  assert.deepEqual(r, { hier: 'Comme hier', copies: ["Flocons d'avoine", 'Lait demi-écrémé'], icones: ['🥣', '🥛'], apresSuppr: 1, apresAnnul: ["Flocons d'avoine", 'Lait demi-écrémé'],
+  assert.deepEqual(r, { hier: 'Hier', copies: ["Flocons d'avoine", 'Lait demi-écrémé'], icones: ['🥣', '🥛'], apresSuppr: 1, apresAnnul: ["Flocons d'avoine", 'Lait demi-écrémé'],
     poids: [81.4, 81.4], feuillePas: true, pas: 1000, eau: 330, favoriEnTete: 'Lait demi-écrémé' });
 }));
 
@@ -4785,7 +4785,7 @@ test("ajout à un repas : une seule feuille — les habituels DU repas en un tou
     res.piedApres = [pied(), !!document.querySelector('#ajout-pied .ajout-annuler')];
     // Petit-déjeuner : la banane, à la quantité du dernier petit-déjeuner.
     choisirRepasFeuille('breakfast');
-    res.titreMatin = document.getElementById('feuille-repas-titre').textContent;
+    res.titreMatin = document.querySelector('#ajout-repas button[aria-pressed="true"]').textContent;
     res.matin = [...document.querySelectorAll('#ajout-corps .ajout-liste .ajout-ligne')].map(l => l.querySelector('.ajout-nom').textContent + ' ' + l.querySelector('.ajout-meta').textContent);
     // Recherche unique : déjà mangé, recettes, et toujours la saisie à la main.
     choisirRepasFeuille('lunch');
@@ -4817,7 +4817,7 @@ test("ajout à un repas : une seule feuille — les habituels DU repas en un tou
     document.getElementById('man-grams').value = '200';
     await validerAjoutManuel();
     res.apresDetail = [dej().map(x => [x.name, x.grams]), ouverte('manual-modal'), ouverte('feuille-repas'), pied()];
-    res.reste = /Il te reste|dépassé/.test(document.querySelector('#ajout-pied .ajout-reste').textContent);
+    res.reste = /il te reste|dépassé/.test(document.querySelector('#ajout-pied .ajout-reste').textContent);
     retirerAlimentAjoute(t, dej()[0]);
     // Un aliment de la base : 100 g proposés, et pour le riz pesé cuit, compté cru.
     window.chercherAlimentsSupabase = async () => ({ aliments: [{ name: 'Riz basmati', source: 'base', nutriments: { 'energy-kcal_100g': 350, proteins_100g: 7, carbohydrates_100g: 78, fat_100g: 1 } }] });
@@ -4853,19 +4853,19 @@ test("ajout à un repas : une seule feuille — les habituels DU repas en un tou
     res.apresAnnulReprise = dej().map(x => x.name);
     return res;
   });
-  assert.equal(r.titre, 'Ajouter à : Déjeuner');
+  assert.equal(r.titre, 'Ajouter');   // le repas visé se lit dans le sélecteur
   assert.deepEqual(r.sections, ['Reprendre un repas', 'Souvent au déjeuner', 'Recettes']);
   assert.deepEqual(r.habituels, ['Poulet', 'Riz'], 'au déjeuner, pas la banane du matin');
   assert.deepEqual(r.ajoute, [['Poulet', 180, 297]]);
   assert.equal(r.resteOuverte, true);
   assert.equal(r.coche, true);
-  assert.match(r.pied, /^Déjeuner · 1 aliment · 297 kcalIl te reste [\d\s\u202f]+ kcal aujourd’huiAnnuler le dernier$/);
+  assert.match(r.pied, /^Déjeuner · 297 kcal1 aliment · il te reste [\d\s\u202f]+ kcal aujourd’huiAnnuler le dernierTerminé$/);
   assert.deepEqual(r.decoche, [0, false, '+']);
   assert.deepEqual(r.recoche, [[['Poulet', 180]], true]);
   assert.equal(r.apresAnnul, 0);
-  assert.match(r.piedApres[0], /^Déjeuner · 0 aliment · 0 kcalIl te reste /);
+  assert.match(r.piedApres[0], /^Déjeuner · 0 kcal0 aliment · il te reste .*Terminé$/);
   assert.equal(r.piedApres[1], false);
-  assert.equal(r.titreMatin, 'Ajouter à : Petit-déjeuner');
+  assert.equal(r.titreMatin, 'Petit-déj');
   assert.deepEqual(r.matin, ['Banane 130 g · 117 kcal']);
   assert.equal(r.recherche[0], 'Déjà mangé');
   assert.ok(r.recherche.includes('Recettes Askēsis'), JSON.stringify(r.recherche));
@@ -4885,8 +4885,8 @@ test("ajout à un repas : une seule feuille — les habituels DU repas en un tou
   assert.equal(r.ia, 'Demander à l’IA : « 2 oeufs et une tartine »');
   assert.deepEqual(r.iaOuverte, [true, '2 oeufs et une tartine']);
   assert.deepEqual(r.apresDetail.slice(0, 3), [[['Poulet', 200]], false, true]);
-  assert.match(r.apresDetail[3], /Déjeuner · 1 aliment/);
-  assert.equal(r.reprise, 'Comme le ' + await page.evaluate(() => formatDateDisplay(shiftDate(todayStr(), -2)).toLowerCase()));
+  assert.match(r.apresDetail[3], /^Déjeuner · .* kcal1 aliment · /);
+  assert.equal(r.reprise, await page.evaluate(() => { const d = formatDateDisplay(shiftDate(todayStr(), -2)); return d.charAt(0).toUpperCase() + d.slice(1); }));
   assert.deepEqual(r.apresReprise.slice(0, 2), [['Poulet'], false]);
   assert.match(r.apresReprise[2], /Déjeuner repris : 1 aliment/);
   assert.deepEqual(r.apresAnnulReprise, []);

@@ -905,8 +905,7 @@
   <div class="feuille-contenu">
     <div class="feuille-poignee"></div>
     <div class="ajout-entete">
-      <div class="feuille-titre" id="feuille-repas-titre">Ajouter au repas</div>
-      <button type="button" class="ajout-ok" onclick="fermerFeuilleRepas()">OK</button>
+      <div class="feuille-titre" id="feuille-repas-titre">Ajouter</div>
     </div>
     <div class="ajout-repas" id="ajout-repas" role="group" aria-label="Repas"></div>
     <div class="ajout-recherche">
@@ -12658,8 +12657,7 @@ function ajoutsDepuisOuverture() {
 }
 
 function dessinerFeuilleAjout() {
-  const t = document.getElementById('feuille-repas-titre');
-  if (t) t.textContent = 'Ajouter à : ' + (MEAL_LABELS[repasFeuille] || '');
+  // Le titre reste « Ajouter » : le repas visé se lit dans le sélecteur juste dessous.
   const r = document.getElementById('ajout-repas');
   if (r) r.innerHTML = MEALS.map(m => `<button type="button" aria-pressed="${m === repasFeuille}" onclick="choisirRepasFeuille('${m}')">${REPAS_COURTS[m]}</button>`).join('');
   const q = document.getElementById('ajout-q');
@@ -12971,13 +12969,19 @@ function dessinerCorpsAjout() {
       const kcal = r.items.reduce((s, it) => s + (Number(it.kcal) || 0), 0);
       const t = document.createElement('b');
       if (i === 0) t.id = 'opt-hier-titre';
-      t.textContent = r.date === shiftDate(currentDate, -1) ? 'Comme hier' : 'Comme le ' + formatDateDisplay(r.date).toLowerCase();
+      const date = formatDateDisplay(r.date);
+      t.textContent = r.date === shiftDate(currentDate, -1) ? 'Hier' : date.charAt(0).toUpperCase() + date.slice(1);
       const meta = document.createElement('small');
       meta.textContent = r.items.length + ' aliment' + (r.items.length > 1 ? 's' : '') + ' · ' + nombreFr(kcal, 0) + ' kcal';
       const noms = document.createElement('small');
       noms.className = 'ajout-reprise-noms';
       noms.textContent = r.items.map(it => it.name).join(', ');
-      b.append(t, meta, noms);
+      const action = document.createElement('span');
+      action.className = 'ajout-reprise-action';
+      action.setAttribute('aria-hidden', 'true');
+      action.innerHTML = '<svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Reprendre';
+      b.append(t, meta, noms, action);
+      b.setAttribute('aria-label', 'Reprendre le repas : ' + t.textContent + ', ' + meta.textContent);
       b.addEventListener('click', () => reprendreRepas(r.date));
       rangee.appendChild(b);
     });
@@ -13224,13 +13228,24 @@ function majPiedAjout() {
   t.className = 'ajout-pied-texte';
   const b = document.createElement('b');
   b.textContent = MEAL_LABELS[repasFeuille];
-  t.append(b, document.createTextNode(' · ' + items.length + ' aliment' + (items.length > 1 ? 's' : '') + ' · ' + nombreFr(kcal, 0) + ' kcal'));
+  t.append(b, document.createTextNode(' · ' + nombreFr(kcal, 0) + ' kcal'));
   // Ce qu'il reste pour la journée : de quoi choisir la portion en connaissance de cause.
   const reste = resteKcalRecettes();
   const r = document.createElement('small');
   r.className = 'ajout-reste';
-  r.textContent = reste >= 0 ? 'Il te reste ' + nombreFr(reste, 0) + ' kcal aujourd’hui' : 'Objectif du jour dépassé de ' + nombreFr(-reste, 0) + ' kcal';
+  const nb = items.length + ' aliment' + (items.length > 1 ? 's' : '') + ' · ';
+  r.textContent = nb + (reste >= 0 ? 'il te reste ' + nombreFr(reste, 0) + ' kcal aujourd’hui' : 'objectif du jour dépassé de ' + nombreFr(-reste, 0) + ' kcal');
   t.appendChild(r);
+  // La journée en une jauge : ce qui est mangé sur l'objectif.
+  let part = 0;
+  try { const j = getDay(currentDate), cible = computeTargets(j, currentDate).target; part = cible > 0 ? sumMeals(j).kcal / cible : 0; } catch (e) {}
+  const jauge = document.createElement('span');
+  jauge.className = 'ajout-jauge' + (part > 1 ? ' depasse' : '');
+  jauge.setAttribute('aria-hidden', 'true');
+  const barre = document.createElement('i');
+  barre.style.width = Math.round(Math.min(1, Math.max(0, part)) * 100) + '%';
+  jauge.appendChild(barre);
+  t.appendChild(jauge);
   pied.appendChild(t);
   if (ajouts.length) {
     const dernier = ajouts[ajouts.length - 1];
@@ -13242,6 +13257,12 @@ function majPiedAjout() {
     a.addEventListener('click', () => { retirerAlimentAjoute(currentDate, dernier); dessinerFeuilleAjout(); });
     pied.appendChild(a);
   }
+  const fin = document.createElement('button');
+  fin.type = 'button';
+  fin.className = 'ajout-termine';
+  fin.textContent = 'Terminé';
+  fin.addEventListener('click', () => fermerFeuilleRepas());
+  pied.appendChild(fin);
 }
 
 /* Option « Recette » de la feuille-repas (voir depuisFeuille) : liste des
