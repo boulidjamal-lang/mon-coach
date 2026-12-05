@@ -1506,76 +1506,45 @@ test("feuille de style externe (lot 14) : le CSS vit dans assets/styles.css, la 
   assert.match(r.police, /Inter|Manrope|system-ui|-apple-system/);
 }));
 
-test("app iOS (refonte B) : fond système nu, échelle SF, bouton principal en accent, grand titre replié en barre compacte, menu contextuel à l'appui long, cran haptique des sélecteurs", () => avecAppli({ natif: true }, async ({ page }) => {
-  const r = await page.evaluate(async () => {
-    const pause = ms => new Promise(ok => setTimeout(ok, ms));
-    const res = {};
-    const racine = getComputedStyle(document.documentElement);
-    res.fond = [getComputedStyle(document.body, '::before').display, getComputedStyle(document.body, '::before').backgroundImage.includes('linear-gradient')];
-    res.proteine = racine.getPropertyValue('--protein').trim();
-    allerA('seance'); renderApp();
-    res.titre = getComputedStyle(document.querySelector('#ecran-seance .titre-ecran')).fontSize;
-    const btn = document.querySelector('.btn-primary');
-    res.primaire = btn ? getComputedStyle(btn).backgroundColor : null;
-    // Le grand titre passé sous la barre d'état : le titre compact prend le relais, pas sur Repas, pas sous une fenêtre.
-    majTitreReplie(300); await pause(60);
-    const compact = document.getElementById('titre-compact');
-    res.replie = [document.documentElement.classList.contains('titre-replie'), compact.textContent, getComputedStyle(compact).opacity];
-    allerA('repas'); renderApp(); majTitreReplie(300); await pause(60);
-    res.replieRepas = [compact.textContent, getComputedStyle(compact).opacity];
-    majTitreReplie(0);
-    res.deplie = document.documentElement.classList.contains('titre-replie');
-    // Menu contextuel : appui long sur un aliment → dupliquer, puis supprimer.
-    const jour = todayStr(); const d = getDay(jour);
-    d.meals.lunch = [{ name: 'Riz', grams: 150, kcal: 195, p: 4, c: 42, f: 1 }]; saveData(jour); renderMeals(d);
-    window.__appelsNatifs.length = 0;
-    // La liste se redessine à chaque action : la ligne se relit à chaque appui.
-    const appui = async () => { const ligne = document.querySelector('#meals-container .food-item-ligne'); const rect = ligne.getBoundingClientRect(); ligne.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left + 30, clientY: rect.top + 18, pointerId: 1, button: 0 })); await pause(560); };
-    await appui();
-    const menu = document.querySelector('.menu-ctx');
-    res.menu = menu ? [...menu.querySelectorAll('button')].map(b => b.textContent.trim()) : null;
-    res.menuTitre = menu && menu.querySelector('.menu-ctx-titre').textContent;
-    res.haptiqueMenu = window.__appelsNatifs.filter(a => a[0] === 'Haptics').map(a => a[1] + ':' + (a[2] && a[2].style || a[2] && a[2].type || ''));
-    menu.querySelectorAll('button')[1].click(); await pause(50);
-    res.apresDupliquer = [getDay(jour).meals.lunch.length, !!document.querySelector('.menu-ctx')];
-    // Un appui trop court ou qui bouge n'ouvre rien.
-    const l2 = document.querySelector('#meals-container .food-item-ligne');
-    const rect = l2.getBoundingClientRect();
-    l2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left + 30, clientY: rect.top + 18, pointerId: 1, button: 0 }));
-    document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: rect.left + 60, clientY: rect.top + 18, pointerId: 1 }));
-    await pause(560);
-    res.bouge = !!document.querySelector('.menu-ctx');
-    await appui();
-    document.querySelector('.menu-ctx button.destructif').click(); await pause(50);
-    res.apresSupprimer = getDay(jour).meals.lunch.length;
-    // Le voile ferme le menu ; le cran haptique sur un sélecteur.
-    await appui(); document.querySelector('.menu-ctx-voile').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-    res.ferme = !document.querySelector('.menu-ctx');
-    // Le toucher qui a fermé le menu ne touche pas ce qu'il y avait dessous ; le suivant, si.
-    const info = document.querySelector('#meals-container .food-info'); info.click(); await pause(30);
-    res.clicAvale = !document.querySelector('#poids-modal.show, #modal-poids.show, .modal.show');
-    window.__appelsNatifs.length = 0;
-    const segment = document.querySelector('#seance-mode-nav button'); if (segment) segment.click();
-    res.haptiqueSegment = window.__appelsNatifs.filter(a => a[0] === 'Haptics').map(a => a[1]);
-    return res;
-  });
-  assert.deepEqual(r.fond, ['block', true], 'la grille de fond du site reste dans l\'app (demandée)');
-  assert.ok(['#e4575f', '#ff7b7b'].includes(r.proteine), r.proteine);
-  assert.equal(r.titre, '34px', 'grand titre de 34 pt');
-  assert.equal(r.primaire, 'rgb(214, 36, 110)', 'bouton principal en accent');
-  assert.deepEqual(r.replie, [true, 'Activité', '1']);
-  assert.deepEqual(r.replieRepas, ['Repas', '0'], 'Repas garde sa bande du haut');
-  assert.equal(r.deplie, false, 'déplié à 0');
-  assert.deepEqual(r.menu, ['Modifier la quantité', 'Dupliquer', 'Supprimer'], 'le menu et ses trois actions');
-  assert.equal(r.menuTitre, 'Riz', 'le menu dit quel aliment');
-  assert.deepEqual(r.haptiqueMenu, ['impact:MEDIUM'], 'un impact moyen à l\'ouverture');
-  assert.deepEqual(r.apresDupliquer, [2, false], 'dupliquer : deux aliments, menu fermé');
-  assert.equal(r.bouge, false, 'un doigt qui bouge n\'ouvre pas le menu');
-  assert.equal(r.apresSupprimer, 1, 'supprimer');
-  assert.equal(r.ferme, true, 'le voile ferme le menu');
-  assert.equal(r.clicAvale, true, 'le toucher qui ferme le menu ne touche pas ce qu\'il y a dessous');
-  assert.ok(r.haptiqueSegment.includes('selectionChanged'), r.haptiqueSegment.join(','));
-}));
+test("app iPhone : même design que le site, écran par écran (couleurs, polices, rayons, marges), sans les gestes de l'ancien habillage iOS", async () => {
+  const signature = async options => {
+    const appli = await ouvrirAppli(navigateur, options);
+    try {
+      return await appli.page.evaluate(async () => {
+        const pause = ms => new Promise(ok => setTimeout(ok, ms));
+        const jour = todayStr(); const d = getDay(jour);
+        d.meals.lunch = [{ name: 'Riz', grams: 150, kcal: 195, p: 4, c: 42, f: 1 }]; saveData(jour);
+        const props = ['color', 'background-color', 'background-image', 'font-family', 'font-size', 'font-weight', 'letter-spacing', 'border-radius', 'border-top-width', 'box-shadow', 'padding-top', 'padding-left', 'margin-top', 'display', 'opacity', 'backdrop-filter'];
+        const res = {};
+        for (const nom of ['repas', 'seance', 'stats', 'reglages']) {
+          allerA(nom); renderApp(); await pause(250);
+          res[nom] = [...document.querySelectorAll('#ecran-' + nom + ' *')]
+            .filter(e => e.getClientRects().length && !e.closest('.seulement-web, .seulement-ios'))
+            .map(e => { const st = getComputedStyle(e); return (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + [...e.classList].join('.')) + ' ' + props.map(p => st.getPropertyValue(p)).join('|'); });
+        }
+        res.corps = props.map(p => getComputedStyle(document.body).getPropertyValue(p)).join('|');
+        // Plus de menu à l'appui long ni de glisser pour supprimer.
+        allerA('repas'); renderApp(); await pause(100);
+        const ligne = document.querySelector('#meals-container .food-item-ligne'), r = ligne.getBoundingClientRect();
+        ligne.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: r.left + 30, clientY: r.top + 10, pointerId: 1, isPrimary: true }));
+        await pause(700);
+        res.menu = !!document.querySelector('.menu-ctx');
+        document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+        res.compact = getComputedStyle(document.getElementById('titre-compact')).display;
+        return res;
+      });
+    } finally { await appli.ctx.close(); }
+  };
+  const site = await signature({}), app = await signature({ natif: true });
+  for (const nom of ['repas', 'seance', 'stats', 'reglages']) {
+    const ecarts = app[nom].filter((l, i) => l !== site[nom][i]).slice(0, 5).map(l => 'app : ' + l + '\n  site : ' + (site[nom][app[nom].indexOf(l)] || '—'));
+    assert.deepEqual(ecarts, [], 'écran ' + nom);
+    assert.equal(app[nom].length, site[nom].length, 'écran ' + nom + ' : même nombre d\'éléments');
+  }
+  assert.equal(app.corps, site.corps, 'fond de page');
+  assert.equal(app.menu, false, "pas de menu à l'appui long");
+  assert.equal(app.compact, 'none', 'pas de titre compact');
+});
 
 test("sur le web, la refonte iOS ne change rien : quadrillage, boutons et aliments comme avant, pas de menu contextuel", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
@@ -1596,52 +1565,6 @@ test("sur le web, la refonte iOS ne change rien : quadrillage, boutons et alimen
   assert.ok(['#ff7070', '#e0565c', '#f87171'].includes(r.proteine) || r.proteine !== '#e4575f', 'les macros du site inchangées : ' + r.proteine);
 }));
 
-test("app iOS (refonte C) : Repas en héros nu, coach en bandeau, journal en listes groupées puis trois tuiles fixes ; une tuile s'ouvre au toucher, l'eau répond à l'appui long ; le site garde sa roulette", () => avecAppli({ natif: true }, async ({ page }) => {
-  const r = await page.evaluate(async () => {
-    const pause = ms => new Promise(ok => setTimeout(ok, ms));
-    const jour = todayStr(); const d = getDay(jour);
-    d.meals.breakfast = [{ name: 'Flocons', grams: 60, kcal: 220, p: 8, c: 36, f: 4 }, { name: 'Lait', grams: 250, unite: 'ml', kcal: 115, p: 8, c: 12, f: 4 }];
-    d.eauMl = 500; saveData(jour); allerA('repas'); renderApp(); await pause(80);
-    const ecran = document.getElementById('ecran-repas');
-    const ordre = id => getComputedStyle(document.getElementById(id)).order;
-    const res = { affichage: getComputedStyle(ecran).display, ordres: [ordre('coach-jour'), ordre('meals-container'), ordre('cartes-stats-repas')].map(Number),
-      heros: getComputedStyle(document.querySelector('#ecran-repas .summary-card')).backgroundColor,
-      reste: getComputedStyle(document.getElementById('reste-kcals')).fontSize,
-      tuiles: getComputedStyle(document.getElementById('cartes-stats-repas')).gridTemplateColumns.split(' ').length,
-      roulette: [...document.querySelectorAll('#cartes-stats-repas > *')].map(e => getComputedStyle(e).transform),
-      ligne: document.querySelector('#meals-container .food-item-ligne').getBoundingClientRect().height,
-      coachHalo: getComputedStyle(document.getElementById('coach-jour'), '::before').display };
-    // Toucher la tuile des pas ouvre la saisie (plus d'interception de la roulette).
-    document.getElementById('carte-stats-pas').click(); await pause(60);
-    res.saisie = [...document.querySelectorAll('.feuille.show, .modal.show')].map(e => e.id);
-    document.querySelectorAll('.feuille.show, .modal.show').forEach(m => m.classList.remove('show')); document.body.classList.remove('couche-ouverte');
-    // L'eau : un « + » visible, l'appui long propose les autres quantités.
-    const boutons = [...document.querySelectorAll('#bloc-eau .eau-boutons .btn-icone')].map(b => getComputedStyle(b).display);
-    res.eauBoutons = boutons;
-    const tuile = document.getElementById('bloc-eau'); const rect = tuile.getBoundingClientRect();
-    tuile.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left + 20, clientY: rect.top + 20, pointerId: 1, button: 0 })); await pause(560);
-    const menu = document.querySelector('.menu-ctx');
-    res.menuEau = menu ? [...menu.querySelectorAll('button')].map(b => b.textContent.trim()) : null;
-    const avant = Number(getDay(jour).eauMl) || 0;
-    menu.querySelectorAll('button')[1].click(); await pause(60);
-    res.eau = [avant, Number(getDay(jour).eauMl) || 0];
-    return res;
-  });
-  assert.equal(r.affichage, 'flex');
-  assert.deepEqual(r.ordres, [2, 3, 4], 'coach, puis repas, puis tuiles');
-  assert.equal(r.heros, 'rgba(0, 0, 0, 0)', 'le héros n\'est plus une carte');
-  assert.equal(r.reste, '34px', 'le reste est le chiffre héros');
-  assert.equal(r.tuiles, 3, 'trois tuiles');
-  assert.ok(r.roulette.every(tr => tr === 'none'), 'plus d\'inclinaison : ' + r.roulette.join(' | '));
-  assert.ok(r.ligne >= 44, 'rangée d\'aliment d\'au moins 44 pt : ' + r.ligne);
-  assert.equal(r.coachHalo, 'none');
-  assert.ok(r.saisie.length >= 1, 'la tuile des pas ouvre la saisie : ' + r.saisie.join(','));
-  assert.deepEqual(r.eauBoutons.slice(1), ['none', 'none', 'none', 'none']);
-  assert.notEqual(r.eauBoutons[0], 'none');
-  assert.deepEqual(r.menuEau, ['+ 250 ml', '+ 500 ml', '+ 1 L', 'Autre quantité…', 'Retirer 250 ml']);
-  assert.deepEqual(r.eau, [500, 1000]);
-}));
-
 test("sur le web, Repas garde sa roulette de cartes et son héros en carte", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(() => {
     allerA('repas'); renderApp();
@@ -1651,42 +1574,6 @@ test("sur le web, Repas garde sa roulette de cartes et son héros en carte", () 
   assert.equal(r.affichage, 'block');
   assert.equal(r.roulette, 'flex');
   assert.equal(r.eauBoutons, 5);
-}));
-
-test("app iOS (refonte D) : Activité en héros nu, prochaine séance en rose plein lisible, « Créer et explorer » en liste groupée, appui long sur un programme pour ses options ; le site garde ses tuiles et son dégradé", () => avecAppli({ natif: true }, async ({ page }) => {
-  const r = await page.evaluate(async () => {
-    const pause = ms => new Promise(ok => setTimeout(ok, ms));
-    const exo = toutesLesExercices().find(e => e.nom === 'Développé couché avec barre');
-    musculationProgrammes = [{ id: 'p1', nom: 'Push', exercices: [{ exerciceId: exo.id, series: [{ reps: 10, poids: 40 }, { reps: 10, poids: 40 }] }] }];
-    sauvegarderProgrammes();
-    // Deux séries faites cette semaine : le héros montre son grand chiffre.
-    musculationHistorique = [{ id: 'h1', date: todayStr(), programmeId: 'p1', programmeNom: 'Push', exercices: [{ exerciceId: exo.id, nom: exo.nom, series: [{ poids: 40, reps: 10, fait: true }, { poids: 40, reps: 10, fait: true }] }] }];
-    allerA('seance'); choisirModeSeance('muscu'); renderSeance(); await pause(120);
-    const hx = document.querySelector('#ecran-seance .hx');
-    const res = { heroFond: getComputedStyle(hx).backgroundImage, heroHalo: getComputedStyle(hx, '::before').display,
-      geant: (document.querySelector('#ecran-seance .hx-geant, #ecran-seance .hx-vide b') || {}).tagName ? getComputedStyle(document.querySelector('#ecran-seance .hx-geant, #ecran-seance .hx-vide b')).fontFamily : null };
-    const sdj = document.querySelector('#ecran-seance .sdj');
-    res.sdj = sdj ? [getComputedStyle(sdj).backgroundColor, getComputedStyle(sdj).backgroundImage, getComputedStyle(sdj).color] : null;
-    const grille = document.querySelector('#ecran-seance .actions-grille');
-    res.actions = [getComputedStyle(grille).display, getComputedStyle(grille.querySelector('.action-tuile')).display, getComputedStyle(grille.querySelector('.action-tuile'), '::after').content];
-    res.primaire = getComputedStyle(document.querySelector('#ecran-seance .btn-primary')).backgroundColor;
-    // Appui long sur la carte du programme : ses options s'ouvrent.
-    const pc = document.querySelector('#programmes-liste-container .pc'); const rect = pc.getBoundingClientRect();
-    window.__appelsNatifs.length = 0;
-    pc.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left + 40, clientY: rect.top + 40, pointerId: 1, button: 0 })); await pause(560);
-    res.options = !document.getElementById('menu-programme-popup').classList.contains('hidden');
-    res.haptique = window.__appelsNatifs.filter(a => a[0] === 'Haptics').map(a => a[1] + ':' + (a[2] && a[2].style || ''));
-    return res;
-  });
-  assert.equal(r.heroFond, 'none', 'héros sans dégradé');
-  assert.equal(r.heroHalo, 'none');
-  assert.ok(r.geant && /rounded/i.test(r.geant), 'chiffre héros arrondi : ' + r.geant);
-  assert.ok(r.sdj, 'une prochaine séance proposée');
-  assert.deepEqual([r.sdj[0], r.sdj[1], r.sdj[2]], ['rgb(214, 36, 110)', 'none', 'rgb(255, 255, 255)'], 'bloc rose plein, texte blanc');
-  assert.deepEqual(r.actions, ['block', 'grid', '"›"']);
-  assert.equal(r.primaire, 'rgb(214, 36, 110)');
-  assert.equal(r.options, true, 'les options du programme s\'ouvrent');
-  assert.ok(r.haptique.includes('impact:MEDIUM'), r.haptique.join(','));
 }));
 
 test("sur le web, Activité garde ses tuiles d'actions et sa prochaine séance en surface neutre (charte sobre), sans menu à l'appui long", () => avecAppli({}, async ({ page }) => {
@@ -1704,42 +1591,6 @@ test("sur le web, Activité garde ses tuiles d'actions et sa prochaine séance e
   assert.equal(r.chevron, 'none');
   assert.notEqual(r.sdj, 'rgb(214, 36, 110)');
   assert.equal(r.menu, true, "pas d'appui long sur le site");
-}));
-
-test("app iOS (refonte E) : Progrès en héros nu et tuiles en surfaces, objectif actif teinté d'accent, réglages en liste groupée (en-têtes en capitales, rangées de 44 pt), champs sur fond système, toast en capsule avec l'action en accent", () => avecAppli({ natif: true }, async ({ page }) => {
-  const r = await page.evaluate(async () => {
-    const pause = ms => new Promise(ok => setTimeout(ok, ms));
-    allerA('stats'); renderApp(); await pause(150);
-    const heros = document.querySelector('#ecran-stats .pg-heros'), tuile = document.querySelector('#ecran-stats .pg-tuile');
-    const res = { heros: heros ? [getComputedStyle(heros).backgroundColor, getComputedStyle(heros).boxShadow, getComputedStyle(heros.querySelector('h3')).fontSize] : null,
-      tuile: tuile ? [getComputedStyle(tuile).boxShadow, getComputedStyle(tuile.querySelector('b')).fontFamily] : null };
-    allerA('reglages'); renderApp(); await pause(150);
-    const on = document.querySelector('#ecran-reglages .obj-tuile.on');
-    res.objectif = on ? [getComputedStyle(on).boxShadow, getComputedStyle(on).color, getComputedStyle(on.querySelector('.obj-ic')).backgroundColor] : null;
-    res.modif = getComputedStyle(document.querySelector('#ecran-reglages .pf-modif')).color;
-    ouvrirModal('reglages-modal'); await pause(100);
-    const titre = document.querySelector('#reglages-modal .reglages-titre'), ligne = document.querySelector('#reglages-modal .ligne-reglage');
-    res.reglages = [getComputedStyle(titre).textTransform, Math.round(ligne.getBoundingClientRect().height) >= 44, getComputedStyle(ligne.querySelector('.ligne-txt b')).fontWeight];
-    fermerModal('reglages-modal');
-    const champ = document.querySelector('#base-age');
-    res.champ = [getComputedStyle(champ).borderTopWidth, getComputedStyle(champ).borderTopLeftRadius];
-    afficherAnnulation('Aliment retiré', () => {}); await pause(50);
-    const toast = document.getElementById('toast-annuler'), bouton = toast.querySelector('button');
-    res.toast = [getComputedStyle(toast).borderTopLeftRadius, getComputedStyle(bouton).backgroundColor, getComputedStyle(bouton).color];
-    const vide = document.createElement('div'); vide.className = 'vide'; vide.textContent = 'Rien'; document.body.appendChild(vide);
-    res.vide = getComputedStyle(vide).fontSize; vide.remove();
-    return res;
-  });
-  assert.ok(r.heros, 'un héros sur Progrès');
-  assert.deepEqual([r.heros[0], r.heros[1], r.heros[2]], ['rgba(0, 0, 0, 0)', 'none', '22px'], 'héros nu, phrase en 22 pt');
-  assert.ok(r.tuile && r.tuile[0] === 'none' && /rounded/i.test(r.tuile[1]), 'tuile sans ombre, chiffre arrondi : ' + r.tuile);
-  assert.ok(r.objectif, 'un objectif actif');
-  assert.deepEqual([r.objectif[0], r.objectif[1], r.objectif[2]], ['none', 'rgb(214, 36, 110)', 'rgb(214, 36, 110)'], 'objectif actif teinté');
-  assert.equal(r.modif, 'rgb(214, 36, 110)');
-  assert.deepEqual(r.reglages, ['uppercase', true, '400']);
-  assert.deepEqual(r.champ, ['0px', '12px']);
-  assert.deepEqual(r.toast, ['999px', 'rgba(0, 0, 0, 0)', 'rgb(214, 36, 110)']);
-  assert.equal(r.vide, '15px');
 }));
 
 test("sur le web, Progrès garde son héros en carte, ses en-têtes de réglages en minuscules et son toast vert", () => avecAppli({}, async ({ page }) => {
@@ -6286,8 +6137,8 @@ test("bande unie en haut (contre le flou d'iOS) : couleur du fond, absente du Pr
   await page.evaluate(() => document.documentElement.classList.remove('spl-actif'));
 }));
 
-test("app iPhone : une fois la page défilée, seul le titre compact de l'écran se pose en haut (refonte iOS B) ; réglages marche/arrêt en interrupteurs ; pas de sélection de texte hors des champs", () => avecAppli({ natif: true }, async ({ page }) => {
-  // Au défilement, le grand titre passe sous la barre d'état et le titre compact prend le relais : rien d'autre en haut.
+test("app iPhone : une fois la page défilée, rien ne se pose en haut (plus de titre compact, comme sur le site) ; réglages marche/arrêt en interrupteurs ; pas de sélection de texte hors des champs", () => avecAppli({ natif: true }, async ({ page }) => {
+  // Au défilement, rien ne reste posé en haut : ni titre compact, ni barre, ni bande.
   await page.evaluate(() => { document.body.style.minHeight = '4000px'; allerA('seance'); window.scrollTo(0, 700); majTitreReplie(700); });
   await page.waitForTimeout(200);
   const enHaut = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(e => {
@@ -6296,7 +6147,7 @@ test("app iPhone : une fois la page défilée, seul le titre compact de l'écran
     const r = e.getBoundingClientRect();
     return r.height > 0 && r.height < 200 && r.top < 60 && r.bottom > 0;
   }).map(e => e.className + ':' + e.textContent.trim()));
-  assert.deepEqual(enHaut, ['titre-compact:Activité']);   // le titre compact, et rien d'autre : ni barre, ni bande
+  assert.deepEqual(enHaut, []);
   await page.evaluate(() => allerA('stats'));
   const r = await page.evaluate(() => {
     const largeur = id => getComputedStyle(document.getElementById(id)).width;
@@ -6311,36 +6162,7 @@ test("app iPhone : une fois la page défilée, seul le titre compact de l'écran
   assert.deepEqual(r.selection, ['none', 'text']);
 }));
 
-test("app iPhone : verre liquide sur ce qui flotte (Musculation / Cardio, onglets et période de Progrès, série, « Ajouter » de Tes gymbros) ; dans chaque sélecteur, une bulle glisse sous le choix", () => avecAppli({ natif: true }, async ({ page }) => {
-  await page.evaluate(() => { sessionUtilisateur = { id: 'moi', email: 'moi@x.fr' }; gymbroLiensActifs = true; gymbroLiens = []; renderRangeesGymbros(); allerA('seance'); choisirModeSeance('muscu'); });
-  await page.waitForTimeout(300);
-  const verre = sels => page.evaluate(sels => sels.map(s => /blur/.test(getComputedStyle(document.querySelector(s)).backdropFilter)), sels);
-  assert.deepEqual(await verre(['#seance-mode-nav', '#stats-onglets-nav', '#gymbros-rangee .gav--inviter > i', '#pg-periode-btn', '#serie-jours']), [true, true, true, true, true]);
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#gymbros-rangee .gav--inviter > i')).borderTopStyle), 'none');
-  // La bulle se cale sur le bouton choisi, et le suit ; sur les barres en verre, le choix s'écrit en rose.
-  const bulle = id => page.evaluate(id => {
-    const seg = document.getElementById(id), choisi = seg.querySelector(':scope > button[aria-pressed="true"]');
-    return { posee: seg.classList.contains('a-bulle') && getComputedStyle(seg, '::after').content !== 'none',
-      cale: seg.style.getPropertyValue('--bulle-x') === choisi.offsetLeft + 'px' && seg.style.getPropertyValue('--bulle-l') === choisi.offsetWidth + 'px',
-      fond: getComputedStyle(choisi).backgroundColor, couleur: getComputedStyle(choisi).color, autre: getComputedStyle(seg.querySelector(':scope > button[aria-pressed="false"]')).color };
-  }, id);
-  assert.deepEqual(await bulle('seance-mode-nav'), { posee: true, cale: true, fond: 'rgba(0, 0, 0, 0)', couleur: 'rgb(214, 36, 110)', autre: 'rgb(0, 0, 0)' });
-  await page.evaluate(() => choisirModeSeance('cardio'));
-  await page.waitForTimeout(200);
-  assert.deepEqual(await bulle('seance-mode-nav'), { posee: true, cale: true, fond: 'rgba(0, 0, 0, 0)', couleur: 'rgb(214, 36, 110)', autre: 'rgb(0, 0, 0)' });
-  // Progrès : la barre est cachée tant qu'on n'y est pas, la bulle s'y pose en arrivant.
-  await page.evaluate(() => { allerA('stats'); choisirOngletStats('poids'); });
-  await page.waitForTimeout(300);
-  assert.deepEqual(await bulle('stats-onglets-nav'), { posee: true, cale: true, fond: 'rgba(0, 0, 0, 0)', couleur: 'rgb(214, 36, 110)', autre: 'rgb(0, 0, 0)' });
-  // Dans une fenêtre (thème des Réglages) : la même bulle, sur le fond gris du sélecteur.
-  await page.evaluate(() => ouvrirModal('reglages-modal'));
-  await page.waitForTimeout(400);
-  const theme = await bulle('segment-theme');
-  assert.equal(theme.posee && theme.cale, true, JSON.stringify(theme));
-  assert.equal(theme.fond, 'rgba(0, 0, 0, 0)');
-}));
-
-test("app iPhone : clavier ouvert, une fenêtre courte grandit vers le haut, posée en bas, tout son contenu au-dessus du clavier ; elle reprend sa taille quand il se ferme", () => avecAppli({ natif: true }, async ({ page }) => {
+test("app iPhone : clavier ouvert, une fenêtre garde la place du site, tout son contenu passe au-dessus du clavier ; elle reprend sa taille quand il se ferme", () => avecAppli({ natif: true }, async ({ page }) => {
   const clavier = h => page.evaluate(h => window.dispatchEvent(Object.assign(new Event(h ? 'keyboardWillShow' : 'keyboardWillHide'), { keyboardHeight: h })), h);
   const mesure = sel => page.evaluate(sel => { const c = document.querySelector(sel), r = c.getBoundingClientRect(), d = [...c.children].pop().getBoundingClientRect();
     return { bas: Math.round(window.innerHeight - r.bottom), haut: Math.round(r.top), dernier: Math.round(window.innerHeight - d.bottom) }; }, sel);
@@ -6348,47 +6170,15 @@ test("app iPhone : clavier ouvert, une fenêtre courte grandit vers le haut, pos
     await page.evaluate(f => { fermerFeuilles(); document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); (0, eval)(f); }, ouvrir);
     await page.waitForTimeout(700);
     const avant = await mesure(sel);
-    assert.ok(avant.bas <= 10, sel + ' posée en bas');
     await clavier(336);
     await page.waitForTimeout(600);
     const e = await mesure(sel);
-    assert.ok(e.bas <= 10, sel + ' reste posée en bas (elle ne remonte pas) : ' + JSON.stringify(e));
     assert.ok(e.dernier >= 336 - 2 && e.haut >= 0, sel + ' son contenu passe au-dessus du clavier : ' + JSON.stringify(e));
     await clavier(0);
     await page.waitForTimeout(600);
     const apres = await mesure(sel);
     assert.ok(Math.abs(apres.haut - avant.haut) <= 2, sel + ' reprend sa taille : ' + JSON.stringify(apres));
   }
-}));
-
-test("app iPhone : une feuille se ferme en tirant sa poignée ; un aliment glissé vers la gauche est supprimé (la croix reste pour VoiceOver)", () => avecAppli({ natif: true }, async ({ page }) => {
-  // Feuille d'ajout : tirée de 40 px, elle remonte ; tirée de 160 px, elle se ferme.
-  await page.evaluate(() => { allerA('repas'); ouvrirFeuilleRepas('lunch'); });
-  await page.waitForTimeout(600);
-  const poignee = await page.evaluate(() => { const r = document.querySelector('#feuille-repas .feuille-poignee').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  const tirer = async dy => { await page.mouse.move(poignee.x, poignee.y); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(poignee.x, poignee.y + dy * i / 8); await page.mouse.up(); await page.waitForTimeout(500); };
-  await tirer(40);
-  assert.equal(await page.evaluate(() => document.getElementById('feuille-repas').classList.contains('show')), true);
-  await tirer(160);
-  assert.equal(await page.evaluate(() => document.getElementById('feuille-repas').classList.contains('show')), false);
-  // Un aliment : un petit glissement le laisse, un grand le supprime.
-  await page.evaluate(() => {
-    const j = getDay(todayStr()); j.meals.lunch = [{ name: 'Riz', grams: 200, kcal: 260, p: 5, c: 56, f: 1 }, { name: 'Poulet', grams: 150, kcal: 248, p: 46, c: 0, f: 5 }];
-    saveData(todayStr()); renderApp();
-  });
-  const ligne = async () => page.evaluate(() => {
-    const el = document.querySelector('#meals-container .meal-card[data-repas="lunch"] .food-item-ligne');
-    el.scrollIntoView({ block: 'center' });
-    const r = el.getBoundingClientRect(); return { x: r.x + r.width * .8, y: r.y + r.height / 2, l: r.width };
-  });
-  const glisser = async dx => { const l = await ligne(); await page.mouse.move(l.x, l.y); await page.mouse.down(); for (let i = 1; i <= 10; i++) await page.mouse.move(l.x + dx * i / 10, l.y); await page.mouse.up(); await page.waitForTimeout(500); };
-  const noms = () => page.evaluate(() => getDay(todayStr()).meals.lunch.map(a => a.name));
-  await glisser(-40);
-  assert.deepEqual(await noms(), ['Riz', 'Poulet']);
-  await glisser(-220);
-  assert.deepEqual(await noms(), ['Poulet']);
-  // La croix est toujours là (VoiceOver), mais plus visible.
-  assert.deepEqual(await page.evaluate(() => { const b = document.querySelector('#meals-container .btn-delete'); const r = b.getBoundingClientRect(); return [!!b, r.width <= 1]; }), [true, true]);
 }));
 
 test("app iPhone, iOS 26 et plus : la barre d'onglets native remplace celle de la page et suit l'écran, les fenêtres, le « + » et la séance en cours", () => avecAppli({ natif: true }, async ({ page }) => {
@@ -8752,7 +8542,7 @@ test("code-barres : ouvert sans clavier ; un code complet collé ou tapé se che
   assert.deepEqual([r.apresCollage, r.champ], [['3017620422003', '5449000000996'], '5449000000996']);
 }));
 
-test("app iPhone : la fenêtre d'analyse IA ne remonte plus de toute la hauteur du clavier quand on touche la description", () => avecAppli({ animations: true }, async ({ page }) => {
+test("app iPhone : la fenêtre d'analyse IA ne remonte pas de toute la hauteur du clavier quand on touche la description (au plus la moitié, en douceur)", () => avecAppli({ animations: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     document.documentElement.classList.add('app-ios');
     ouvrirModal('ai-modal', true);
@@ -8765,7 +8555,7 @@ test("app iPhone : la fenêtre d'analyse IA ne remonte plus de toute la hauteur 
     return { depart, hauts, bas: c.getBoundingClientRect().bottom };
   });
   assert.ok(Math.max(...r.hauts) <= r.depart + 2, 'elle ne retombe pas : ' + r.hauts.map(Math.round).join(' '));
-  assert.ok(r.depart - Math.min(...r.hauts) < 100, `elle bouge peu (avant : de toute la hauteur du clavier, 336 px) (${Math.round(r.depart)} → ${Math.round(Math.min(...r.hauts))})`);
+  assert.ok(r.depart - Math.min(...r.hauts) <= 336 / 2 + 2, `elle monte au plus de la moitié du clavier (336 px), centrée comme sur le site (${Math.round(r.depart)} → ${Math.round(Math.min(...r.hauts))})`);
 }));
 
 test("blocage : un verrou d'écran resté sans fenêtre visible se lève au premier toucher, est noté, et la barre d'onglets revient ; une vraie fenêtre ouverte le garde", () => avecAppli({}, async ({ page }) => {

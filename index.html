@@ -351,11 +351,11 @@
     <div class="bloc-verre" id="bloc-eau">
       <div class="gourde" id="gourde" aria-hidden="true"><canvas id="gourde-toile"></canvas></div>
       <div class="eau-corps">
-        <h3><span class="seulement-web">Hydratation</span><span class="seulement-ios">Eau</span></h3>
+        <h3>Hydratation</h3>
         <div class="eau-texte" id="eau-texte">0 / 2,0 L</div>
         <span class="eau-ajout" id="eau-ajout" aria-hidden="true"></span>
         <div class="eau-boutons">
-          <button class="btn-icone" onclick="ajouterEau(250)" aria-label="Ajouter 250 ml"><span class="seulement-web">+250 ml</span><span class="seulement-ios" aria-hidden="true">+</span></button>
+          <button class="btn-icone" onclick="ajouterEau(250)" aria-label="Ajouter 250 ml">+250 ml</button>
           <button class="btn-icone" onclick="ajouterEau(500)">+500 ml</button>
           <button class="btn-icone" onclick="ajouterEau(1000)">+1 L</button>
           <button class="btn-icone" onclick="ouvrirSaisieRapide('eau')" aria-label="Autre quantité d'eau" title="Autre quantité">…</button>
@@ -3176,6 +3176,10 @@ const WITHINGS_STATE_LS = 'mc_withings_state';
    l'appli garde exactement son comportement.
    ===================================================================== */
 const NATIF = window.AppNatif || null;
+// L'app iPhone a le même design que le site : les gestes propres à l'ancien
+// habillage iOS (titre compact, bulles des sélecteurs, feuilles qu'on tire,
+// glisser pour supprimer, menu de l'appui long) sont coupés.
+const HABILLAGE_IOS = false;
 // L'adresse web de l'appli : les liens des emails (confirmation, mot de
 // passe oublié) et les pages légales ouvertes depuis l'app y mènent.
 const URL_SITE_WEB = 'https://boulidjamal-lang.github.io/mon-coach/';
@@ -4863,7 +4867,7 @@ function renderCartesStatsRepas() {
     // La carte au centre n'est retenue qu'au défilement (doigt ou centrage), pas quand une carte est redessinée.
     c.addEventListener('scroll', () => { if (!rouletteCartesImage) rouletteCartesImage = requestAnimationFrame(() => { const id = majRouletteCartes(); if (id) rouletteCartesCentre = id; }); }, { passive: true });
     c.addEventListener('click', e => {
-      if (NATIF) return;   // app iPhone : trois tuiles fixes, un toucher ouvre directement (voir styles, refonte iOS C)
+      if (NATIF && HABILLAGE_IOS) return;   // ancien habillage iOS : trois tuiles fixes
       const carte = e.target.closest('#cartes-stats-repas > *');
       if (!carte || e.target.closest('button:not(.carte-action)') || carteAuCentre(carte)) return;
       e.preventDefault(); e.stopPropagation();
@@ -4893,7 +4897,7 @@ const ECART_ROULETTE = 8; // px : l'écart entre deux cartes, le même que le ga
 function majRouletteCartes() {
   rouletteCartesImage = 0;
   const c = document.getElementById('cartes-stats-repas');
-  if (!c || !c.clientWidth || NATIF) return;
+  if (!c || !c.clientWidth || (NATIF && HABILLAGE_IOS)) return;
   const cartes = [...c.children], centre = c.scrollLeft + c.clientWidth / 2, reduit = mouvementReduit();
   let proche = null, ecart = Infinity;
   cartes.forEach(carte => {
@@ -11925,7 +11929,7 @@ function onScrollAppBar() {
 /* App iPhone : au-delà de 72 px, le grand titre est passé sous la barre
    d'état, le titre compact (#titre-compact) prend le relais. */
 function majTitreReplie(y) {
-  if (!NATIF) return;
+  if (!NATIF || !HABILLAGE_IOS) return;
   document.documentElement.classList.toggle('titre-replie', (Number(y) || 0) > 72);
 }
 window.addEventListener('scroll', () => {
@@ -11949,7 +11953,7 @@ window.addEventListener('scroll', () => {
    (--bulle-x, -y, -l, -h : voir CSS), mesuré à chaque changement de choix,
    de contenu ou de taille ; un sélecteur caché la retrouve en réapparaissant. */
 (function bullesSegments() {
-  if (!NATIF || typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
+  if (!NATIF || !HABILLAGE_IOS || typeof ResizeObserver === 'undefined' || typeof MutationObserver === 'undefined') return;
   const aPlacer = new Set(), suivis = new WeakSet();
   let prevu = false;
   const taille = new ResizeObserver(entrees => entrees.forEach(e => planifier(e.target.classList.contains('segment') ? e.target : e.target.parentElement)));
@@ -12057,7 +12061,7 @@ function majOngletsNatifs() {
 }
 
 (function glisserPourFermer() {
-  if (!NATIF) return;
+  if (!NATIF || !HABILLAGE_IOS) return;
   let g = null;
   document.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
@@ -12096,7 +12100,7 @@ function majOngletsNatifs() {
    largeur, il part et la suppression passe par sa croix, avec l'annulation
    habituelle. Un glissement ne compte pas comme un appui sur l'aliment. */
 (function glisserPourSupprimer() {
-  if (!NATIF) return;
+  if (!NATIF || !HABILLAGE_IOS) return;
   let g = null, bloquerClic = false;
   document.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
@@ -12201,7 +12205,7 @@ function menuContextuel({ cible, titre, items, x, y }) {
 /* Appui long (480 ms, sans bouger de plus de 8 px) sur ce que désigne le
    sélecteur ; le toucher qui suit n'est pas compté comme un clic. */
 function surAppuiLong(selecteur, gestionnaire) {
-  if (!NATIF) return;
+  if (!NATIF || !HABILLAGE_IOS) return;
   let minuterie = null, depart = null, elementVise = null;
   const annuler = () => { if (minuterie) { clearTimeout(minuterie); minuterie = null; } depart = null; elementVise = null; };
   document.addEventListener('pointerdown', e => {
