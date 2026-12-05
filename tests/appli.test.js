@@ -9037,3 +9037,35 @@ test("app iPhone : IA locale (Qwen3) — téléchargement avec sa progression da
   assert.deepEqual(r.riz, ['Riz blanc, cuit', 'Ta base']);
   assert.deepEqual(r.consignes, [["Aucune photo n'est f", false, 1500], ['Pour chaque aliment ', false, 400], ['Analyse ma journée', false, 700]]);
 }));
+
+test("IA locale, cas réel : « 10 × 150 g » de poulet n'est pas cru, une estimation sans calories n'est pas créée, et ta base est trouvée même quand la recherche complète traîne", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__reponsesNatives['IAApple.etat'] = { appareil: false };
+    window.__reponsesNatives['IALocale.etat'] = { compatible: true, telecharge: true };
+    const prompts = [];
+    window.__reponsesNatives['IALocale.analyser'] = async a => {
+      prompts.push(a.prompt);
+      if (/^Pour chaque aliment reconnu/.test(a.prompt)) return { texte: '{"choix": [{"aliment": 1, "entree": 1}]}' };
+      return { texte: JSON.stringify({ type: 'recette', nom: 'riz aux morceaux de poulet', aliments: [
+        { name: 'riz', unites: 1, poids_unite: 150, grams: 150 },
+        { name: 'poulet', unites: 10, poids_unite: 150, grams: 200 },
+        { name: 'brocoli', unites: 4, poids_unite: 150 }] }) };
+    };
+    // La recherche complète ne répond pas (USDA lente) ; ta base, elle, répond.
+    rechercherTousAliments = () => new Promise(() => {});
+    chercherAlimentsSupabase = async q => ({ aliments: /riz/.test(q) ? [{ name: 'Riz blanc, cuit', source: 'base', nutriments: { 'energy-kcal_100g': 130, proteins_100g: 2.6, carbohydrates_100g: 28.6, fat_100g: 0.3 } }] : [] });
+    chercherAlimentsPartages = async () => [];
+    chercherOpenFoodFactsNom = async () => [];
+    etatIAIphoneLu = false;
+    await ouvrirPhoto('lunch');
+    document.getElementById('ai-description').value = 'poêlée de poulet au riz et brocoli';
+    await analyserRepasGemini();
+    return {
+      consigne: /Repères : une portion de viande/.test(prompts[0]) && !/volume_ml/.test(prompts[0]),
+      lignes: detectedBufferGemini.map(a => [a.name, a.estime, a.nouveau ? 'créé' : a.source || 'à vérifier'])
+    };
+  });
+  assert.equal(r.consigne, true, "l'IA locale a la consigne courte, sans volumes ni densités");
+  // Riz : trouvé dans ta base (choisi par l'IA) ; poulet : 10 × 150 g refusé → 200 g donnés ; brocoli : 4 × 150 g = 600 g accepté mais sans calories → à vérifier, pas créé.
+  assert.deepEqual(r.lignes, [['Riz blanc, cuit', 150, 'Ta base'], ['poulet', 200, 'à vérifier'], ['brocoli', 600, 'à vérifier']]);
+}));

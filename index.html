@@ -10055,9 +10055,19 @@ const PROMPT_JSON_ALIMENTS = "Renvoie UNIQUEMENT un objet JSON (sans texte autou
 /* Le poids d'un aliment selon une estimation de l'IA, recalculé ici :
    unités × poids d'une unité, sinon volume × densité, sinon le poids donné.
    Une valeur hors des limites plausibles fait passer à la suivante. */
+/* Pour l'IA locale (petit modèle) : une consigne courte, des poids donnés
+   directement, des repères de portions et un exemple. La consigne complète
+   (unités, volumes, densités) l'égarait : « 10 × 150 g » de poulet. */
+const PROMPT_JSON_IA_LOCALE = "Renvoie UNIQUEMENT un objet JSON, sans texte autour, de la forme "
+  + '{"type": "aliment" ou "recette", "nom": nom du plat (si recette), "aliments": [{"name": nom courant en français, "grams": poids mangé, "kcal100": calories pour 100 g, "p100": protéines pour 100 g, "c100": glucides pour 100 g, "f100": lipides pour 100 g}]}. '
+  + "Un aliment par ligne, avec le poids de TOUT cet aliment dans l'assiette (pas d'un morceau). Repères : une portion de viande ou de poisson pèse 100 à 250 g, "
+  + "de riz, pâtes ou pommes de terre cuits 150 à 300 g, de légumes 80 à 200 g ; un aliment dépasse rarement 400 g. Sur une photo, féculents, viandes et légumes sont cuits : écris « riz cuit », « poulet grillé ». "
+  + "Donne toujours les calories et les macros pour 100 g. Exemple : "
+  + '{"type": "recette", "nom": "Poêlée de poulet au riz", "aliments": [{"name": "riz cuit", "grams": 220, "kcal100": 130, "p100": 2.7, "c100": 28, "f100": 0.3}, {"name": "poulet grillé", "grams": 180, "kcal100": 165, "p100": 31, "c100": 0, "f100": 3.6}]}.';
 function poidsEstimeIA(a) {
   const u = Number(a && a.unites), pu = Number(a && a.poids_unite), v = Number(a && a.volume_ml), d = Number(a && a.densite), g = Number(a && a.grams);
-  if (u > 0 && u <= 60 && pu > 0 && pu <= 2000) return { grams: u * pu, calcul: 'unites', unites: u, poidsUnite: pu };
+  // Plus de 1,2 kg par le calcul en unités (« 10 × 150 g » de morceaux de poulet) : pas cru, on passe au suivant.
+  if (u > 0 && u <= 60 && pu > 0 && pu <= 2000 && u * pu <= 1200) return { grams: u * pu, calcul: 'unites', unites: u, poidsUnite: pu };
   if (v > 0 && v <= 5000 && d >= 0.05 && d <= 1.6) return { grams: v * d, calcul: 'volume', volume: v, densite: d };
   if (g > 0 && g <= 5000) return { grams: g, calcul: 'direct' };
   return null;
@@ -10217,13 +10227,15 @@ async function chercherOpenFoodFactsNom(nom) {
    nutriments, et des calories qui collent aux macros (4 / 4 / 9 kcal par
    gramme, à 25 % près : fibres, alcool, arrondis). Écarte par exemple un
    « poulet » estimé par l'IA à 62 g de protéines pour 232 kcal. */
-function valeursCoherentes(kcal, p, c, f) {
+function valeursCoherentes(kcal, p, c, f, nom) {
   [kcal, p, c, f] = [kcal, p, c, f].map(Number);
   if (![kcal, p, c, f].every(v => Number.isFinite(v) && v >= 0)) return false;
+  // Tout à zéro : une estimation vide, sauf pour l'eau, le thé, le café.
+  if (kcal + p + c + f === 0) return /\b(eaux?|th[ée]s?|tisanes?|caf[ée]s?)\b/i.test(String(nom || ''));
   if (kcal > 900 || p + c + f > 100.5) return false;
   return Math.abs(4 * p + 4 * c + 9 * f - kcal) <= Math.max(40, 0.25 * kcal);
 }
-const nutrimentsCoherents = n => valeursCoherentes(n['energy-kcal_100g'], n['proteins_100g'], n['carbohydrates_100g'], n['fat_100g']);
+const nutrimentsCoherents = (n, nom) => valeursCoherentes(n['energy-kcal_100g'], n['proteins_100g'], n['carbohydrates_100g'], n['fat_100g'], nom);
 /* Les entrées possibles pour un aliment reconnu : celles de ta base, de tes
    aliments partagés, de ce que tu as déjà mangé, d'USDA (puis d'Open Food
    Facts s'il y en a trop peu), aux valeurs plausibles. Les 8 meilleures :
@@ -10245,8 +10257,15 @@ function entreeIA(p) {
   };
 }
 async function candidatsIA(nom) {
-  const r = await avecDelaiIA(rechercherTousAliments(nom).catch(() => null), 6000);
-  let liste = (r ? r.deja.concat(r.suite) : []).filter(p => p.name && nutrimentsCoherents(p.nutriments || {}) && procheIA(nom, p.name) > 0);
+  // Toutes les sources en 6 s au plus ; sinon (USDA est souvent lente), au moins ta base,
+  // tes aliments partagés et ce que tu as déjà mangé, cherchés à part.
+  const rapide = Promise.all([
+    avecDelaiIA(chercherAlimentsSupabase(nom).catch(() => null), 6000),
+    avecDelaiIA(chercherAlimentsPartages(nom).catch(() => null), 6000)
+  ]).then(([b, pa]) => ({ deja: chercherDansHistorique(nom, 20), suite: (pa || []).map(versFormatSuggestion).concat((b && b.aliments) || []) }))
+    .catch(() => null);
+  const r = (await avecDelaiIA(rechercherTousAliments(nom).catch(() => null), 6000)) || (await rapide);
+  let liste = (r ? r.deja.concat(r.suite) : []).filter(p => p.name && nutrimentsCoherents(p.nutriments || {}, p.name) && procheIA(nom, p.name) > 0);
   if (liste.length < 3) {
     const off = await avecDelaiIA(chercherOpenFoodFactsNom(nom), 6000) || [];
     liste = liste.concat(off.filter(p => nutrimentsCoherents(p.nutriments) && procheIA(nom, p.name + ' ' + p.marque) > 0));
@@ -10300,7 +10319,7 @@ function appliquerEntreeIA(it, e) {
 function creerAlimentIA(it) {
   Object.assign(it, { name: it.nomIA || it.name, kcal100: it.estimeIA.kcal100, p100: it.estimeIA.p100, c100: it.estimeIA.c100, f100: it.estimeIA.f100,
     source: null, enLigne: false, dejaEnBase: false, choisi: null,
-    nouveau: valeursCoherentes(it.estimeIA.kcal100, it.estimeIA.p100, it.estimeIA.c100, it.estimeIA.f100) });
+    nouveau: valeursCoherentes(it.estimeIA.kcal100, it.estimeIA.p100, it.estimeIA.c100, it.estimeIA.f100, it.nomIA || it.name) });
 }
 async function demanderChoixIA(consigne, moteur) {
   if (moteur === 'apple') return parseJsonObject((await NATIF.IAApple.choisir({ consigne })).json || '');
@@ -10480,7 +10499,7 @@ async function analyserRepasGemini() {
       const prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite. Analyse cette photo de repas. "
         : file ? 'Analyse cette photo de repas. '
         : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". Estime les aliments et leurs quantités probables. ")
-        + PROMPT_JSON_ALIMENTS
+        + PROMPT_JSON_IA_LOCALE
         + (connus.length ? " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.' : '');
       const image = file ? await photoPourIA(file) : null;
       data = combinerEstimationsIA([parseJsonObject(await iaLocaleTexte(prompt, image ? image.data : '', 1500))]);
@@ -10515,6 +10534,9 @@ async function analyserRepasGemini() {
     // mieux vaut compter un peu trop que pas assez (voir margeIA).
     detectedBufferGemini = aliments.map(a => {
       const estime = a.mesure ? a.mesure.grams : 100, marge = margeIA(a.marge);
+      // Pas de calories, mais des macros : les calories en découlent (4 / 4 / 9 kcal par gramme).
+      if (!(Number(a.kcal100) > 0) && (Number(a.p100) || 0) + (Number(a.c100) || 0) + (Number(a.f100) || 0) > 0)
+        a.kcal100 = Math.round(4 * (Number(a.p100) || 0) + 4 * (Number(a.c100) || 0) + 9 * (Number(a.f100) || 0));
       const pos = v => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 100 ? Number(v) : -1);
       return {
         name: a.name || 'Aliment', grams: Math.round(estime * (1 + marge / 100)), estime: Math.round(estime), marge,
