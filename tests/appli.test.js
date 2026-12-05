@@ -8841,7 +8841,8 @@ test("app iPhone : Apple Intelligence analyse le repas (photo et texte), les val
   assert.equal(r.citation, '« grosse part de saumon »');
   assert.deepEqual(r.reperes, ['Saumon fumé', 'Piments marinés']);
   // Saumon : 80 g + 10 % = 88 g, valeurs de Ciqual (178 kcal/100 g). Piments : estimés, 40 g + 20 % = 48 g.
-  assert.deepEqual(r.lignes, [['Saumon fumé', 'Ciqual80 g · +10 %', '88', '157'], ['Piments marinés', 'À vérifier · estimé40 g · +20 %', '48', '14']]);
+  // Le saumon est dans ta base sous ce nom ; les piments n'y sont pas : l'aliment sera créé, avec l'estimation de l'IA.
+  assert.deepEqual(r.lignes, [['Saumon fumé', 'Ta base80 g · +10 %', '88', '157'], ['Piments marinés', 'Nouvel alimentestimé par l’IA40 g · +20 %', '48', '14']]);
   assert.equal(r.apresPlus, '90');
   assert.equal(r.total, '175kcal');
   assert.equal(r.bouton, 'Ajouter au déjeuner · 175 kcal');
@@ -8903,13 +8904,15 @@ test("scanner du site : une copie opaque gardée n'est plus servie ; la biblioth
   assert.deepEqual(r.demarre, ['reader']);
 }));
 
-test("analyse IA : des valeurs impossibles (62 g de protéines pour 232 kcal) ne sont jamais reprises, les tables passent avant « déjà mangé », le total annoncé est respecté, et rien d'estimé ne part dans la base commune", () => avecAppli({}, async ({ page }) => {
+test("analyse IA : ta base d'abord, au nom identique ; sinon l'aliment est créé (valeurs de l'entrée la plus proche, ou estimation plausible) ; valeurs impossibles jamais reprises ; total annoncé respecté", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const poulet = (source, kcal, p, f) => ({ name: 'Poulet', source, nutriments: { 'energy-kcal_100g': kcal, proteins_100g: p, carbohydrates_100g: 0, fat_100g: f } });
     rechercherTousAliments = async q => ({ deja: [poulet('historique', 232, 62, 6)], suite: [Object.assign(poulet('base', 121, 26.2, 1.7), { name: 'Poulet, filet, sans peau, cuit' })] });
     chercherOpenFoodFactsNom = async () => [];
     const res = {};
     res.poulet = await valeursEnLigneIA('poulet');
+    rechercherTousAliments = async () => ({ deja: [], suite: [poulet('partage', 165, 31, 3.6), poulet('base', 121, 26.2, 1.7)] });
+    res.identique = await valeursEnLigneIA('POULET');
     rechercherTousAliments = async () => ({ deja: [poulet('historique', 232, 62, 6)], suite: [] });
     res.seulImpossible = await valeursEnLigneIA('poulet');
     res.totaux = ['pour 400 g au total', '400g en tout', 'total de 1,2 kg', '2 œufs, 120 g de pain'].map(totalAnnonceIA);
@@ -8934,12 +8937,15 @@ test("analyse IA : des valeurs impossibles (62 g de protéines pour 232 kcal) ne
     res.partages = partages;
     return res;
   });
-  assert.deepEqual([r.poulet.name, r.poulet.kcal100, r.poulet.p100, r.poulet.source], ['Poulet, filet, sans peau, cuit', 121, 26.2, 'Ciqual']);
+  // Pas de « poulet » identique (celui déjà mangé est impossible) : l'entrée la plus proche donne ses valeurs.
+  assert.deepEqual([r.poulet.name, r.poulet.kcal100, r.poulet.p100, r.poulet.source, r.poulet.exact], ['Poulet, filet, sans peau, cuit', 121, 26.2, 'Ta base', false]);
+  // Nom identique : ta base d'abord, puis les aliments partagés.
+  assert.deepEqual([r.identique.kcal100, r.identique.source, r.identique.exact], [121, 'Ta base', true]);
   assert.equal(r.seulImpossible, null);
   assert.deepEqual(r.totaux, [400, 400, 1200, 0]);
   // 260 g vus → 400 g : × 1,54 ; plus de marge ajoutée.
-  assert.deepEqual(r.lignes, [['poulet', 231, 'Ciqual'], ['courgettes', 92, 'estimé'], ['poivrons rouges', 77, 'estimé']]);
+  assert.deepEqual(r.lignes, [['poulet', 231, 'valeurs Ta base (Poulet, filet, sans peau, cuit)'], ['courgettes', 92, 'estimé'], ['poivrons rouges', 77, 'estimé']]);
   assert.match(r.note, /ramenés au total que tu as donné/);
-  assert.match(r.sourcePoulet, /^Ciqual/);
-  assert.deepEqual(r.partages, [], "aucune estimation de l'IA n'est proposée à la base commune");
+  assert.match(r.sourcePoulet, /^Nouvel alimentvaleurs Ta base/);
+  assert.deepEqual(r.partages, ['poulet', 'courgettes', 'poivrons rouges'], 'les trois aliments sans nom identique sont créés');
 }));

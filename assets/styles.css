@@ -5109,6 +5109,7 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-src { display: inline-flex; align-items: center; gap: 4px; }
 .ia-src .icone-ui { width: 12px; height: 12px; color: inherit; }
 .ia-verif { color: var(--attention-t, #b45309); font-weight: 600; }
+.ia-nouveau { padding: 1px 7px; border-radius: 999px; background: var(--verre-fort); color: var(--text); font-weight: 650; }
 .ia-cherche { opacity: .7; }
 .ia-detail { width: 100%; }
 .ia-qte { display: flex; align-items: center; flex: none; height: 36px; border-radius: 10px; background: var(--verre-fort); }
