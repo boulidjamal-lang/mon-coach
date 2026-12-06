@@ -7768,9 +7768,16 @@ function ouvrirModal(id, sansFocus) {
      sur ses suggestions. On vise un champ de saisie, la croix en dernier. */
   // Ni case à cocher ni heure (les rappels des Réglages) : sur l'iPhone, le
   // sélecteur d'heure s'ouvrirait à chaque ouverture de la fenêtre.
+  /* App iPhone : pas de clavier tant que le champ n'est pas touché (sauf la
+     recherche d'aliment, faite pour taper tout de suite). Posé par l'appli
+     pendant que la fenêtre apparaît, le clavier sortait sans que la fenêtre
+     soit préparée : elle sautait, et le curseur restait dessiné au-dessus
+     du champ. Touché du doigt, le champ a sa place prévue au-dessus du clavier. */
+  const sansClavier = document.documentElement.classList.contains('app-ios') && id !== 'manual-modal';
+  if (sansClavier) return;
   const premier = el.querySelector('input:not([type="file"]):not([type="checkbox"]):not([type="time"]):not([readonly]), select')
     || el.querySelector('.close-modal');
-  if (premier) setTimeout(() => premier.focus(), 60);
+  if (premier) setTimeout(() => premier.focus({ preventScroll: true }), 60);
 }
 function ecranDemarrageAffiche() {
   const e = document.getElementById('splash-screen');

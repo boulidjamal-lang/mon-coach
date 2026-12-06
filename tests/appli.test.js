@@ -9157,6 +9157,23 @@ test("app iPhone : deux modèles d'IA locale au choix (Gemma 4, Qwen3-VL), chacu
   assert.equal(r.apres.moteur, 'IA en ligne');
 }));
 
+test("app iPhone : une fenêtre ne fait pas sortir le clavier toute seule (le champ attend d'être touché), sauf la recherche d'aliment ; sur le site, le champ reçoit le focus", async () => {
+  const lire = async natif => { let r; await avecAppli({ natif }, async ({ page }) => { r = await page.evaluate(async () => {
+    const attendre = () => new Promise(ok => setTimeout(ok, 150));
+    ouvrirModal('macros-popup-modal'); await attendre();
+    const poids = document.activeElement && document.activeElement.id;
+    fermerModal('macros-popup-modal'); await attendre();
+    ouvrirModal('manual-modal'); await attendre();
+    const recherche = document.activeElement && document.activeElement.tagName;
+    return { ios: document.documentElement.classList.contains('app-ios'), poids, recherche };
+  }); }); return r; };
+  const app = await lire(true), site = await lire(false);
+  assert.equal(app.ios, true);
+  assert.notEqual(app.poids, 'macros-popup-poids');
+  assert.equal(app.recherche, 'INPUT');
+  assert.equal(site.poids, 'macros-popup-poids');
+});
+
 test("app iPhone : le journal de l'IA locale s'affiche dans Profil, ouvert quand le dernier essai a été interrompu", () => avecAppli({ natif: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     window.__reponsesNatives['IAApple.etat'] = { appareil: false };
