@@ -10605,7 +10605,14 @@ async function analyserRepasGemini() {
       const textes = await geminiCandidats(parts, 'photo', 3);
       data = combinerEstimationsIA(textes.map(parseJsonObject));
     }
-    const aliments = data && Array.isArray(data.aliments) ? data.aliments : null;
+    // Un petit modèle peut boucler (« poire, pomme, poire, pomme… ») : chaque
+    // aliment n'est gardé qu'une fois, et 12 au plus.
+    const vusIA = new Set();
+    const aliments = data && Array.isArray(data.aliments) ? data.aliments.filter(a => {
+      const k = normaliserRecherche(String((a && a.name) || ''));
+      if (!k || vusIA.has(k)) return false;
+      vusIA.add(k); return true;
+    }).slice(0, 12) : null;
     if (!aliments || !aliments.length) { etatFenetreIA('saisie'); showAiError('Aucun aliment détecté.'); return; }
 
     typeDetectionGemini = data.type === 'recette' ? 'recette' : 'aliment';

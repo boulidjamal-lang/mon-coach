@@ -9106,6 +9106,25 @@ test("IA locale, cas réel : consigne courte, une estimation sans calories n'est
   assert.deepEqual(r.lignes, [['Riz blanc, cuit', 150, 'Ta base'], ['poulet', 200, 'à vérifier'], ['brocoli', 90, 'créé']]);
 }));
 
+test("analyse IA : un modèle qui boucle (« poire, pomme, poire, pomme… ») ne donne chaque aliment qu'une fois, 12 au plus", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__reponsesNatives['IAApple.etat'] = { appareil: false };
+    window.__reponsesNatives['IALocale.etat'] = { compatible: true, telecharge: true };
+    const al = name => ({ name, grams: 50, kcal100: 50, p100: 1, c100: 10, f100: 0.2 });
+    const liste = [al('Thon'), al('Poire'), al('Pomme'), al('poire'), al('Pomme ')];
+    for (let i = 0; i < 20; i++) liste.push(al('Aliment ' + i));
+    window.__reponsesNatives['IALocale.analyserJSON'] = async () => ({ json: JSON.stringify({ type: 'recette', nom: 'Assiette', aliments: liste }) });
+    changerReglageIA('web', false);
+    etatIAIphoneLu = false;
+    await ouvrirPhoto('lunch');
+    document.getElementById('ai-description').value = 'assiette';
+    await analyserRepasGemini();
+    return detectedBufferGemini.map(a => a.name);
+  });
+  assert.deepEqual(r.slice(0, 4), ['Thon', 'Poire', 'Pomme', 'Aliment 0']);
+  assert.equal(r.length, 12);
+}));
+
 test("app iPhone : deux modèles d'IA locale au choix (Gemma 4, Qwen3-VL), chacun téléchargé et supprimé à part ; le nom du moteur suit le choix", () => avecAppli({ natif: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     window.__reponsesNatives['IAApple.etat'] = { appareil: false };
