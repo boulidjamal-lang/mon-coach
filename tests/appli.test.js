@@ -9168,12 +9168,18 @@ test("app iPhone : le journal de l'IA locale s'affiche dans Profil, ouvert quand
   assert.deepEqual(r, [true, 'Dernier essai de l’IA locale interrompu', 2]);
 }));
 
-test("IA locale avec une photo : la voie normale (image transmise), puis le format imposé en texte seul si la réponse est illisible ; sans photo, le format imposé direct", () => avecAppli({ natif: true }, async ({ page }) => {
+test("IA locale avec une photo : indices du détecteur de l'iPhone et de quatre gros plans, puis la voie normale (image transmise), puis le format imposé en texte seul si la réponse est illisible ; sans photo, le format imposé direct", () => avecAppli({ natif: true }, async ({ page }) => {
   const r = await page.evaluate(async () => {
     window.__reponsesNatives['IAApple.etat'] = { appareil: false };
     window.__reponsesNatives['IALocale.etat'] = { compatible: true, telecharge: true };
+    window.__reponsesNatives['IAApple.etiquettes'] = { etiquettes: [{ nom: 'table', confiance: 0.9 }, { nom: 'smoked_salmon', confiance: 0.7 }, { nom: 'bread', confiance: 0.4 }, { nom: 'radish', confiance: 0.05 }] };
     const appels = [];
-    window.__reponsesNatives['IALocale.analyser'] = async a => { appels.push(['texte', a.image.length > 100]); return { texte: 'Je vois du riz (200 g) et du poulet grillé (150 g).' }; };
+    let consigne = '';
+    window.__reponsesNatives['IALocale.analyser'] = async a => {
+      if (/^Gros plan/.test(a.prompt)) { appels.push(['zone', a.image.length > 100, a.maxTokens]); return { texte: appels.length === 1 ? 'saumon fumé, pain, radis.' : '- Pain\n- fromage frais' }; }
+      consigne = a.prompt;
+      appels.push(['texte', a.image.length > 100]); return { texte: 'Je vois du riz (200 g) et du poulet grillé (150 g).' };
+    };
     window.__reponsesNatives['IALocale.analyserJSON'] = async a => {
       appels.push(['json', a.image.length > 100, /Je vois du riz/.test(a.prompt)]);
       if (JSON.parse(a.schema).properties.choix) return { json: '{"choix": []}' };
@@ -9189,15 +9195,19 @@ test("IA locale avec une photo : la voie normale (image transmise), puis le form
     const inp = document.getElementById('ai-file-input'); inp.files = dt.files; inp.dispatchEvent(new Event('change'));
     await new Promise(ok => setTimeout(ok, 100));
     await analyserRepasGemini();
-    const avecPhoto = { appels: appels.slice(), noms: detectedBufferGemini.map(a => a.name) };
+    const avecPhoto = { appels: appels.slice(), noms: detectedBufferGemini.map(a => a.name), consigne };
     appels.length = 0;
     await ouvrirPhoto('lunch');
     document.getElementById('ai-description').value = 'riz et poulet';
     await analyserRepasGemini();
     return { avecPhoto, sansPhoto: appels.slice() };
   });
-  // Photo : la voie normale avec l'image, réponse illisible → format imposé en texte seul, sur cette réponse.
-  assert.deepEqual(r.avecPhoto.appels, [['texte', true], ['json', false, true]]);
+  // Photo : quatre gros plans (noms seulement), puis la voie normale avec l'image ;
+  // réponse illisible → format imposé en texte seul, sur cette réponse.
+  assert.deepEqual(r.avecPhoto.appels, [['zone', true, 60], ['zone', true, 60], ['zone', true, 60], ['zone', true, 60], ['texte', true], ['json', false, true]]);
+  // Les indices : noms des gros plans sans doublon, étiquettes du détecteur sans la table ni les trop incertaines.
+  assert.match(r.avecPhoto.consigne, /Aliments repérés en gros plan : saumon fumé, pain, radis, fromage frais\./);
+  assert.match(r.avecPhoto.consigne, /Indices d'un détecteur d'images \(en anglais\) : smoked salmon, bread\./);
   assert.deepEqual(r.avecPhoto.noms, ['riz cuit', 'poulet grillé']);
   assert.deepEqual(r.sansPhoto, [['json', false, false]]);
 }));

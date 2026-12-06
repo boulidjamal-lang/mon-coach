@@ -10047,6 +10047,43 @@ async function photoPourIA(file) {
   } catch (e) {}
   return { mime_type: file.type || 'image/jpeg', data: await fichierVersBase64(file) };
 }
+/* Le détecteur d'images de l'iPhone (Vision, sur tous les iPhone, hors ligne) :
+   ses étiquettes d'aliments, en anglais, données à l'IA comme indices
+   (« salmon, bread, radish »). Le reste (table, couverts, tissu) est écarté. */
+const NON_ALIMENTS_VISION = /^(food|foods|meal|dish|dishware|dining|table|tableware|plate|platter|bowl|utensil|fork|knife|spoon|chopsticks|cutlery|wood|wood_processed|textile|cloth|fabric|napkin|linen|structure|material|indoor|outdoor|people|adult|hand|interior_room|kitchen|restaurant|container|jar|bottle|glass|cup|drinking_glass|furniture|sign|text|document|paper|art|illustration|sky|plant|flower|tree|grass|still_life|produce|ingredient|cuisine|recipe|food_presentation|tablecloth|board|cutting_board|tray)$/;
+async function etiquettesPhotoIA(image) {
+  if (!image || !NATIF || !NATIF.IAApple || !NATIF.IAApple.etiquettes) return '';
+  try {
+    const r = await avecDelaiIA(NATIF.IAApple.etiquettes({ image: image.data }), 4000);
+    return ((r && r.etiquettes) || [])
+      .filter(e => e && e.nom && Number(e.confiance) >= 0.1 && !NON_ALIMENTS_VISION.test(String(e.nom).toLowerCase()))
+      .slice(0, 10).map(e => String(e.nom).replace(/_/g, ' ')).join(', ');
+  } catch (e) { return ''; }
+}
+/* Quatre gros plans de la photo (les coins, chacun 60 % de la largeur et de la
+   hauteur, qui se recouvrent) : l'IA locale y voit les petits éléments. */
+async function zonesPhotoIA(file) {
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    URL.revokeObjectURL(url);
+    const W = img.naturalWidth, H = img.naturalHeight;
+    if (!(W > 0 && H > 0)) return [];
+    const l = Math.round(W * 0.6), h = Math.round(H * 0.6), k = Math.min(1, 768 / Math.max(l, h));
+    return [[0, 0], [W - l, 0], [0, H - h], [W - l, H - h]].map(([x, y]) => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(l * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, x, y, l, h, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    }).filter(d => d && d.length > 1000);
+  } catch (e) { return []; }
+}
+/* Les noms d'aliments d'une réponse en liste (« saumon fumé, pain, radis »). */
+function nomsListeIA(texte) {
+  return String(texte || '').split(/[,;\n]|\bet\b/)
+    .map(n => n.replace(/^[\s\-*•\d.)]+/, '').replace(/[.\s]+$/, '').trim())
+    .filter(n => n.length >= 2 && n.length <= 40 && !/aucun|rien|image|photo/i.test(n));
+}
 function fichierVersBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -10563,13 +10600,30 @@ async function analyserRepasGemini() {
     if (moteur === 'locale') {
       // Même consigne que l'IA en ligne, une seule estimation (le modèle tourne sur l'iPhone).
       const connus = nomsConnusIA(60);
-      const prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite : chaque aliment qu'il nomme doit figurer dans ta liste. Une tartine, un sandwich ou un burger se décompose (pain + chaque garniture). Analyse cette photo de repas. "
+      let prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite : chaque aliment qu'il nomme doit figurer dans ta liste. Une tartine, un sandwich ou un burger se décompose (pain + chaque garniture). Analyse cette photo de repas. "
         : file ? 'Analyse cette photo de repas. '
         : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". Estime les aliments et leurs quantités probables. ")
         + PROMPT_JSON_IA_LOCALE
         + (connus.length ? " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.' : '');
       const image = file ? await photoPourIA(file) : null;
       if (image) {
+        /* Avant la vraie analyse : les étiquettes du détecteur de l'iPhone, puis
+           quatre gros plans où le modèle nomme ce qu'il voit ; le tout lui est
+           redonné en indices avec la photo entière. */
+        const indicesVision = await etiquettesPhotoIA(image);
+        const vus = [], cles = new Set();
+        const zones = await zonesPhotoIA(file);
+        for (let i = 0; i < zones.length; i++) {
+          document.getElementById('ia-etat-texte').textContent = `Gros plans de la photo · ${i + 1}/${zones.length}`;
+          try {
+            const t = await iaLocaleTexte("Gros plan d'une assiette. Liste les aliments visibles, en français, séparés par des virgules. Seulement leurs noms, rien d'autre.", zones[i], 60);
+            nomsListeIA(t).forEach(n => { const k = normaliserRecherche(n); if (!cles.has(k)) { cles.add(k); vus.push(n); } });
+          } catch (e) {}
+        }
+        document.getElementById('ia-etat-texte').textContent = 'Reconnaissance des aliments…';
+        const indices = (vus.length ? ` Aliments repérés en gros plan : ${vus.slice(0, 15).join(', ')}.` : '')
+          + (indicesVision ? ` Indices d'un détecteur d'images (en anglais) : ${indicesVision}.` : '');
+        if (indices) prompt += indices + " Ces indices peuvent se tromper : garde seulement ce que tu vois vraiment sur la photo entière.";
         /* Avec une photo : la voie normale de MLX (le format imposé ne transmet pas
            l'image au modèle, et l'app tombait). Réponse illisible : une seconde passe,
            en texte seul, la remet au format imposé. */
@@ -10585,7 +10639,8 @@ async function analyserRepasGemini() {
       }
     } else if (moteur === 'apple') {
       const image = avecPhoto ? await photoPourIA(file) : null;
-      const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '', connus: nomsConnusIA(80).join(' ; ') });
+      const indices = await etiquettesPhotoIA(image);
+      const r = await NATIF.IAApple.analyserRepas({ texte: desc, image: image ? image.data : '', connus: nomsConnusIA(80).join(' ; '), indices });
       data = combinerEstimationsIA([parseJsonObject(r && r.json || '')]);
     } else {
       let prompt;
