@@ -31804,11 +31804,19 @@ function recalerCurseur(champ) {
   const v = champ.value;
   champ.value = ''; champ.value = v;
 }
+/* Appelé par l'app quand elle vient d'annuler un défilement de l'iPhone (voir
+   OngletsNatifs.gelerDefilement) : le curseur est remis dans son champ. */
+function recalerCurseurActif() {
+  const champ = document.activeElement;
+  if (champ && champ.closest && champ.closest('.modal.show, .feuille.show')) recalerCurseur(champ);
+  return true;
+}
 window.addEventListener('keyboardDidShow', () => {
   const champ = document.activeElement;
   if (!champ || !champ.closest || !champ.closest('.modal.show, .feuille.show')) return;
   // Une fois, puis après que la cale et le bouton ont fini de glisser (0,32 s) ; le curseur est alors recalé.
-  setTimeout(() => amenerChampEnVue(champ), 120);
+  recalerCurseur(champ);
+  setTimeout(() => { amenerChampEnVue(champ); if (document.activeElement === champ) recalerCurseur(champ); }, 120);
   setTimeout(() => { if (document.activeElement === champ) { amenerChampEnVue(champ); recalerCurseur(champ); } }, 420);
 });
 // Passage d'un champ à l'autre clavier ouvert : le nouveau champ est montré aussi.
