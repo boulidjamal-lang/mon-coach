@@ -4961,6 +4961,10 @@ html:root body .annonce-ic .icone-ui { width: 19px; height: 19px; color: current
    contenu permet d'amener n'importe quel champ juste au-dessus de lui, et le
    bouton collé en bas (« Enregistrer ») se pose sur le clavier. Une fenêtre
    courte, elle, grandit vers le haut de la hauteur du clavier, en douceur. */
+/* Les fenêtres se posent en haut de l'écran, au-dessus de l'endroit où le
+   clavier arrivera : quand il sort, rien ne bouge (centrées, elles
+   remontaient de la moitié de sa hauteur). */
+html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) { align-items: flex-start; }
 html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 18px); }
 html.app-ios body .feuille-contenu { max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px)); }
 html.app-ios body :is(.modal:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille-contenu)::after {
@@ -4970,6 +4974,15 @@ html.app-ios.clavier-ouvert body :is(.modal.show:not(#manual-modal):not(#modal-d
 html.app-ios body .modal-content .fen-enregistrer { transition: bottom .32s cubic-bezier(.32,.72,0,1); }
 html.app-ios.clavier-attendu body .modal-content .fen-enregistrer { bottom: calc(8px + var(--clavier-prevu, 336px)); transition: none; }
 html.app-ios.clavier-ouvert body .modal-content .fen-enregistrer { bottom: calc(8px + var(--clavier, 0px)); }
+/* Fenêtres posées en haut (voir plus haut) : pas de cale, elles ne grandissent
+   pas. Le clavier sorti, elles s'arrêtent juste au-dessus de lui ; une fenêtre
+   courte ne change pas, une longue défile pour montrer le champ touché. */
+html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content::after { height: 0 !important; }
+html.app-ios.clavier-attendu body .modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 28px - var(--clavier-prevu, 336px)); }
+html.app-ios.clavier-ouvert body .modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 28px - var(--clavier, 0px)); }
+html.app-ios:is(.clavier-attendu, .clavier-ouvert) body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content .fen-enregistrer { bottom: 8px; }
 /* iOS 26 et plus : la vraie barre d'iOS remplace celle de la page (voir
    initOngletsNatifs) ; l'espace du bas et ce qui flotte au-dessus se
    règlent sur elle (sa hauteur est dans la zone sûre du bas). */

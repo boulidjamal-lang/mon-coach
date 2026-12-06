@@ -8665,7 +8665,7 @@ test("app iPhone : une fenêtre ouverte gèle la page derrière (le clavier ne l
   assert.equal(r.apres, 900, 'fenêtre fermée, la page défile de nouveau');
 }));
 
-test("app iPhone : le clavier ne rétrécit ni ne déplace la fenêtre cardio ; le champ « Durée » vient juste au-dessus de lui et du bouton Enregistrer", () => avecAppli({ animations: true }, async ({ page }) => {
+test("app iPhone : la fenêtre cardio est posée en haut et ne bouge pas quand le clavier sort ; elle s'arrête au-dessus de lui, et le champ « Durée » vient juste au-dessus de lui et du bouton Enregistrer", () => avecAppli({ animations: true }, async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   const r = await page.evaluate(async () => {
     const attendre = ms => new Promise(ok => setTimeout(ok, ms));
@@ -8682,11 +8682,12 @@ test("app iPhone : le clavier ne rétrécit ni ne déplace la fenêtre cardio ; 
     const a = champ.getBoundingClientRect(), bouton = document.querySelector('#modal-cardio .fen-enregistrer').getBoundingClientRect();
     const apres = fen.getBoundingClientRect();
     hauteurClavier(0);
-    return { bas: a.bottom, haut: a.top, bouton: bouton.top, clavier: innerHeight - 336, bouge: Math.abs(apres.top - avant.top), taille: Math.abs(apres.height - avant.height) };
+    return { bas: a.bottom, haut: a.top, bouton: bouton.top, clavier: innerHeight - 336, bouge: Math.abs(apres.top - avant.top), basFenetre: apres.bottom };
   });
   assert.ok(r.bas <= r.bouton, `le champ (bas ${Math.round(r.bas)}) passe au-dessus du bouton (${Math.round(r.bouton)})`);
   assert.ok(r.bas <= r.clavier && r.haut >= 0, `le champ est au-dessus du clavier (${Math.round(r.haut)}–${Math.round(r.bas)}, clavier à ${r.clavier})`);
-  assert.ok(r.bouge < 2 && r.taille < 2, `la fenêtre ne bouge ni ne rétrécit (déplacement ${Math.round(r.bouge)}, taille ${Math.round(r.taille)})`);
+  assert.ok(r.bouge < 2, `la fenêtre ne bouge pas (déplacement ${Math.round(r.bouge)})`);
+  assert.ok(r.basFenetre <= r.clavier + 1, `la fenêtre s'arrête au-dessus du clavier (bas ${Math.round(r.basFenetre)}, clavier à ${r.clavier})`);
 }));
 
 test("app iPhone : ouvrir une fenêtre n'appelle jamais Keyboard.setScroll (il cassait les touchers de toute l'appli sur iOS)", () => {
