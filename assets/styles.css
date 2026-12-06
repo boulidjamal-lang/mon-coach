@@ -5124,6 +5124,14 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-qte input::-webkit-outer-spin-button, .ia-qte input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .ia-qte > span { padding-left: 2px; font-size: .8rem; font-weight: 600; color: var(--text-muted); }
 .ia-kc { width: 44px; flex: none; text-align: right; font-size: .88rem; font-weight: 650; color: var(--text); }
+.ia-modeles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ia-modele { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 44px; padding: 12px 14px; border: 1px solid var(--verre-brd); border-radius: 16px;
+  background: var(--verre-creux); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ia-modele b { font-size: .92rem; font-weight: 650; }
+.ia-modele small { font-size: .74rem; line-height: 1.35; color: var(--text-muted); }
+.ia-modele em { margin-top: 4px; font-style: normal; font-size: .72rem; font-weight: 650; color: var(--text-muted); }
+.ia-modele.choisi { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.ia-modele:disabled { opacity: .55; cursor: default; }
 .ia-retirer { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
 .ia-retirer .icone-ui { width: 13px; height: 13px; }
 .ia-ajout { display: flex; gap: 8px; margin-top: 10px; }

@@ -9062,7 +9062,7 @@ test("app iPhone : IA locale (Gemma 4) — téléchargement avec sa progression 
     return res;
   });
   assert.deepEqual(r.avant, [['Apple Intelligence', true, "Cet iPhone n'a pas Apple Intelligence"], ['IA locale', true, 'À télécharger · 3,6 Go'], ['IA en ligne', false, 'Internet nécessaire']]);
-  assert.equal(r.bouton, "Télécharger l'IA locale · 3,6 Go");
+  assert.equal(r.bouton, 'Télécharger Gemma 4 E2B · 3,6 Go');
   assert.equal(r.moteurAvant, 'gemini');
   assert.equal(r.pendant, 'Téléchargement · 42 %');
   assert.deepEqual(r.apres[1], ['IA locale', false, 'Prête · photo et texte']);
@@ -9104,6 +9104,38 @@ test("IA locale, cas réel : consigne courte, une estimation sans calories n'est
   assert.equal(r.consigne, true, "l'IA locale a la consigne courte, sans volumes ni densités");
   // Riz : trouvé dans ta base (choisi par l'IA) ; poulet : sans calories → à vérifier, pas créé ; brocoli : estimation plausible → créé.
   assert.deepEqual(r.lignes, [['Riz blanc, cuit', 150, 'Ta base'], ['poulet', 200, 'à vérifier'], ['brocoli', 90, 'créé']]);
+}));
+
+test("app iPhone : deux modèles d'IA locale au choix (Gemma 4, Qwen3-VL), chacun téléchargé et supprimé à part ; le nom du moteur suit le choix", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    window.__reponsesNatives['IAApple.etat'] = { appareil: false };
+    let choisi = 'gemma';
+    const choix = [];
+    window.__reponsesNatives['IALocale.etat'] = () => ({ compatible: true, telecharge: choisi === 'gemma', modeleId: choisi,
+      taille: choisi === 'gemma' ? 3.6e9 : 3.11e9,
+      modeles: [{ id: 'gemma', nom: 'Gemma 4 E2B', taille: 3.6e9, telecharge: true }, { id: 'qwen4b', nom: 'Qwen3-VL 4B', taille: 3.11e9, telecharge: false }] });
+    window.__reponsesNatives['IALocale.choisirModele'] = a => { choix.push(a.id); choisi = a.id; return { modeleId: a.id }; };
+    changerReglageIA('moteur', 'locale');
+    await ouvrirReglagesIA();
+    const lire = () => ({
+      modeles: [...document.querySelectorAll('#ia-reglages .ia-modele')].map(b => [b.querySelector('b').textContent, b.querySelector('em').textContent, b.getAttribute('aria-checked')]),
+      action: (document.querySelector('#ia-reglages .ia-lien') || document.querySelector('#ia-reglages .ia-telech .btn')).textContent,
+      moteur: NOMS_MOTEURS_IA[moteurIAActif()]
+    });
+    const avant = lire();
+    document.querySelectorAll('#ia-reglages .ia-modele')[1].click();
+    await new Promise(ok => setTimeout(ok, 50));
+    const apres = lire();
+    return { avant, apres, choix };
+  });
+  assert.deepEqual(r.avant.modeles, [['Gemma 4 E2B', 'Téléchargé', 'true'], ['Qwen3-VL 4B', '3,1 Go', 'false']]);
+  assert.equal(r.avant.action, 'Supprimer Gemma 4 E2B (3,6 Go)');
+  assert.equal(r.avant.moteur, 'IA locale · Gemma 4');
+  assert.deepEqual(r.choix, ['qwen4b']);
+  assert.deepEqual(r.apres.modeles.map(m => m[2]), ['false', 'true']);
+  assert.equal(r.apres.action, 'Télécharger Qwen3-VL 4B · 3,1 Go');
+  // Qwen pas encore téléchargé : l'analyse passe par l'IA en ligne en attendant.
+  assert.equal(r.apres.moteur, 'IA en ligne');
 }));
 
 test("app iPhone : le journal de l'IA locale s'affiche dans Profil, ouvert quand le dernier essai a été interrompu", () => avecAppli({ natif: true }, async ({ page }) => {

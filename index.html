@@ -10167,7 +10167,14 @@ function moteurIAActif() {
   if (appleIntelligencePrete()) return 'apple';
   return iaLocalePrete() ? 'locale' : 'gemini';
 }
-const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', locale: 'IA locale · Gemma 4', gemini: 'IA en ligne' };
+/* Les modèles de l'IA locale (le choix est gardé par l'iPhone). */
+const MODELES_IA_LOCALE = {
+  gemma: { court: 'Gemma 4', nom: 'Gemma 4 E2B', texte: 'Google · le plus rapide' },
+  qwen4b: { court: 'Qwen3-VL', nom: 'Qwen3-VL 4B', texte: 'Alibaba · vision plus fine' }
+};
+function modeleIALocale() { return MODELES_IA_LOCALE[etatIALocale && etatIALocale.modeleId] || MODELES_IA_LOCALE.gemma; }
+function tailleIALocale(o) { return nombreFr(((o && o.taille) || 3.6e9) / 1e9, 1) + ' Go'; }
+const NOMS_MOTEURS_IA = { apple: 'Apple Intelligence', get locale() { return 'IA locale · ' + modeleIALocale().court; }, gemini: 'IA en ligne' };
 /* Une réponse de l'IA locale (texte, avec ou sans photo). */
 /* Une réponse de l'IA locale à la forme imposée par un schéma JSON : jamais
    de texte autour, jamais de réponse coupée au milieu d'un objet. */
@@ -10196,7 +10203,7 @@ async function iaLocaleTexte(prompt, image, maxTokens) {
   const r = await NATIF.IALocale.analyser({ prompt, image: image || '', maxTokens: maxTokens || 1200 });
   return r && r.texte || '';
 }
-/* Le modèle de l'IA locale : 3,6 Go, téléchargé une fois (Wi-Fi conseillé). */
+/* Le modèle de l'IA locale : 3,1 à 3,6 Go, téléchargé une fois (Wi-Fi conseillé). */
 var ecouteProgressionIA = false;
 async function telechargerIALocale() {
   if (!NATIF || !NATIF.IALocale) return;
@@ -10217,8 +10224,16 @@ async function telechargerIALocale() {
   dessinerReglagesIA();
   majLigneIA();
 }
+async function choisirModeleIALocale(id) {
+  if (!NATIF || !NATIF.IALocale || (etatIALocale && etatIALocale.modeleId === id)) return;
+  try { await NATIF.IALocale.choisirModele({ id }); }
+  catch (e) { etatIALocale = Object.assign({}, etatIALocale, { erreur: String((e && e.message) || e) }); dessinerReglagesIA(); return; }
+  await majEtatIAIphone();
+  dessinerReglagesIA();
+  majLigneIA();
+}
 async function supprimerIALocale() {
-  if (!(await confirmer("Supprimer l'IA locale de cet iPhone ? Ses 3,6 Go sont libérés ; tu pourras la retélécharger.", { ok: 'Supprimer', annuler: 'Garder' }))) return;
+  if (!(await confirmer(`Supprimer ${modeleIALocale().nom} de cet iPhone ? Ses ${tailleIALocale(etatIALocale)} sont libérés ; tu pourras le retélécharger.`, { ok: 'Supprimer', annuler: 'Garder' }))) return;
   try { await NATIF.IALocale.supprimer(); } catch (e) {}
   if (reglagesIA().moteur === 'locale') changerReglageIA('moteur', 'apple');
   await majEtatIAIphone();
@@ -10407,15 +10422,24 @@ function dessinerReglagesIA() {
       <input type="checkbox" class="interrupteur" role="switch" ${r[cle] ? 'checked' : ''} onchange="changerReglageIA('${cle}', this.checked)"></label>`;
   // L'IA locale : un modèle libre à télécharger une fois, pour les iPhone sans Apple Intelligence.
   const loc = etatIALocale || {}, locPrete = iaLocalePrete(), actif = moteurIAActif();
-  const carteLocale = NATIF && NATIF.IALocale ? carte('locale', 'IA locale', 'Gemma 4, sur l’iPhone, sans réseau. Pour les iPhone sans Apple Intelligence.',
+  const mod = modeleIALocale(), taille = tailleIALocale(loc);
+  const carteLocale = NATIF && NATIF.IALocale ? carte('locale', 'IA locale', `${mod.court}, sur l’iPhone, sans réseau. Pour les iPhone sans Apple Intelligence.`,
     locPrete ? '<span class="ia-pastille ok">Prête · photo et texte</span>'
-      : `<span class="ia-pastille">${escapeHtml(loc.compatible === false ? (loc.raison || 'Mémoire insuffisante') : loc.enCours ? 'Téléchargement…' : 'À télécharger · 3,6 Go')}</span>`,
+      : `<span class="ia-pastille">${escapeHtml(loc.compatible === false ? (loc.raison || 'Mémoire insuffisante') : loc.enCours ? 'Téléchargement…' : 'À télécharger · ' + taille)}</span>`,
     actif === 'locale', locPrete) : '';
+  // Deux modèles au choix ; chacun se télécharge (et se supprime) à part.
+  const modeles = Array.isArray(loc.modeles) ? loc.modeles : [];
+  const choixModele = !(NATIF && NATIF.IALocale) || loc.compatible === false || modeles.length < 2 ? ''
+    : `<div class="ia-sec">Modèle de l'IA locale</div><div class="ia-modeles" role="radiogroup" aria-label="Modèle de l'IA locale">`
+      + modeles.map(m => { const d = MODELES_IA_LOCALE[m.id] || { nom: m.nom, texte: '' }, choisi = m.id === loc.modeleId;
+        return `<button type="button" class="ia-modele${choisi ? ' choisi' : ''}" role="radio" aria-checked="${choisi}" ${loc.enCours ? 'disabled' : ''} onclick="choisirModeleIALocale('${escapeHtml(m.id)}')">`
+          + `<b>${escapeHtml(d.nom)}</b><small>${escapeHtml(d.texte)}</small><em>${m.telecharge ? 'Téléchargé' : tailleIALocale(m)}</em></button>`; }).join('')
+      + '</div>';
   const telechargement = !(NATIF && NATIF.IALocale) || loc.compatible === false ? ''
     : loc.enCours ? `<div class="ia-telech" id="ia-telechargement"><span class="ia-telech-txt">Téléchargement · ${Math.round((loc.progression || 0) * 100)} %</span><span class="ia-piste"><i style="width:${Math.round((loc.progression || 0) * 100)}%"></i></span><small>Garde l'appli ouverte ; Wi-Fi conseillé.</small></div>`
-    : locPrete ? `<button type="button" class="ia-lien" onclick="supprimerIALocale()">Supprimer l'IA locale (3,6 Go)</button>`
-    : `<div class="ia-telech"><button type="button" class="btn btn-secondaire" onclick="telechargerIALocale()">Télécharger l'IA locale · 3,6 Go</button>`
-      + `<small>${loc.erreur ? escapeHtml(loc.erreur) + ' ' : ''}Une fois, en Wi-Fi de préférence. Ensuite, elle marche sans réseau.</small></div>`;
+    : locPrete ? `<button type="button" class="ia-lien" onclick="supprimerIALocale()">Supprimer ${escapeHtml(mod.nom)} (${taille})</button>`
+    : `<div class="ia-telech"><button type="button" class="btn btn-secondaire" onclick="telechargerIALocale()">Télécharger ${escapeHtml(mod.nom)} · ${taille}</button>`
+      + `<small>${loc.erreur ? escapeHtml(loc.erreur) + ' ' : ''}Une fois, en Wi-Fi de préférence. Ensuite, il marche sans réseau.</small></div>`;
   zone.innerHTML = `
     <div class="ia-sec">Moteur</div>
     <div class="ia-cartes">
@@ -10425,6 +10449,7 @@ function dessinerReglagesIA() {
       ${carte('gemini', 'IA en ligne', 'Gemini, par notre serveur.', '<span class="ia-pastille">Internet nécessaire</span>', actif === 'gemini', true)}
     </div>
     ${prete && !etatIAIphone.vision ? '<p class="ia-note">Avec iOS 26, Apple Intelligence lit ta description ; la photo arrive avec iOS 27.</p>' : ''}
+    ${choixModele}
     ${telechargement}
     ${journalIALocaleHTML(loc)}
     <div class="ia-sec">Internet</div>
