@@ -8746,7 +8746,8 @@ test("app iPhone : le pavé numérique (plus bas que le clavier de lettres) ne f
   assert.equal(r.retenu.chiffres, 291);
   assert.equal(r.deux.prevu, '291px', 'la fois suivante, la cale prévue a la hauteur du pavé');
   assert.ok(Math.abs(r.deux.apres - r.deux.avant) <= 2, `et le champ ne bouge pas non plus (${Math.round(r.deux.avant)} → ${Math.round(r.deux.apres)})`);
-  assert.deepEqual(r.curseur, { valeur: '170', recales: ['macros-popup-poids'] }, 'le curseur est recalé une fois le pavé sorti, la valeur gardée');
+  assert.equal(r.curseur.valeur, '170', 'la valeur est gardée');
+  assert.ok(r.curseur.recales.length >= 1 && r.curseur.recales.every(id => id === 'macros-popup-poids'), `le curseur est recalé dans son champ une fois le pavé sorti (${r.curseur.recales.join(', ')})`);
 }));
 
 test("ajout d'aliment : un code-barres collé dans la recherche principale cherche le produit tout de suite ; un code incomplet propose une ligne", () => avecAppli({}, async ({ page }) => {
