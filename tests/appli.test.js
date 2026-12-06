@@ -8656,13 +8656,17 @@ test("app iPhone : une fenêtre ouverte gèle la page derrière (le clavier ne l
     ouvrirModal('modal-cardio', true); await attendre(50);
     // L'iPhone fait défiler la page pour montrer le champ touché :
     window.scrollTo(0, 700); await attendre(80);
-    const pendant = window.scrollY;
+    const pendant = { vue: window.scrollY, page: Math.round(document.body.getBoundingClientRect().top) };
     fermerModal('modal-cardio'); await attendre(50);
+    const rendu = window.scrollY;
     window.scrollTo(0, 900); await attendre(80);
-    return { pendant, apres: window.scrollY };
+    return { pendant, rendu, apres: window.scrollY };
   });
-  assert.equal(r.pendant, 300, 'la page reste où elle était tant que la fenêtre est ouverte');
-  assert.equal(r.apres, 900, 'fenêtre fermée, la page défile de nouveau');
+  // La page est figée à sa place (vue en haut, page décalée de ses 300 px) : iOS n'a plus de défilement
+  // à prendre en compte, le curseur d'un champ de fenêtre est dessiné à sa place.
+  assert.deepEqual(r.pendant, { vue: 0, page: -300 }, 'la page reste où elle était tant que la fenêtre est ouverte');
+  assert.equal(r.rendu, 300, 'fenêtre fermée, la page retrouve son défilement');
+  assert.equal(r.apres, 900, 'puis défile de nouveau');
 }));
 
 test("app iPhone : la fenêtre cardio est posée en haut et ne bouge pas quand le clavier sort ; elle s'arrête au-dessus de lui, et le champ « Durée » vient juste au-dessus de lui et du bouton Enregistrer", () => avecAppli({ animations: true }, async ({ page }) => {

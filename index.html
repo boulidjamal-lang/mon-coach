@@ -31857,12 +31857,41 @@ document.addEventListener('focusout', () => setTimeout(() => {
    délégué interne de la vue web puis l'efface, et l'appli ne répondait
    plus à aucun toucher.) */
 let defilementGele = null;
+/* App iPhone : la page est figée à sa place (body fixe, décalé de son
+   défilement) et la vue remise en haut. iOS dessinait le curseur d'un champ
+   de fenêtre décalé d'une partie du défilement de la page (au-dessus du
+   champ quand on avait descendu jusqu'au dîner) ; page non défilée, il est
+   à sa place. Le défilement est rendu à la fermeture. */
+let pageFigeeA = null;
+function figerPage() {
+  if (pageFigeeA === null) pageFigeeA = window.scrollY;
+  const b = document.body.style;
+  b.position = 'fixed'; b.top = -pageFigeeA + 'px'; b.left = '0'; b.right = '0';
+  window.scrollTo(0, 0);
+}
+function libererPage() {
+  if (pageFigeeA === null) return;
+  const y = pageFigeeA, b = document.body.style;
+  b.position = b.top = b.left = b.right = '';
+  pageFigeeA = null;
+  window.scrollTo(0, y);
+}
 function majDefilementCouche() {
   const ouvert = document.body.classList.contains('couche-ouverte');
   if (ouvert === (defilementGele !== null)) return;
-  defilementGele = ouvert ? window.scrollY : null;
-  // L'iPhone annule aussi, avant de l'afficher, tout décalage de la vue (sans saut visible).
-  appelNatif('Onglets', 'gelerDefilement', { actif: ouvert });
+  const figer = document.documentElement.classList.contains('app-ios');
+  if (ouvert) {
+    if (figer) figerPage();
+    defilementGele = window.scrollY;
+    // L'iPhone annule aussi, avant de l'afficher, tout décalage de la vue (sans saut visible).
+    appelNatif('Onglets', 'gelerDefilement', { actif: true });
+  } else {
+    defilementGele = null;
+    // Le défilement de la page n'est rendu qu'une fois la vue dégelée (sinon l'app l'annulait).
+    appelNatif('Onglets', 'gelerDefilement', { actif: false }).then(() => {
+      if (!document.body.classList.contains('couche-ouverte')) libererPage();
+    });
+  }
 }
 if (typeof MutationObserver === 'function') new MutationObserver(majDefilementCouche).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 window.addEventListener('scroll', () => {
