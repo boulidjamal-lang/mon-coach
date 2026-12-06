@@ -10599,7 +10599,11 @@ async function analyserRepasGemini() {
     let data;
     if (moteur === 'locale') {
       // Même consigne que l'IA en ligne, une seule estimation (le modèle tourne sur l'iPhone).
-      const connus = nomsConnusIA(60);
+      /* Avec une photo, la consigne reste courte : au-delà d'environ 1 000 jetons
+         (texte et image ensemble), Gemma fait tomber l'app en lisant la photo.
+         Tes aliments habituels n'y sont donc pas : ils sont retrouvés ensuite
+         dans ta base, par leur nom. */
+      const connus = file ? [] : nomsConnusIA(60);
       let prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite : chaque aliment qu'il nomme doit figurer dans ta liste. Une tartine, un sandwich ou un burger se décompose (pain + chaque garniture). Analyse cette photo de repas. "
         : file ? 'Analyse cette photo de repas. '
         : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". Estime les aliments et leurs quantités probables. ")
