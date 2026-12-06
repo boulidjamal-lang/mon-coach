@@ -10563,7 +10563,7 @@ async function analyserRepasGemini() {
     if (moteur === 'locale') {
       // Même consigne que l'IA en ligne, une seule estimation (le modèle tourne sur l'iPhone).
       const connus = nomsConnusIA(60);
-      const prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite. Analyse cette photo de repas. "
+      const prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite : chaque aliment qu'il nomme doit figurer dans ta liste. Une tartine, un sandwich ou un burger se décompose (pain + chaque garniture). Analyse cette photo de repas. "
         : file ? 'Analyse cette photo de repas. '
         : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". Estime les aliments et leurs quantités probables. ")
         + PROMPT_JSON_IA_LOCALE
