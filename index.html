@@ -107,6 +107,8 @@
   </div>
 </div>
 <script>
+  /* Nouveau design (bêta, voir changerDesign2) : posé avant le premier rendu. */
+  try { if (localStorage.getItem('anqa_design2') === '1') document.documentElement.classList.add('design2'); } catch (e) {}
   /* Le theme est applique AVANT le premier rendu : sans cela, l'app clignotait
      en sombre pendant une frame avant de passer en clair. Clair par défaut
      (y compris pour une ancienne valeur "auto" enregistrée, désormais
@@ -768,7 +770,7 @@
     <div class="profil-entete">
       <h2 class="titre-ecran" style="margin:0;"><span class="ic" aria-hidden="true"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg></span> Profil</h2>
       <span class="profil-entete-boutons"><button type="button" class="btn-icone hidden" id="nav-admin" onclick="allerA('admin')" aria-label="Administration" title="Administration"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /><path d="M5 21h14" /></svg> Admin</button>
-      <button type="button" class="btn-icone btn-engrenage" onclick="majVersionAffichee(); ouvrirModal('reglages-modal')" aria-label="Réglages" title="Réglages"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></svg></button></span>
+      <button type="button" class="btn-icone btn-engrenage" onclick="majVersionAffichee(); document.getElementById('design2-interrupteur').checked = design2Actif(); ouvrirModal('reglages-modal')" aria-label="Réglages" title="Réglages"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></svg></button></span>
     </div>
 
     <!-- Moi : identité, chiffres et objectif (dessinés par renderVitrineProfil). -->
@@ -2039,6 +2041,15 @@
         <button type="button" class="pilule" onclick="ouvrirReglagesIA()">Régler</button>
       </div>
     </div>
+    <div class="reglages-titre">Bêta</div>
+    <div class="carte-liste">
+      <label class="ligne-reglage">
+        <span class="action-ic" style="background:linear-gradient(135deg,#ff8a3d,#a78bfa)"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a6 6 0 0 0 6-6c0-4.9-4.5-8.6-10-8.6z"/></svg></span>
+        <span class="ligne-txt"><b>Nouveau design</b><small>Une couleur par onglet, la frise des repas, ta régularité. À l'essai, sur cet appareil.</small></span>
+        <input type="checkbox" class="interrupteur" role="switch" id="design2-interrupteur" onchange="changerDesign2(this.checked)" aria-label="Nouveau design">
+      </label>
+    </div>
+
     <p class="note reglages-note seulement-web">Bloqué dans l'appli Withings au lieu de revenir ici ? Reste appuyé sur « Connecter » pour choisir « Ouvrir dans Safari ».</p>
 
     <div class="reglages-titre seulement-ios">Rappels</div>
@@ -6475,7 +6486,7 @@ function renderMeals(day) {
       // ce sont eux qu'on ajuste, jamais le total en bloc.
       const estRecette = ingredients.length > 0;
       return `
-      <li class="food-item">
+      <li class="food-item" style="--teinte:${(Number(it.p) || 0) * 4 >= Math.max((Number(it.c) || 0) * 4, (Number(it.f) || 0) * 9) ? 'var(--protein)' : (Number(it.c) || 0) * 4 >= (Number(it.f) || 0) * 9 ? 'var(--carbs)' : 'var(--fat)'}">
         <div class="food-item-ligne">
           <button type="button" class="food-initiale food-initiale--icone" data-nom="${escapeHtml(it.name)}" onclick="choisirIconeAliment(this.dataset.nom)" aria-label="Changer l'icône de ${escapeHtml(it.name)}">${iconeAliment(it.name)}</button>
           <div class="food-info${estRecette ? ' food-info--fixe' : ''}"${estRecette ? '' : ' onclick="ouvrirPoidsAliment(this)"'}
@@ -6518,8 +6529,10 @@ function renderMeals(day) {
       + `<span><i style="background:var(--carbs)" aria-hidden="true"></i>${Math.round(grammes.c)} g gluc.</span>`
       + `<span><i style="background:var(--fat)" aria-hidden="true"></i>${Math.round(grammes.f)} g lip.</span></div>`;
     const replie = repasReplies.has(mealId);
+    const photo = design2Actif() ? photoRepas(currentDate, mealId) : '';
     return `
-      <div class="meal-card${replie ? ' replie' : ''}" data-repas="${mealId}">
+      <div class="meal-card${replie ? ' replie' : ''}${photo ? ' avec-photo' : ''}" data-repas="${mealId}">
+        ${photo ? `<div class="repas-photo" style="background-image:url(${photo})" role="img" aria-label="Photo du repas"></div>` : ''}
         <div class="meal-header">
           <button type="button" class="repas-bascule" aria-expanded="${!replie}" aria-controls="aliments-${mealId}" onclick="basculerRepas(${argJs(mealId)})">
             <span class="repas-icone repas-icone--${mealId}" aria-hidden="true">${MEAL_ICONS[mealId]}</span>
@@ -6533,8 +6546,67 @@ function renderMeals(day) {
         <div class="repas-depliant"><ul class="food-list" id="aliments-${mealId}">${rows}</ul></div>
       </div>`;
   }).join('');
+  if (design2Actif()) container.insertAdjacentHTML('afterbegin', friseJourneeHTML(day));
   // Feuille d'ajout ouverte : son pied suit le repas (ajouts par la fiche, le code-barres, la photo…).
   if (typeof feuilleAjoutOuverte === 'function' && feuilleAjoutOuverte()) majPiedAjout();
+}
+
+/* ---------- Nouveau design (bêta) ----------
+   Réglage de cet appareil, désactivé par défaut : l'appli actuelle ne change
+   pas tant qu'il n'est pas activé. Tout le nouveau design vit sous
+   html.design2 (styles) et derrière design2Actif() (contenus en plus). */
+const DESIGN2_LS = 'anqa_design2';
+function design2Actif() { return document.documentElement.classList.contains('design2'); }
+function changerDesign2(actif) {
+  try { localStorage.setItem(DESIGN2_LS, actif ? '1' : '0'); } catch (e) {}
+  document.documentElement.classList.toggle('design2', !!actif);
+  const c = document.getElementById('design2-interrupteur');
+  if (c) c.checked = !!actif;
+  if (typeof renderApp === 'function') renderApp();
+  if (typeof renderVitrineProfil === 'function') renderVitrineProfil();
+}
+/* Repas : la frise de la journée, un rond par repas (plein s'il est noté,
+   en pointillés sinon, qu'on touche pour l'ajouter), reliés par un fil qui
+   avance avec les repas notés. */
+function friseJourneeHTML(day) {
+  const notes = MEALS.filter(m => day.meals[m].length);
+  const t = computeTargets(day, currentDate), part = { breakfast: .25, lunch: .35, snack: .1, dinner: .3 };
+  const etapes = MEALS.map(m => {
+    const fait = day.meals[m].length > 0, kc = mealKcal(day, m);
+    return `<button type="button" class="frise-etape${fait ? ' fait' : ''}" onclick="${fait ? `document.querySelector('.meal-card[data-repas=${m}]').scrollIntoView({behavior:'smooth',block:'center'})` : `ouvrirFeuilleRepas(${argJs(m)})`}" aria-label="${escapeHtml(MEAL_LABELS[m])}${fait ? ', ' + kc + ' kcal' : ', à ajouter'}">
+      <span class="frise-rond" aria-hidden="true">${fait ? MEAL_ICONS[m] : '+'}</span><b>${{ breakfast: 'Petit-déj', lunch: 'Midi', snack: 'Collation', dinner: 'Dîner' }[m]}</b><small>${fait ? kc : '~ ' + nombreFr(Math.round(t.target * part[m] / 10) * 10)}</small></button>`;
+  }).join('');
+  const dernier = MEALS.reduce((a, m, i) => day.meals[m].length ? i : a, -1);
+  return `<div class="frise-journee"><div class="frise-tete"><b>Ta journée</b><span>${notes.length} repas sur ${MEALS.length}</span></div>
+    <div class="frise"><div class="frise-fil" aria-hidden="true"><i style="width:${Math.max(0, dernier) / (MEALS.length - 1) * 100}%"></i></div>${etapes}</div></div>`;
+}
+/* Profil : la régularité sur 20 semaines, un carré par jour (plus foncé
+   quand les calories notées approchent l'objectif), aujourd'hui entouré. */
+function regulariteHTML() {
+  const auj = todayStr(), lundi = shiftDate(auj, -((new Date(auj + 'T12:00:00').getDay() + 6) % 7));
+  const debut = shiftDate(lundi, -19 * 7);
+  let suivis = 0;
+  const cases = [];
+  for (let i = 0; i < 140; i++) {
+    const d = shiftDate(debut, i);
+    if (d > auj) { cases.push('<i class="vide"></i>'); continue; }
+    const jour = estObjetSimple(appData[d]) && estObjetSimple(appData[d].meals) ? appData[d] : null;
+    let n = 0;
+    if (jour) {
+      const kc = MEALS.reduce((a, m) => a + (Array.isArray(jour.meals[m]) ? jour.meals[m].reduce((b, it) => b + (Number(it.kcal) || 0), 0) : 0), 0);
+      if (kc > 0) {
+        suivis++;
+        const cible = computeTargets(jour, d).target || 2000, r = kc / cible;
+        n = r >= .9 && r <= 1.1 ? 3 : r >= .6 ? 2 : 1;
+      }
+    }
+    cases.push(`<i class="n${n}${d === auj ? ' auj' : ''}" title="${d}"></i>`);
+  }
+  const mois = [0, 4, 8, 12, 16].map(s => new Date(shiftDate(debut, s * 7) + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''));
+  return `<div class="regularite"><div class="frise-tete"><b>Régularité</b><span>${suivis} jour${suivis > 1 ? 's' : ''} suivi${suivis > 1 ? 's' : ''} en 20 semaines</span></div>
+    <div class="reg-grille" role="img" aria-label="${suivis} jours suivis sur les 20 dernières semaines">${cases.join('')}</div>
+    <div class="reg-mois" aria-hidden="true">${mois.map(m => `<span>${escapeHtml(m)}</span>`).join('')}</div>
+    <div class="reg-legende" aria-hidden="true">Moins <i class="n1"></i><i class="n2"></i><i class="n3"></i> objectif atteint</div></div>`;
 }
 
 function pourcent(v, max) {
@@ -10905,8 +10977,33 @@ function confirmerDetectionGemini() {
 }
 
 var detectedSourcesAjout = [];
+/* La photo d'un repas analysé par l'IA, en vignette (480 px, JPEG), gardée
+   sur cet appareil seulement (les 40 dernières) : le nouveau design la
+   montre en tête de la carte du repas. */
+const PHOTOS_REPAS_LS = 'anqa_photos_repas';
+function photosRepas() { try { return JSON.parse(localStorage.getItem(PHOTOS_REPAS_LS) || '{}') || {}; } catch (e) { return {}; } }
+function photoRepas(date, repas) { return photosRepas()[date + '_' + repas] || ''; }
+async function garderPhotoRepas(date, repas, file) {
+  if (!file) return;
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    URL.revokeObjectURL(url);
+    const k = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const toutes = photosRepas(), cle = date + '_' + repas;
+    delete toutes[cle]; toutes[cle] = c.toDataURL('image/jpeg', 0.72);
+    const cles = Object.keys(toutes);
+    cles.slice(0, Math.max(0, cles.length - 40)).forEach(x => delete toutes[x]);
+    localStorage.setItem(PHOTOS_REPAS_LS, JSON.stringify(toutes));
+    if (date === currentDate && design2Actif()) renderMeals(getDay(currentDate));
+  } catch (e) {}
+}
 function ajouterIngredientsGemini() {
   const day = getDay(currentDate), date = currentDate, ajoutes = [];
+  garderPhotoRepas(date, activeMealId || 'lunch', photoChoisieIA());
   detectedSourcesAjout = detectedBufferGemini.map(a => ({ nouveau: !!a.nouveau }));
   detectedBufferGemini.forEach(a => {
     const item = {
@@ -10938,6 +11035,7 @@ function ajouterIngredientsGemini() {
 // ingrédients qui n'y étaient pas déjà (même mécanisme que l'ajout manuel
 // d'un aliment, voir enregistrerAlimentDansBase).
 async function creerEtLoguerRecetteGemini() {
+  const photoRecette = photoChoisieIA(), dateRecette = currentDate, repasRecette = activeMealId || repasDuMoment();
   const nom = (document.getElementById('ai-recette-nom').value || '').trim() || nomRecetteGemini || 'Recette détectée';
   const recette = {
     id: identifiantUnique(), nom, portions: 1,
@@ -10959,6 +11057,7 @@ async function creerEtLoguerRecetteGemini() {
   });
 
   loguerPortionRecettePerso(recette.id, activeMealId || repasDuMoment());
+  garderPhotoRepas(dateRecette, repasRecette, photoRecette);
   detectedBufferGemini = [];
   fermerModal('ai-modal');
 }
@@ -12048,6 +12147,18 @@ function themeClairActif() {
    - info-bulle façon verre et ligne verticale lumineuse sous le doigt.
    Les couleurs restent celles de chaque graphique (jetons du thème). */
 const outilCouleur = document.createElement('canvas').getContext('2d');
+/* Nouveau design : le fond sous une courbe part de sa couleur et s'efface vers le bas. */
+function fondCourbe(couleur, a) {
+  if (!design2Actif()) return couleurAlpha(couleur, a);
+  return c => {
+    const { ctx, chartArea } = c.chart;
+    if (!chartArea) return couleurAlpha(couleur, a);
+    const g = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+    g.addColorStop(0, couleurAlpha(couleur, Math.min(.5, a * 2.6)));
+    g.addColorStop(1, couleurAlpha(couleur, 0));
+    return g;
+  };
+}
 function couleurAlpha(couleur, a) {
   if (typeof couleur !== 'string' || !couleur || couleur === 'transparent') return couleur;
   outilCouleur.fillStyle = '#000';
@@ -12236,8 +12347,8 @@ function renderChartsPoids(s, e) {
     data: {
       labels,
       datasets: [
-        { label: 'Tendance 7 j', data: lissePoids, borderColor: cPrimaire, backgroundColor: 'transparent',
-          tension: 0.4, pointRadius: 0, borderWidth: 2.5, spanGaps: true },
+        { label: 'Tendance 7 j', data: lissePoids, borderColor: cPrimaire, backgroundColor: design2Actif() ? fondCourbe(cPrimaire, 0.14) : 'transparent',
+          fill: design2Actif() ? 'start' : false, tension: 0.4, pointRadius: 0, borderWidth: 2.5, spanGaps: true },
         { label: 'Pesées', data: brutPoids, borderColor: 'transparent', backgroundColor: cAccent,
           pointRadius: 3, pointHoverRadius: 5, showLine: false, spanGaps: true }
       ]
@@ -12315,7 +12426,7 @@ function renderChartsNutrition(s, e) {
     data: { labels, datasets: [
       // spanGaps: false — la ligne se coupe sur un jour non renseigné plutôt
       // que de tracer un trait droit qui laisserait croire à une saisie.
-      { label: 'Consommées', data: globalMasterConsumed.slice(s, e + 1), borderColor: cPrimaire, backgroundColor: couleurAlpha(cPrimaire, 0.14), tension: 0.35, fill: true, pointRadius: 0, borderWidth: 2, spanGaps: false },
+      { label: 'Consommées', data: globalMasterConsumed.slice(s, e + 1), borderColor: cPrimaire, backgroundColor: fondCourbe(cPrimaire, 0.14), tension: 0.35, fill: true, pointRadius: 0, borderWidth: 2, spanGaps: false },
       { label: 'Objectif', data: globalMasterTarget.slice(s, e + 1), borderColor: cAccent, borderDash: [5, 5], tension: 0.35, pointRadius: 0, fill: false, borderWidth: 2, spanGaps: false }
     ] }, options: avecWeekEnds(optionsGraphiqueBase(p, { avecLegende: true }), s, e), plugins: [pluginWeekEnds]
   });
@@ -12332,7 +12443,7 @@ function renderChartsNutrition(s, e) {
     macroChartsInstances[cle] = new Chart(canvas, {
       type: 'line',
       data: { labels, datasets: [
-        { label: nom + ' (g)', data: valeurs.slice(s, e + 1), borderColor: couleur, backgroundColor: couleurAlpha(couleur, 0.16), tension: 0.35, fill: true, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, spanGaps: false },
+        { label: nom + ' (g)', data: valeurs.slice(s, e + 1), borderColor: couleur, backgroundColor: fondCourbe(couleur, 0.16), tension: 0.35, fill: true, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, spanGaps: false },
         { label: 'Objectif', data: cibles.slice(s, e + 1), borderColor: p.texte, borderDash: [5, 5], tension: 0.35, pointRadius: 0, fill: false, borderWidth: 2, spanGaps: false }
       ] }, options: avecWeekEnds(optionsGraphiqueBase(p, { avecLegende: true }), s, e), plugins: [pluginWeekEnds]
     });
@@ -12344,7 +12455,7 @@ function renderChartsNutrition(s, e) {
   eauChartInstance = new Chart(document.getElementById('eauChart'), {
     type: 'line',
     data: { labels, datasets: [
-      { label: 'Eau bue', data: globalMasterEauBue.slice(s, e + 1), borderColor: p.eau, backgroundColor: couleurAlpha(p.eau, 0.14), tension: 0.35, fill: true, pointRadius: 0, borderWidth: 2, spanGaps: false },
+      { label: 'Eau bue', data: globalMasterEauBue.slice(s, e + 1), borderColor: p.eau, backgroundColor: fondCourbe(p.eau, 0.14), tension: 0.35, fill: true, pointRadius: 0, borderWidth: 2, spanGaps: false },
       { label: 'Objectif', data: globalMasterEauObjectif.slice(s, e + 1), borderColor: cAccent, borderDash: [5, 5], tension: 0.35, pointRadius: 0, fill: false, borderWidth: 2 }
     ] }, options: avecWeekEnds(optionsGraphiqueBase(p, { avecLegende: true }), s, e), plugins: [pluginWeekEnds]
   });
@@ -28726,6 +28837,7 @@ function renderVitrineProfil() {
       <button type="button" class="pf-modif" onclick="ouvrirModal('profil-modif-modal')">Modifier</button>
     </div>
     <div class="chiffres-geants"><div class="cg"><b data-compte="${musculationHistorique.length}">${musculationHistorique.length}</b><small>séances</small></div><div class="cg"><b data-compte="${niv.joursNotes}">${niv.joursNotes}</b><small>jours suivis</small></div><div class="cg"><b data-compte="${joursDAffilee()}">${joursDAffilee()}</b><small>d'affilée</small></div></div>
+    ${design2Actif() ? regulariteHTML() : ''}
     <div class="vitrine-sec"><h3>Mon objectif</h3></div>
     <div class="carte-objectifs"><div class="obj-tuiles">${tuile('seche', 'Sèche', 'bas', 'linear-gradient(135deg,#22d3ee,#0ea5e9)')}${tuile('maintien', 'Maintien', 'cible', 'linear-gradient(135deg,#34d399,#10b981)')}${tuile('masse', 'Masse', 'haut', 'linear-gradient(135deg,#fbbf24,#f97316)')}${tuile('recomposition', 'Recompo', 'recomp', 'linear-gradient(135deg,#a78bfa,#6366f1)')}</div>
       <div class="obj-cibles"><span><b>${nombreFr(t.target)}</b> kcal</span><span><b>${t.protein}</b> g prot.</span><span><b>${t.carbs}</b> g gluc.</span><span><b>${t.fat}</b> g lip.</span></div>

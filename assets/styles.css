@@ -4677,8 +4677,8 @@ html:root body .pg-heros { --pgh-trait: var(--text) !important; --pgh-point: col
 html:root body .pf-av { background: var(--s3) !important; box-shadow: none !important; }
 html:root body .pf-av .avatar { background: var(--s2) !important; color: var(--text) !important; }
 html:root body .xp i { background: var(--text) !important; box-shadow: none !important; }
-html:root body .badge .med { background: var(--inv) !important; color: var(--sur-inv) !important; box-shadow: none !important; transform: none !important; border-radius: 18px !important; }
-html:root body .badge .med :is(svg, .icone-ui) { color: var(--sur-inv) !important; transform: none !important; }
+html:root:not(.design2) body .badge .med { background: var(--inv) !important; color: var(--sur-inv) !important; box-shadow: none !important; transform: none !important; border-radius: 18px !important; }
+html:root:not(.design2) body .badge .med :is(svg, .icone-ui) { color: var(--sur-inv) !important; transform: none !important; }
 html:root body .badge.verrou .med { background: var(--s2) !important; color: var(--t3) !important; }
 html:root body .badge.verrou .med :is(svg, .icone-ui) { color: var(--t3) !important; }
 /* Le niveau d'un badge (bronze → légende) : le cercle de son métal, dans le style uni des médailles. La fiche d'un badge : la même médaille, en grand. */
@@ -5187,3 +5187,67 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-journal { margin-top: 12px; font-size: .78rem; color: var(--text-muted); }
 .ia-journal summary { cursor: pointer; font-weight: 600; color: var(--text); }
 .ia-journal pre { margin: 8px 0 0; padding: 10px; border-radius: 12px; background: var(--verre-creux); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .72rem; line-height: 1.45; }
+
+/* =====================================================================
+   NOUVEAU DESIGN (bêta, réglage « Nouveau design ») : tout est sous
+   html.design2, l'appli actuelle ne change pas sans lui.
+   ===================================================================== */
+/* Une couleur par onglet : Repas orange, Activité vert, Progrès bleu, Profil violet. */
+html.design2 body { --acc: #f2661c; --acc2: #ff5f6d; }
+html.design2 body.sur-seance { --acc: #0e9b70; --acc2: #16a5a0; }
+html.design2 body.sur-stats { --acc: #1683dd; --acc2: #2f6bff; }
+html.design2 body.sur-reglages { --acc: #7148e0; --acc2: #6d4cff; }
+html.design2[data-theme="dark"] body { --acc: #ff8a3d; }
+html.design2[data-theme="dark"] body.sur-seance { --acc: #34d399; }
+html.design2[data-theme="dark"] body.sur-stats { --acc: #4cc3ff; }
+html.design2[data-theme="dark"] body.sur-reglages { --acc: #a78bfa; }
+/* Un halo de la couleur de l'onglet en haut de l'écran. */
+html.design2:root body::before { background: radial-gradient(75% 340px at 25% 0, color-mix(in srgb, var(--acc) 22%, transparent), transparent 72%),
+  linear-gradient(180deg, transparent 0 22%, var(--bg) 78%), var(--bg); transition: background .5s; }
+html.design2 body .titre-ecran .ic, html.design2 body .titre-ecran .ic .icone-ui { color: var(--acc); }
+html.design2 body .onglet.actif { color: var(--acc) !important; }
+/* Repas : la frise de la journée. */
+.frise-journee { background: var(--verre-fort); border-radius: 24px; padding: 14px 12px 12px; margin-bottom: 12px; }
+.frise-tete { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px 10px; }
+.frise-tete b { font-size: 1rem; font-weight: 800; letter-spacing: -.01em; }
+.frise-tete span { font-size: .78rem; font-weight: 600; color: var(--text-muted); }
+.frise { display: flex; position: relative; }
+.frise-fil { position: absolute; left: 12.5%; right: 12.5%; top: 23px; height: 4px; border-radius: 2px; background: var(--piste); }
+.frise-fil i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--acc2), var(--acc)); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+.frise-etape { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; border: 0; background: none; padding: 0; font: inherit; color: var(--text-muted); cursor: pointer; min-height: 44px; }
+.frise-etape b { font-size: .74rem; font-weight: 700; }
+.frise-etape small { font-size: .7rem; font-weight: 500; margin-top: -2px; }
+.frise-rond { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 1.2rem; font-weight: 400; background: var(--verre-fort); border: 2px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); box-shadow: 0 0 0 4px var(--verre-fort); }
+.frise-rond .icone-ui { width: 22px; height: 22px; }
+.frise-etape.fait { color: var(--text); }
+.frise-etape.fait .frise-rond { border: 0; color: #fff; background: linear-gradient(135deg, var(--acc2), var(--acc)); box-shadow: 0 0 0 4px var(--verre-fort), 0 6px 16px color-mix(in srgb, var(--acc) 35%, transparent); animation: frise-pop .45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes frise-pop { from { transform: scale(.6); opacity: 0; } }
+/* Repas : l'icône de chaque aliment, plus grande, teintée de sa macro dominante. */
+html.design2 body .food-initiale--icone { width: 40px; height: 40px; border-radius: 13px; font-size: 1.35rem; background: color-mix(in srgb, var(--teinte, var(--text-muted)) 16%, transparent); }
+/* Profil : la régularité. */
+.regularite { background: var(--verre-fort); border-radius: 24px; padding: 14px 14px 12px; margin: 12px 0; }
+.reg-grille { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
+.reg-grille i { aspect-ratio: 1; border-radius: 3px; background: var(--piste); animation: reg-pop .3s both; }
+.reg-grille i.vide { visibility: hidden; }
+.reg-grille i.n1, .reg-legende i.n1 { background: color-mix(in srgb, var(--acc) 30%, var(--piste)); }
+.reg-grille i.n2, .reg-legende i.n2 { background: color-mix(in srgb, var(--acc) 62%, var(--piste)); }
+.reg-grille i.n3, .reg-legende i.n3 { background: var(--acc); }
+.reg-grille i.auj { box-shadow: 0 0 0 1.5px var(--text); }
+@keyframes reg-pop { from { transform: scale(0); } }
+.reg-mois { display: flex; justify-content: space-between; font-size: .68rem; color: var(--text-muted); margin-top: 6px; text-transform: capitalize; }
+.reg-legende { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: .68rem; color: var(--text-muted); margin-top: 8px; }
+.reg-legende i { width: 10px; height: 10px; border-radius: 3px; }
+/* Profil : les médailles retrouvent leurs couleurs, rondes, avec un reflet. */
+html.design2 body .badge:not(.verrou) .med { border-radius: 50%; transform: none; box-shadow: 0 8px 18px -8px var(--l, rgba(0,0,0,.4)), inset 0 2px 0 rgba(255,255,255,.4), inset 0 -3px 0 rgba(0,0,0,.15); }
+html.design2 body .badge:not(.verrou) .med .icone-ui { transform: none; }
+html.design2 body .badge:not(.verrou) .med::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.55) 50%, transparent 58%) 0 0/260% 100% no-repeat; animation: med-reflet 3.6s infinite; }
+@keyframes med-reflet { 0%, 60% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
+/* Repas : la photo du repas analysé, en tête de sa carte. */
+.repas-photo { height: 140px; margin: -16px -16px 12px; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: center/cover no-repeat; position: relative; }
+.repas-photo::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, transparent 50%, var(--verre-fort)); }
+.meal-card.replie .repas-photo { height: 72px; }
+/* Progrès : la phrase de la période devient une carte pleine, à la couleur de l'onglet. */
+html.design2 body .pg-heros { background: linear-gradient(160deg, #2f7dff, #0b1e55) !important; color: #fff; --text: #fff; --text-muted: rgba(255,255,255,.78); --primaire: #fff; box-shadow: 0 18px 40px -18px rgba(47,125,255,.6); }
+html.design2 body .pg-heros :is(h3, b) { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .frise-etape.fait .frise-rond, .reg-grille i, html.design2 body .badge .med::after { animation: none !important; } }

@@ -6155,7 +6155,7 @@ test("app iPhone : une fois la page défilée, rien ne se pose en haut (plus de 
       accords: ['accord-conditions', 'accord-sante', 'compte-accord-conditions', 'compte-accord-sante'].map(largeur),
       selection: [getComputedStyle(document.body).userSelect, getComputedStyle(document.getElementById('compte-email-input')).userSelect] };
   });
-  assert.deepEqual(r.interrupteurs, ['ajustement-balance', 'partage-masquer-charges', 'profil-partage', 'profil-partage-direct', 'rappel-avant', 'rappel-defi', 'rappel-eau', 'rappel-pesee', 'rappel-proteines',
+  assert.deepEqual(r.interrupteurs, ['ajustement-balance', 'design2-interrupteur', 'partage-masquer-charges', 'profil-partage', 'profil-partage-direct', 'rappel-avant', 'rappel-defi', 'rappel-eau', 'rappel-pesee', 'rappel-proteines',
     'rappel-seance', 'rappel-serie', 'reglage-demander-rir', 'vitrine-ajustement'].map(id => id + ':switch:51px').sort());
   // Les cases d'accord (conditions, données de santé) restent des cases.
   assert.deepEqual(r.accords, ['22px', '22px', '22px', '22px']);
@@ -9215,6 +9215,40 @@ test("app iPhone : le message du coach du jour est rédigé par l'IA de l'iPhone
   assert.ok(r.echec && !/coach-pense/.test(r.echec) && !/gourde/.test(r.echec), "l'IA échoue : le message calculé");
   assert.equal(r.appelsEncore, r.appelsApresEchec, 'pas de nouvel essai à chaque redessin');
   assert.equal(r.sansCoach, r.appelsEncore, 'coach désactivé : aucun appel');
+}));
+
+test("nouveau design (bêta) : désactivé par défaut (rien ne change) ; activé dans les réglages, la frise des repas, la régularité du profil, la photo du repas analysé et la couleur de l'onglet ; gardé sur l'appareil", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const auj = todayStr();
+    getDay(auj).meals.lunch = [{ name: 'Saumon fumé', grams: 100, kcal: 180, p: 22, c: 0, f: 10 }];
+    getDay(shiftDate(auj, -1)).meals.lunch = [{ name: 'Riz', grams: 200, kcal: 260, p: 5, c: 56, f: 1 }];
+    saveData(auj); saveData(shiftDate(auj, -1));
+    allerA('repas'); renderApp(); await attendre(100);
+    const avant = { classe: document.documentElement.classList.contains('design2'), frise: !!document.querySelector('.frise-journee') };
+    document.getElementById('design2-interrupteur').checked = true;
+    document.getElementById('design2-interrupteur').dispatchEvent(new Event('change'));
+    await attendre(100);
+    const frise = document.querySelector('.frise-journee');
+    const etapes = [...frise.querySelectorAll('.frise-etape')].map(e => e.classList.contains('fait'));
+    // La photo du repas analysé, gardée sur l'appareil, en tête de sa carte.
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 30, 30);
+    const fichier = new File([await new Promise(ok => c.toBlob(ok, 'image/jpeg'))], 'r.jpg', { type: 'image/jpeg' });
+    await garderPhotoRepas(auj, 'lunch', fichier);
+    const photo = !!document.querySelector('.meal-card[data-repas=lunch] .repas-photo');
+    allerA('reglages'); await attendre(150);
+    const reg = document.querySelector('.regularite');
+    const accent = getComputedStyle(document.body).getPropertyValue('--acc').trim();
+    return { avant, etapes, photo, cases: reg ? reg.querySelectorAll('.reg-grille i:not(.vide)').length : 0, suivis: reg ? reg.querySelector('.frise-tete span').textContent : '',
+      garde: localStorage.getItem('anqa_design2'), accent };
+  });
+  assert.deepEqual(r.avant, { classe: false, frise: false }, 'désactivé par défaut : rien ne change');
+  assert.deepEqual(r.etapes, [false, true, false, false], 'la frise : seul le déjeuner est noté');
+  assert.equal(r.photo, true);
+  assert.ok(r.cases > 100, 'la régularité sur 20 semaines');
+  assert.equal(r.suivis, '2 jours suivis en 20 semaines');
+  assert.equal(r.garde, '1');
+  assert.ok(/^#7148e0|^#a78bfa/i.test(r.accent), `la couleur du Profil (${r.accent})`);
 }));
 
 test("app iPhone : le journal de l'IA locale s'affiche dans Profil, ouvert quand le dernier essai a été interrompu", () => avecAppli({ natif: true }, async ({ page }) => {
