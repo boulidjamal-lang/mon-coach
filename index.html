@@ -10468,9 +10468,12 @@ function totalAnnonceIA(texte) {
 function consigneChoixIA(items, desc) {
   const lignes = items.map((it, i) => `Aliment ${i + 1} : ${it.name} (${Math.round(it.grams)} g)\n`
     + it.propositions.map((e, k) => `  ${k + 1}) ${String(e.name).slice(0, 70)} · ${e.kcal100} kcal, ${e.p100} g prot., ${e.c100} g gluc., ${e.f100} g lip. pour 100 g`).join('\n'));
-  return "Pour chaque aliment reconnu dans un repas, choisis l'entrée de la base qui lui correspond le mieux : "
-    + "le même aliment, dans le même état (cuit ou cru, comme il a été mangé), le même morceau, la même marque si elle est connue. "
-    + "Une entrée crue ne convient pas à un aliment cuit (et inversement) si une meilleure existe. Réponds 0 si aucune ne convient vraiment."
+  return "Pour chaque aliment reconnu dans un repas, choisis l'entrée de la base qui est EXACTEMENT le même aliment : "
+    + "dans le même état (cuit ou cru, comme il a été mangé), le même morceau, la même marque si elle est connue. Règles : "
+    + "un seul mot en commun ne suffit pas (« Powerade bleu » n'est pas « Cordon bleu », « pain » n'est pas « pain au chocolat ») ; "
+    + "une préparation ou un plat (salade de lentilles, soupe, mouliné, plat cuisiné) ne convient pas à un ingrédient simple (« salade » est de la salade verte) ; "
+    + "une boisson ne correspond qu'à une boisson ; une entrée crue ne convient pas à un aliment cuit (et inversement) si une meilleure existe. "
+    + "En cas de doute, réponds 0 : l'aliment sera créé avec son estimation, ce qui vaut mieux qu'une mauvaise entrée."
     + (desc ? ` L'utilisateur a décrit son repas ainsi : « ${desc} ».` : '') + '\n\n' + lignes.join('\n\n');
 }
 function appliquerEntreeIA(it, e) {
@@ -10686,7 +10689,7 @@ async function analyserRepasGemini() {
       const connus = file ? [] : nomsConnusIA(60);
       let prompt = (file && desc ? "L'utilisateur precise : \"" + desc.replace(/"/g, "'") + "\". Tiens compte de ce descriptif en priorite : chaque aliment qu'il nomme doit figurer dans ta liste. Une tartine, un sandwich ou un burger se décompose (pain + chaque garniture). Analyse cette photo de repas. "
         : file ? 'Analyse cette photo de repas. '
-        : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". Estime les aliments et leurs quantités probables. ")
+        : "Aucune photo n'est fournie. Voici la description de ce qu'a mangé l'utilisateur : \"" + desc.replace(/"/g, "'") + "\". Liste chaque aliment et chaque boisson qu'il cite, sans en oublier ni en ajouter : un plat assemblé se décompose (sandwich, burger, wrap : le pain, puis chaque garniture et chaque sauce). Estime les quantités probables. ")
         + PROMPT_JSON_IA_LOCALE
         + (connus.length ? " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.' : '');
       const image = file ? await photoPourIA(file) : null;
@@ -10734,7 +10737,7 @@ async function analyserRepasGemini() {
         prompt = "Analyse cette photo de repas. " + PROMPT_JSON_ALIMENTS;
       } else {
         // Pas de photo : l'IA n'a que la description pour estimer les aliments.
-        prompt = "Aucune photo n'est fournie. Voici uniquement la description par l'utilisateur de ce qu'il/elle a mangé : \"" + desc.replace(/"/g, "'") + "\". A partir de cette seule description, estime les aliments et leurs quantités probables. " + PROMPT_JSON_ALIMENTS;
+        prompt = "Aucune photo n'est fournie. Voici uniquement la description par l'utilisateur de ce qu'il/elle a mangé : \"" + desc.replace(/"/g, "'") + "\". Liste chaque aliment et chaque boisson qu'il cite, sans en oublier ni en ajouter : un plat assemblé se décompose (sandwich, burger, wrap : le pain, puis chaque garniture et chaque sauce). A partir de cette seule description, estime leurs quantités probables. " + PROMPT_JSON_ALIMENTS;
       }
       const connus = nomsConnusIA(80);
       if (connus.length) prompt += " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.';
