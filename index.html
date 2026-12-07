@@ -5682,9 +5682,20 @@ function majCoach(day, totals, t) {
    sans IA, ou si elle échoue, le message calculé reste. */
 const COACH_IA_LS = 'anqa_coach_ia';
 var coachIAEnCours = '';
+/* Garde-fou : sur iOS 27.2, une erreur d'Apple Intelligence ferme l'app sans
+   qu'on puisse l'intercepter. Une demande du coach est notée avant de partir ;
+   si l'app est rouverte sans qu'elle soit finie (elle a planté), le coach par
+   l'IA s'arrête : le message calculé reste. Il repart quand on réactive
+   « Coach du jour et bilans » dans les réglages de l'IA. Gemma n'est pas
+   chargé pour le coach (3,6 Go à l'ouverture de l'app) : seulement Apple
+   Intelligence. */
+const COACH_IA_ENCOURS_LS = 'anqa_coach_ia_encours', COACH_IA_PLANTE_LS = 'anqa_coach_ia_plante';
+try { if (localStorage.getItem(COACH_IA_ENCOURS_LS)) { localStorage.setItem(COACH_IA_PLANTE_LS, '1'); localStorage.removeItem(COACH_IA_ENCOURS_LS); } } catch (e) {}
 function moteurCoachIA() {
+  let plante = false;
+  try { plante = localStorage.getItem(COACH_IA_PLANTE_LS) === '1'; } catch (e) {}
   const m = typeof moteurIAActif === 'function' ? moteurIAActif() : 'gemini';
-  return (m === 'apple' || m === 'locale') && reglagesIA().coach ? m : null;
+  return m === 'apple' && reglagesIA().coach && !plante ? m : null;
 }
 function texteBrutCoach(html) { const d = document.createElement('div'); d.innerHTML = html; return d.textContent.replace(/\s+/g, ' ').trim(); }
 function cleCoachIA(constats, moteur) {
@@ -5720,10 +5731,11 @@ async function demanderCoachIA(constats, moteur, cle) {
   let texte = '';
   try {
     const consigne = consigneCoachIA(constats);
-    const r = moteur === 'locale' ? await iaLocaleTexte(consigne, '', 160)
-      : await avecDelaiIA(NATIF.IAApple.analyser({ prompt: consigne }).then(x => x && x.texte), 15000);
+    try { localStorage.setItem(COACH_IA_ENCOURS_LS, cle); } catch (e) {}
+    const r = await avecDelaiIA(NATIF.IAApple.analyser({ prompt: consigne }).then(x => x && x.texte), 15000);
     texte = texteCoachIA(r);
   } catch (e) {}
+  try { localStorage.removeItem(COACH_IA_ENCOURS_LS); } catch (e) {}
   if (coachIAEnCours !== cle) return;
   coachIAEnCours = '';
   try { localStorage.setItem(COACH_IA_LS, JSON.stringify(texte ? { cle, texte } : { cle, echec: true })); } catch (e) {}
@@ -10323,6 +10335,7 @@ function reglagesIA() {
   return { moteur: ['gemini', 'locale'].includes(r.moteur) ? r.moteur : 'apple', web: r.web !== false, coach: r.coach !== false };
 }
 function changerReglageIA(cle, valeur) {
+  if (cle === 'coach' && valeur) { try { localStorage.removeItem('anqa_coach_ia_plante'); } catch (e) {} }
   const r = Object.assign(reglagesIA(), { [cle]: valeur });
   try { localStorage.setItem(IA_REGLAGES_LS, JSON.stringify(r)); } catch (e) {}
   dessinerReglagesIA();

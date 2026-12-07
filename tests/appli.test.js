@@ -9201,6 +9201,12 @@ test("app iPhone : le message du coach du jour est rédigé par l'IA de l'iPhone
     res.echec = texte(); res.appelsApresEchec = consignes.length;
     renderApp(); await attendre(200);
     res.appelsEncore = consignes.length;
+    // L'app a planté pendant une demande (marque restée) : au lancement suivant, plus de coach par l'IA.
+    localStorage.setItem('anqa_coach_ia_plante', '1'); try { localStorage.removeItem('anqa_coach_ia'); } catch (e) {}
+    renderApp(); await attendre(200);
+    res.apresPlantage = consignes.length;
+    changerReglageIA('coach', true);
+    res.relance = localStorage.getItem('anqa_coach_ia_plante');
     // Coach désactivé dans les réglages : jamais d'appel.
     try { localStorage.removeItem('anqa_coach_ia'); } catch (e) {}
     changerReglageIA('coach', false); renderApp(); await attendre(200);
@@ -9214,6 +9220,8 @@ test("app iPhone : le message du coach du jour est rédigé par l'IA de l'iPhone
   assert.equal(r.garde, r.ia, 'redessinée, la carte garde le message');
   assert.ok(r.echec && !/coach-pense/.test(r.echec) && !/gourde/.test(r.echec), "l'IA échoue : le message calculé");
   assert.equal(r.appelsEncore, r.appelsApresEchec, 'pas de nouvel essai à chaque redessin');
+  assert.equal(r.apresPlantage, r.appelsEncore, "après un plantage pendant une demande : plus d'appel");
+  assert.equal(r.relance, null, 'réactiver le coach dans les réglages le relance');
   assert.equal(r.sansCoach, r.appelsEncore, 'coach désactivé : aucun appel');
 }));
 
