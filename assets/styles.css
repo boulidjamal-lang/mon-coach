@@ -568,10 +568,10 @@ body.sur-stats .date-nav, body.sur-reglages .date-nav, body.sur-admin .date-nav 
 :where(.app-bar h2[onclick], #moi-entete, .macro-item, #ecran-repas .eau-boutons .btn-icone, .repas-ajouter, .food-info, .btn-delete, .segment > button,
   #pg-periode-btn, .titre-depliant, .pg-lien, .force-carte-titre, .btn-engrenage, .pf-modif, #reglages-puce-sync, .pilule,
   .semaine-tete button, .pro-actualiser, .fh-chip, .fh-agrandir, .fiche-exo-note-source .lien-texte, .hd-exo-courbe, .ajout-modifier,
-  .ajout-section button, .recette-tri button, button.session-exo-nom, button.exo-en-programme-nom) { position: relative; }
+  .ajout-section button, .recette-tri button, button.session-exo-nom, button.exo-en-programme-nom, .food-initiale--icone) { position: relative; }
 :where(.app-bar h2[onclick], #moi-entete, .macro-item, #ecran-repas .eau-boutons .btn-icone, .repas-ajouter, .food-info, .btn-delete, .segment > button, #pg-periode-btn, .titre-depliant, .pg-lien, .force-carte-titre, .btn-engrenage, .pf-modif, #reglages-puce-sync, .pilule, .pc-options,
   .semaine-tete button, .pro-actualiser, .fh-chip, .fh-agrandir, .fiche-exo-note-source .lien-texte, .hd-exo-courbe, .ajout-modifier,
-  .ajout-section button, .recette-tri button, button.session-exo-nom, button.exo-en-programme-nom)::after {
+  .ajout-section button, .recette-tri button, button.session-exo-nom, button.exo-en-programme-nom, .food-initiale--icone)::after {
   content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 /* « Aujourd'hui » de la semaine est serré entre la barre du haut et les
    jours : sa zone descend sur le haut des jours plutôt que d'être centrée. */
@@ -4955,34 +4955,37 @@ html:root body .annonce-ic .icone-ui { width: 19px; height: 19px; color: current
 /* App iPhone : même design que le site. Seuls restent le clavier
    (les fenêtres ne bougent pas quand il s'ouvre) et la barre d'onglets native. */
 .titre-compact { display: none; }
-/* Clavier ouvert : la fenêtre ne change ni de taille ni de place (la faire
-   rétrécir ou remonter dérangeait tout : en-tête qui part, fenêtre qui saute).
-   Le clavier passe par-dessus son bas ; une cale de sa hauteur au bout du
-   contenu permet d'amener n'importe quel champ juste au-dessus de lui, et le
-   bouton collé en bas (« Enregistrer ») se pose sur le clavier. Une fenêtre
-   courte, elle, grandit vers le haut de la hauteur du clavier, en douceur. */
-/* Les fenêtres se posent en haut de l'écran, au-dessus de l'endroit où le
-   clavier arrivera : quand il sort, rien ne bouge (centrées, elles
-   remontaient de la moitié de sa hauteur). */
+/* Clavier (voir « CLAVIER DE L'IPHONE » dans la page) : la fenêtre ne change
+   ni de taille ni de place. Sa hauteur est figée au toucher d'un champ et
+   une cale (--cale : ce que le clavier recouvre d'elle), au bout de son
+   contenu, permet d'amener n'importe quel champ juste au-dessus du clavier ;
+   le bouton collé en bas (« Enregistrer ») se pose sur lui. */
+/* Les fenêtres qui ont un champ à taper se posent en haut de l'écran,
+   au-dessus de l'endroit où le clavier arrivera : la plupart de leurs champs
+   n'ont alors jamais à bouger. Les autres (lecture, choix) sont centrées
+   tant qu'elles tiennent à l'écran ; trop hautes, elles partent du haut
+   elles aussi (marges automatiques : jamais de débordement sous l'encoche). */
 html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) { align-items: flex-start; }
-html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 18px); }
+html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 18px); margin-block: auto; }
+html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue):has(.modal-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="date"]):not([type="time"]):not([type="color"]), textarea)) .modal-content { margin-block: 0; }
 html.app-ios body .feuille-contenu { max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 18px)); }
-html.app-ios body :is(.modal:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille-contenu)::after {
-  content: ''; display: block; flex: none; height: 0; pointer-events: none; transition: height .32s cubic-bezier(.32,.72,0,1); }
-html.app-ios.clavier-attendu body :is(.modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille.show .feuille-contenu)::after { height: var(--clavier-prevu, 336px); transition: none; }
-html.app-ios.clavier-ouvert body :is(.modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content, .feuille.show .feuille-contenu)::after { height: var(--clavier, 0px); }
-html.app-ios body .modal-content .fen-enregistrer { transition: bottom .32s cubic-bezier(.32,.72,0,1); }
-html.app-ios.clavier-attendu body .modal-content .fen-enregistrer { bottom: calc(8px + var(--clavier-prevu, 336px)); transition: none; }
-html.app-ios.clavier-ouvert body .modal-content .fen-enregistrer { bottom: calc(8px + var(--clavier, 0px)); }
-/* Fenêtres posées en haut (voir plus haut) : pas de cale, elles ne grandissent
-   pas. Le clavier sorti, elles s'arrêtent juste au-dessus de lui ; une fenêtre
-   courte ne change pas, une longue défile pour montrer le champ touché. */
-html.app-ios body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content::after { height: 0 !important; }
-html.app-ios.clavier-attendu body .modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content {
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 28px - var(--clavier-prevu, 336px)); }
-html.app-ios.clavier-ouvert body .modal.show:not(#manual-modal):not(#modal-dialogue) .modal-content {
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 28px - var(--clavier, 0px)); }
-html.app-ios:is(.clavier-attendu, .clavier-ouvert) body .modal:not(#manual-modal):not(#modal-dialogue) .modal-content .fen-enregistrer { bottom: 8px; }
+html.app-ios body :is(.modal:not(#modal-dialogue) .modal-content, .feuille-contenu)::after { content: ''; display: block; flex: none; height: 0; pointer-events: none; }
+/* Appliquées d'un coup, même en mouvement réduit (où toute transition dure
+   0,01 ms : la mise en page lue aussitôt serait encore l'ancienne, et le
+   champ touché n'était replacé qu'une fois le clavier sorti). */
+html.app-ios body :is(.modal:not(#modal-dialogue) .modal-content, .feuille-contenu).avec-cale { transition: none !important; }
+html.app-ios body :is(.modal:not(#modal-dialogue) .modal-content, .feuille-contenu).avec-cale::after { height: var(--cale, 0px); transition: none !important; }
+html.app-ios body .modal-content .fen-enregistrer { transition: bottom .28s cubic-bezier(.32,.72,0,1); }
+html.app-ios body .modal-content.avec-cale .fen-enregistrer { bottom: calc(8px + var(--cale, 0px)); }
+/* Feuille d'ajout, clavier sorti : toute la place va aux résultats (le pied « Terminé » revient avec la feuille entière). */
+html.app-ios:is(.clavier-attendu, .clavier-ouvert) body .feuille-ajout .feuille-contenu.avec-cale .ajout-pied { display: none; }
+/* Feuille trop courte pour montrer son champ au-dessus du clavier : levée de ce qui manque. */
+html.app-ios body .feuille { padding-bottom: var(--leve, 0px); }
+/* La saisie rapide (poids, pas, eau) est faite pour taper : dans l'app, elle
+   se présente en haut comme une fenêtre, déjà au-dessus du clavier. */
+html.app-ios body #feuille-saisie-rapide { align-items: flex-start; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 0; }
+html.app-ios body #feuille-saisie-rapide .feuille-contenu { border-radius: 26px; padding: 18px 16px 16px; animation: modalIn 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+html.app-ios body #feuille-saisie-rapide .feuille-poignee { display: none; }
 /* iOS 26 et plus : la vraie barre d'iOS remplace celle de la page (voir
    initOngletsNatifs) ; l'espace du bas et ce qui flotte au-dessus se
    règlent sur elle (sa hauteur est dans la zone sûre du bas). */
@@ -5226,9 +5229,12 @@ html.design2 body .onglet.actif { color: var(--acc) !important; }
 html.design2 body .food-initiale--icone { width: 40px; height: 40px; border-radius: 13px; font-size: 1.35rem; background: color-mix(in srgb, var(--teinte, var(--text-muted)) 16%, transparent); }
 /* Profil : la régularité. */
 .regularite { background: var(--verre-fort); border-radius: 24px; padding: 14px 14px 12px; margin: 12px 0; }
-.reg-grille { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
-.reg-grille i { aspect-ratio: 1; border-radius: 3px; background: var(--piste); animation: reg-pop .3s both; }
-.reg-grille i.vide { visibility: hidden; }
+/* 20 semaines en colonnes, 7 jours en lignes. Colonnes explicites et bornées (minmax(0, 1fr)) : en colonnes
+   automatiques, chaque case prenait la largeur de son contenu carré, la grille débordait de la carte et seules les
+   plus vieilles semaines (vides) restaient visibles. */
+.reg-grille { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: 3px; align-items: start; }
+.reg-grille i { aspect-ratio: 1; min-width: 0; border-radius: 3px; background: var(--piste); animation: reg-pop .3s both; }
+.reg-grille i.vide { visibility: hidden; padding: 0; }   /* « .vide » (message d'état) porte une marge intérieure : elle grossissait ces cases */
 .reg-grille i.n1, .reg-legende i.n1 { background: color-mix(in srgb, var(--acc) 30%, var(--piste)); }
 .reg-grille i.n2, .reg-legende i.n2 { background: color-mix(in srgb, var(--acc) 62%, var(--piste)); }
 .reg-grille i.n3, .reg-legende i.n3 { background: var(--acc); }
@@ -5251,3 +5257,25 @@ html.design2 body .badge:not(.verrou) .med::after { content: ''; position: absol
 html.design2 body .pg-heros { background: linear-gradient(160deg, #2f7dff, #0b1e55) !important; color: #fff; --text: #fff; --text-muted: rgba(255,255,255,.78); --primaire: #fff; box-shadow: 0 18px 40px -18px rgba(47,125,255,.6); }
 html.design2 body .pg-heros :is(h3, b) { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .frise-etape.fait .frise-rond, .reg-grille i, html.design2 body .badge .med::after { animation: none !important; } }
+
+/* Plancher de 16 px sur les champs à taper : en dessous, l'iPhone zoome la
+   page au toucher du champ (elle restait agrandie et décalée). Les champs
+   rendus par le code (séries, tempo, zones de volume, incréments) y
+   échappaient. */
+html:root body :is(.serie-table input, .tempo-ligne input, .zones-reglage-ligne input, .increment-ligne input) { font-size: max(16px, 1rem); }
+
+/* Bouton en attente d'une réponse du serveur (voir « BOUTONS QUI ATTENDENT LE
+   SERVEUR ») : estompé, battant doucement, insensible au toucher. */
+html:root body .occupe { pointer-events: none; cursor: progress; animation: occupe-pouls 1.05s ease-in-out infinite; }
+@keyframes occupe-pouls { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { html:root body .occupe { animation: none !important; opacity: .55; } }
+
+/* Retour au toucher (téléphone) : tout ce qui se touche réagit sous le doigt.
+   La surbrillance du système est coupée, et beaucoup de boutons ne montraient
+   rien avant la fin de leur action : on ne savait pas si le toucher était
+   pris. Seul l'élément le plus proche du doigt réagit (pas la carte entière
+   quand on touche un bouton posé dessus). :where() = aucune spécificité : les
+   retours déjà dessinés (échelle des boutons, bulles) gardent la main. */
+@media (hover: none) {
+  :where(button, [role="button"], summary, a.btn, .carte-action, [onclick]):where(:not(:disabled):not(.occupe)):where(:active:not(:has(:is(button, [role="button"], summary, a.btn, .carte-action, [onclick]):active))) { opacity: .68; }
+}

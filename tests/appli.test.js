@@ -8646,7 +8646,6 @@ test("fiche d'un gymbro : qui mène cette semaine, régularité sur 8 semaines, 
 
 test("app iPhone : une fenêtre ouverte gèle la page derrière (le clavier ne la fait plus défiler) et le défilement natif est coupé puis rendu", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
-    const appels = [];
     window.AppNatif = undefined;
     const attendre = ms => new Promise(ok => setTimeout(ok, ms));
     document.documentElement.classList.add('app-ios');
@@ -8654,9 +8653,9 @@ test("app iPhone : une fenêtre ouverte gèle la page derrière (le clavier ne l
     document.body.style.minHeight = '4000px';
     window.scrollTo(0, 300); await attendre(50);
     ouvrirModal('modal-cardio', true); await attendre(50);
-    // L'iPhone fait défiler la page pour montrer le champ touché :
-    window.scrollTo(0, 700); await attendre(80);
-    const pendant = { vue: window.scrollY, page: Math.round(document.body.getBoundingClientRect().top) };
+    // L'iPhone fait défiler la vue pour montrer le champ touché (la vue elle-même, pas une demande de l'appli) :
+    defilerVrai(0, 700); await attendre(80);
+    const pendant = { vue: window.scrollY, page: Math.round(document.body.getBoundingClientRect().top), lue: defilementPage() };
     fermerModal('modal-cardio'); await attendre(50);
     const rendu = window.scrollY;
     window.scrollTo(0, 900); await attendre(80);
@@ -8664,12 +8663,57 @@ test("app iPhone : une fenêtre ouverte gèle la page derrière (le clavier ne l
   });
   // La page est figée à sa place (vue en haut, page décalée de ses 300 px) : iOS n'a plus de défilement
   // à prendre en compte, le curseur d'un champ de fenêtre est dessiné à sa place.
-  assert.deepEqual(r.pendant, { vue: 0, page: -300 }, 'la page reste où elle était tant que la fenêtre est ouverte');
+  assert.deepEqual(r.pendant, { vue: 0, page: -300, lue: 300 }, 'la page reste où elle était tant que la fenêtre est ouverte');
   assert.equal(r.rendu, 300, 'fenêtre fermée, la page retrouve son défilement');
   assert.equal(r.apres, 900, 'puis défile de nouveau');
 }));
 
-test("app iPhone : la fenêtre cardio est posée en haut et ne bouge pas quand le clavier sort ; elle s'arrête au-dessus de lui, et le champ « Durée » vient juste au-dessus de lui et du bouton Enregistrer", () => avecAppli({ animations: true }, async ({ page }) => {
+test("app iPhone : page figée sous une fenêtre — changer d'onglet en la fermant ouvre le nouvel écran en haut, un élément amené en vue juste après la fermeture vient bien, le bandeau du haut ne se déplie pas derrière la fenêtre, et l'app reçoit « tenir la vue en haut »", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const res = {};
+    document.body.style.minHeight = '4000px';
+    allerA('repas'); await attendre(50);
+    // 1. Fermer puis changer d'onglet (rejoindre une séance, lancer un programme depuis une fenêtre).
+    window.scrollTo(0, 600); await attendre(80);
+    const replieAvant = document.querySelector('.app-bar').classList.contains('app-bar--compact');
+    ouvrirModal('sync-info-modal'); await attendre(120);
+    res.figee = { position: document.body.style.position, vue: window.scrollY, lue: defilementPage() > 500 };
+    res.bandeauStable = document.querySelector('.app-bar').classList.contains('app-bar--compact') === replieAvant && replieAvant === true;
+    res.gel = window.__appelsNatifs.filter(a => a[0] === 'Onglets' && a[1] === 'gelerDefilement').map(a => a[2]).pop();
+    fermerModal('sync-info-modal'); allerA('seance'); await attendre(150);
+    res.fermePuisOnglet = { ecran: ecranActif, y: window.scrollY, position: document.body.style.position };
+    // 2. Changer d'onglet puis fermer.
+    allerA('repas'); await attendre(50); window.scrollTo(0, 600); await attendre(80);
+    ouvrirModal('sync-info-modal'); await attendre(120);
+    allerA('seance'); fermerModal('sync-info-modal'); await attendre(150);
+    res.ongletPuisFerme = { ecran: ecranActif, y: window.scrollY };
+    // 3. Fermer puis amener un élément de la page en vue (le repas où l'on vient d'ajouter).
+    allerA('repas'); await attendre(50); window.scrollTo(0, 0); await attendre(80);
+    ouvrirModal('sync-info-modal'); await attendre(120);
+    fermerModal('sync-info-modal');
+    const cible = document.createElement('div'); cible.style.cssText = 'height:40px'; document.querySelector('#ecran-repas').appendChild(cible);
+    cible.scrollIntoView({ block: 'start' }); await attendre(200);
+    res.amene = { haut: Math.round(cible.getBoundingClientRect().top) || 0, y: window.scrollY > 100 };
+    // 4. Ouvrir et fermer sans rien demander : la page ne dérive pas d'un pixel.
+    window.scrollTo(0, 600); await attendre(80);
+    const y0 = window.scrollY;
+    for (let i = 0; i < 3; i++) { ouvrirModal('sync-info-modal'); await attendre(90); fermerModal('sync-info-modal'); await attendre(90); }
+    res.derive = window.scrollY - y0;
+    res.degel = window.__appelsNatifs.filter(a => a[0] === 'Onglets' && a[1] === 'gelerDefilement').map(a => a[2]).pop();
+    return res;
+  });
+  assert.deepEqual(r.figee, { position: 'fixed', vue: 0, lue: true });
+  assert.equal(r.bandeauStable, true, 'le bandeau replié ne se déplie pas derrière la fenêtre');
+  assert.deepEqual(r.gel, { actif: true, haut: true }, "l'app tient la vue en haut (elle ne lit plus la position, pas encore à jour quand le message lui arrive)");
+  assert.deepEqual(r.fermePuisOnglet, { ecran: 'seance', y: 0, position: '' });
+  assert.deepEqual(r.ongletPuisFerme, { ecran: 'seance', y: 0 });
+  assert.deepEqual(r.amene, { haut: 0, y: true }, "l'élément demandé est amené en haut de l'écran");
+  assert.equal(r.derive, 0);
+  assert.deepEqual(r.degel, { actif: false });
+}));
+
+test("app iPhone : la fenêtre cardio est posée en haut et ne change ni de place ni de taille quand le clavier sort ; le champ « Durée » vient juste au-dessus de lui et du bouton Enregistrer, qui se pose sur le clavier", () => avecAppli({ animations: true }, async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   const r = await page.evaluate(async () => {
     const attendre = ms => new Promise(ok => setTimeout(ok, ms));
@@ -8686,12 +8730,264 @@ test("app iPhone : la fenêtre cardio est posée en haut et ne bouge pas quand l
     const a = champ.getBoundingClientRect(), bouton = document.querySelector('#modal-cardio .fen-enregistrer').getBoundingClientRect();
     const apres = fen.getBoundingClientRect();
     hauteurClavier(0);
-    return { bas: a.bottom, haut: a.top, bouton: bouton.top, clavier: innerHeight - 336, bouge: Math.abs(apres.top - avant.top), basFenetre: apres.bottom };
+    await attendre(50);
+    const fin = fen.getBoundingClientRect();
+    return { bas: a.bottom, haut: a.top, bouton: bouton.top, basBouton: bouton.bottom, clavier: innerHeight - 336, bouge: Math.abs(apres.top - avant.top), taille: Math.abs(apres.height - avant.height),
+      remise: Math.abs(fin.height - avant.height) < 1 && !fen.classList.contains('avec-cale') && !fen.style.height };
   });
   assert.ok(r.bas <= r.bouton, `le champ (bas ${Math.round(r.bas)}) passe au-dessus du bouton (${Math.round(r.bouton)})`);
   assert.ok(r.bas <= r.clavier && r.haut >= 0, `le champ est au-dessus du clavier (${Math.round(r.haut)}–${Math.round(r.bas)}, clavier à ${r.clavier})`);
-  assert.ok(r.bouge < 2, `la fenêtre ne bouge pas (déplacement ${Math.round(r.bouge)})`);
-  assert.ok(r.basFenetre <= r.clavier + 1, `la fenêtre s'arrête au-dessus du clavier (bas ${Math.round(r.basFenetre)}, clavier à ${r.clavier})`);
+  assert.ok(r.bouge < 2 && r.taille < 2, `la fenêtre ne bouge pas (déplacement ${Math.round(r.bouge)}) et garde sa taille (écart ${Math.round(r.taille)})`);
+  assert.ok(r.basBouton <= r.clavier && r.basBouton >= r.clavier - 12, `« Enregistrer » se pose juste au-dessus du clavier (bas ${Math.round(r.basBouton)}, clavier à ${r.clavier})`);
+  assert.equal(r.remise, true, 'clavier refermé, la fenêtre retrouve sa forme (ni cale, ni hauteur figée)');
+}));
+
+test("app iPhone : une seule règle de clavier — le champ touché est placé dès le toucher (avant que le clavier sorte, même en mouvement réduit), rien ne bouge quand le clavier sort, la fenêtre ne change ni de place ni de taille, tout est remis ensuite ; un doigt qui glisse sur un champ (défilement) ne prépare rien", async () => {
+  for (const animations of [true, false]) {
+    await avecAppli({ natif: true, animations }, async ({ page }) => {
+      await page.setViewportSize({ width: 393, height: 852 });
+      await page.evaluate(() => { allerA('reglages'); ouvrirMesuresModal(); });
+      await page.waitForTimeout(600);
+      const mesure = () => page.evaluate(() => {
+        const el = document.getElementById('mes-bras-cm'), b = el.closest('.modal-content');
+        const r = el.getBoundingClientRect(), rb = b.getBoundingClientRect(), e = b.querySelector('.fen-enregistrer').getBoundingClientRect();
+        return { haut: Math.round(r.top), bas: Math.round(r.bottom), fen: [Math.round(rb.top), Math.round(rb.bottom)], bouton: Math.round(e.bottom), actif: document.activeElement === el, cale: b.classList.contains('avec-cale') };
+      });
+      const avant = await mesure();
+      assert.ok(avant.bas > 852 - 336, 'au départ, le champ est là où le clavier arrivera');
+      const p = await page.evaluate(() => { const r = document.getElementById('mes-bras-cm').getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 }; });
+      // Un doigt posé sur le champ puis glissé (geste de défilement) : rien n'est préparé, rien ne saute.
+      await page.evaluate(({ x, y }) => {
+        const el = document.elementFromPoint(x, y), o = { bubbles: true, cancelable: true, pointerType: 'touch', clientX: x, clientY: y };
+        el.dispatchEvent(new PointerEvent('pointerdown', o));
+        el.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, o, { clientY: y - 60 })));
+      }, p);
+      const glisse = await mesure();
+      assert.deepEqual([glisse.cale, glisse.haut], [false, avant.haut], 'un glissé sur un champ ne prépare pas la fenêtre');
+      await page.mouse.move(p.x, p.y); await page.mouse.down();
+      const pose = await mesure();
+      assert.equal(pose.cale, true, 'la fenêtre est préparée au toucher');
+      assert.ok(pose.bas <= 852 - 336 && pose.haut >= 59, `le champ est déjà au-dessus du clavier à venir (${pose.haut}–${pose.bas}, mouvement ${animations ? 'normal' : 'réduit'})`);
+      assert.deepEqual(pose.fen, avant.fen, 'la fenêtre ne change ni de place ni de taille');
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+      const focus = await mesure();
+      assert.equal(focus.actif, true);
+      await page.evaluate(() => { const e = new Event('keyboardWillShow'); e.keyboardHeight = 291; window.dispatchEvent(e); });
+      await page.waitForTimeout(350);
+      await page.evaluate(() => window.dispatchEvent(new Event('keyboardDidShow')));
+      await page.waitForTimeout(550);
+      const sorti = await mesure();
+      assert.deepEqual([sorti.haut, sorti.bas, sorti.fen], [pose.haut, pose.bas, avant.fen], 'rien ne bouge quand le clavier sort');
+      assert.ok(sorti.bouton <= 852 - 336 && sorti.bas < sorti.bouton, '« Enregistrer » est posé au-dessus du clavier, le champ au-dessus de lui');
+      // D'un champ à l'autre, clavier ouvert : un champ de texte (clavier plus haut) ne fait rien descendre.
+      await page.evaluate(() => { document.activeElement.blur(); window.dispatchEvent(new Event('keyboardWillHide')); });
+      await page.waitForTimeout(700);
+      const fin = await page.evaluate(() => { const b = document.querySelector('#mesures-modal .modal-content'), rb = b.getBoundingClientRect(); return { fen: [Math.round(rb.top), Math.round(rb.bottom)], cale: b.classList.contains('avec-cale'), h: b.style.height, attendu: document.documentElement.classList.contains('clavier-attendu') }; });
+      assert.deepEqual(fin, { fen: avant.fen, cale: false, h: '', attendu: false }, 'clavier refermé : la fenêtre retrouve sa forme');
+    });
+  }
+});
+
+test("app iPhone : les fenêtres qui ont un champ à taper sont posées en haut, les autres centrées quand elles tiennent ; la saisie rapide (poids, pas, eau) se présente en haut, déjà au-dessus du clavier", () => avecAppli({ natif: true }, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const boite = id => { const b = document.querySelector('#' + id + ' :is(.modal-content, .feuille-contenu)').getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; };
+    const res = {};
+    allerA('reglages');
+    ouvrirPseudoModal(); await attendre(80); res.pseudo = boite('pseudo-modal'); fermerModal('pseudo-modal');
+    ouvrirModal('sync-info-modal'); await attendre(80); res.info = boite('sync-info-modal'); fermerModal('sync-info-modal');
+    ouvrirModal('reglages-modal'); await attendre(80); res.reglages = boite('reglages-modal'); fermerModal('reglages-modal');
+    allerA('repas'); ouvrirSaisieRapide('poids'); await attendre(80);
+    res.saisie = boite('feuille-saisie-rapide');
+    const champ = document.getElementById('saisie-rapide-champ').getBoundingClientRect();
+    res.champSaisie = champ.bottom < 852 - 336;
+    return res;
+  });
+  assert.ok(r.pseudo[0] <= 80, `la fenêtre du pseudo (un champ) part du haut (${r.pseudo})`);
+  const milieu = (r.info[0] + r.info[1]) / 2;
+  assert.ok(Math.abs(milieu - 426) < 40 && r.info[0] > 150, `une fenêtre sans champ est centrée (${r.info})`);
+  assert.ok(r.reglages[0] >= 0 && r.reglages[1] <= 852, `une fenêtre haute sans champ tient à l'écran sans passer sous le haut (${r.reglages})`);
+  assert.ok(r.saisie[0] <= 80 && r.champSaisie, `la saisie rapide est en haut, son champ au-dessus du clavier (${r.saisie})`);
+}));
+
+test("champs rendus par le code (séries d'une séance, tempo, répétitions visées, zones de volume, incréments) : jamais sous 16 px, sinon l'iPhone zoome la page au toucher", () => avecAppli({ natif: true }, async ({ page }) => {
+  for (const largeur of [375, 393]) {
+    await page.setViewportSize({ width: largeur, height: 812 });
+    const petits = await page.evaluate(async () => {
+      const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+      const tous = toutesLesExercices();
+      musculationProgrammes = [{ id: 'p16', nom: 'Essai', creeLe: Date.now(), maj: Date.now(), exercices: tous.slice(0, 2).map(e => ({ exerciceId: e.id, series: [1, 2, 3].map(() => ({ poids: 40, reps: 8, technique: null })), supersetSuivant: false })) }];
+      sauvegarderProgrammes();
+      allerA('seance'); choisirModeSeance('muscu'); demarrerSeance('p16'); await attendre(300);
+      const lire = racine => [...racine.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea, select')]
+        .filter(c => c.getClientRects().length && parseFloat(getComputedStyle(c).fontSize) < 16).map(c => (c.getAttribute('aria-label') || c.id || c.className) + ' ' + getComputedStyle(c).fontSize);
+      const res = lire(document.getElementById('ecran-seance'));
+      ouvrirReglagesMuscu(); await attendre(150);
+      res.push(...lire(document.getElementById('muscu-reglages-modal')));
+      fermerModal('muscu-reglages-modal');
+      ouvrirReglagesMuscu('seance'); await attendre(150);
+      res.push(...lire(document.getElementById('muscu-reglages-modal')));
+      fermerModal('muscu-reglages-modal');
+      musculationSessionActive = null; sauvegarderSessionActive();
+      return res;
+    });
+    assert.deepEqual(petits, [], 'champs sous 16 px à ' + largeur + ' px de large');
+  }
+}));
+
+test("feuille d'ajout : ouvrir un résultat range le clavier de la recherche et garde le nom de l'aliment visible au-dessus du réglage ; le « + » de la ligne ajoute la quantité réglée, pas la portion habituelle", () => avecAppli({ natif: true }, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const t = todayStr();
+    getDay(t).meals.breakfast = [{ name: 'Blanc de poulet grillé', grams: 150, unite: 'g', kcal: 248, p: 46, c: 0, f: 5 }]; saveData(t);
+    getDay(shiftDate(t, -1)).meals.lunch = [{ name: 'Blanc de poulet grillé', grams: 150, unite: 'g', kcal: 248, p: 46, c: 0, f: 5 }]; saveData(shiftDate(t, -1));
+    allerA('repas'); ouvrirFeuilleRepas('lunch'); await attendre(200);
+    const q = document.getElementById('ajout-q');
+    q.focus(); hauteurClavier(336); window.dispatchEvent(new Event('keyboardDidShow'));
+    q.value = 'poul'; q.dispatchEvent(new Event('input', { bubbles: true }));
+    await attendre(500);
+    const ligne = [...document.querySelectorAll('#ajout-corps .ajout-ligne')].find(l => /Blanc de poulet/.test(l.textContent));
+    ligne.querySelector('.ajout-info').click();
+    const actifApres = document.activeElement === q;
+    hauteurClavier(0);   // l'iPhone range le clavier quand le champ perd la main
+    await attendre(120);
+    const zone = document.getElementById('ajout-corps').getBoundingClientRect(), l = ligne.getBoundingClientRect(), pan = ligne.nextElementSibling.getBoundingClientRect();
+    const res = { clavierRange: !actifApres, nomVisible: l.top >= zone.top - 1, panneauVisible: pan.bottom <= zone.bottom + 1 };
+    // Quantité réglée à 180 g, puis le « + » de la ligne.
+    const champ = ligne.nextElementSibling.querySelector('.ajout-qte input');
+    champ.value = '180'; champ.dispatchEvent(new Event('input', { bubbles: true }));
+    ligne.querySelector('.ajout-plus').click();
+    await attendre(80);
+    res.ajoute = getDay(t).meals.lunch.map(x => x.name + ' ' + x.grams);
+    res.panneauFerme = !document.querySelector('#ajout-corps .ajout-portion');
+    return res;
+  });
+  assert.deepEqual(r, { clavierRange: true, nomVisible: true, panneauVisible: true, ajoute: ['Blanc de poulet grillé 180'], panneauFerme: true });
+}));
+
+test("séance à plusieurs : « Rejoindre la séance » garde la fenêtre ouverte et le dit (« Connexion à la séance… ») jusqu'à la réponse du serveur, sans second envoi ; en cas d'échec, l'invitation reste proposée", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const tous = toutesLesExercices();
+    const prog = { nom: 'Dos Biceps', ex: tous.slice(0, 3).map(e => ({ id: e.id, nom: e.nom, n: 3, ss: false })) };
+    const appels = [];
+    let echec = false;
+    supa = { rpc: (nom, args) => { appels.push(nom); return new Promise(ok => setTimeout(() => ok(nom === 'duo_repondre' ? (echec ? { data: null, error: { message: 'réseau' } } : { data: prog, error: null }) : { data: [], error: null }), nom === 'duo_repondre' ? 300 : 0)); },
+      from: () => ({ select: () => Promise.resolve({ data: [], error: null }) }), auth: { getSession: async () => ({ data: { session: null } }) } };
+    sessionUtilisateur = { id: 'u1', email: 'moi@exemple.fr' };
+    const inviter = () => { duosGymbro = [{ id: 'duo1', hote: false, statut: 'attente', pseudo: 'alfomoso', creeLe: Date.now() - 60000, programme: prog }]; directActif = true; duoIgnores.clear(); };
+    const res = {};
+    // 1. Échec : la fenêtre se ferme sur le message, l'invitation reste là.
+    inviter(); echec = true;
+    allerA('seance'); ouvrirInvitationDuo(); await attendre(60);
+    const bouton = document.querySelector('#duo-rejoindre-modal .btn-primary');
+    bouton.click(); await attendre(450);
+    res.apresEchec = { invitation: !!invitationDuo(), seance: !!musculationSessionActive, bouton: bouton.textContent + '/' + bouton.disabled };
+    document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte();
+    // 2. Réussite : fenêtre ouverte et bouton en attente pendant la réponse, un seul envoi malgré deux touchers.
+    echec = false; appels.length = 0;
+    ouvrirInvitationDuo(); await attendre(60);
+    bouton.click(); bouton.click();
+    await attendre(100);
+    res.pendant = { ouverte: document.getElementById('duo-rejoindre-modal').classList.contains('show'), texte: bouton.textContent, inactif: bouton.disabled, seance: !!musculationSessionActive };
+    await attendre(500);
+    res.apres = { ouverte: document.getElementById('duo-rejoindre-modal').classList.contains('show'), seance: musculationSessionActive ? musculationSessionActive.programmeNom + ' ' + musculationSessionActive.exercices.length : null,
+      ecran: ecranActif, envois: appels.filter(a => a === 'duo_repondre').length, bouton: bouton.textContent + '/' + bouton.disabled };
+    musculationSessionActive = null; sauvegarderSessionActive();
+    return res;
+  });
+  assert.deepEqual(r.apresEchec, { invitation: true, seance: false, bouton: 'Rejoindre la séance/false' });
+  assert.deepEqual(r.pendant, { ouverte: true, texte: 'Connexion à la séance…', inactif: true, seance: false });
+  assert.deepEqual(r.apres, { ouverte: false, seance: 'Dos Biceps 3', ecran: 'seance', envois: 1, bouton: 'Rejoindre la séance/false' });
+}));
+
+test("boutons qui attendent le serveur : le bouton touché passe en attente (insensible, signalé) si la réponse tarde, et revient ensuite ; une réponse immédiate ne le fait pas clignoter", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const res = {};
+    let delai = 500;
+    const vrai = window.demanderGymbro;
+    // L'action réelle est remplacée par une attente : seul l'habillage du bouton est vérifié ici.
+    const b = document.createElement('button'); b.textContent = 'Ajouter'; document.body.appendChild(b);
+    const lente = () => new Promise(ok => setTimeout(ok, delai));
+    b.addEventListener('click', () => { occuper(boutonTouche, lente()); });
+    b.click(); await attendre(260);
+    res.pendant = [b.classList.contains('occupe'), b.getAttribute('aria-busy'), getComputedStyle(b).pointerEvents];
+    await attendre(400);
+    res.apres = [b.classList.contains('occupe'), b.getAttribute('aria-busy')];
+    delai = 20; b.click(); await attendre(60);
+    res.rapide = b.classList.contains('occupe'); await attendre(200);
+    res.rapideApres = b.classList.contains('occupe');
+    res.habillees = ['inviterDuo', 'demanderGymbro', 'repondreGymbro', 'synchroniser', 'deconnexionCompte'].every(n => typeof window[n] === 'function' && /occuper/.test(String(window[n])));
+    b.remove();
+    return res;
+  });
+  assert.deepEqual(r, { pendant: [true, 'true', 'none'], apres: [false, null], rapide: false, rapideApres: false, habillees: true });
+}));
+
+test("nouveau design : la grille de régularité tient dans sa carte (20 semaines visibles, les plus récentes à droite), cases carrées et lignes régulières", () => avecAppli({}, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const t = todayStr();
+    for (let k = 0; k < 30; k++) { const d = shiftDate(t, -k); getDay(d).meals.lunch = [{ name: 'Riz', grams: 100, kcal: 1500, p: 80, c: 150, f: 50 }]; saveData(d); }
+    changerDesign2(true); allerA('reglages'); renderApp();
+    await new Promise(ok => setTimeout(ok, 200));
+    const g = document.querySelector('.reg-grille'), carte = g.closest('.regularite').getBoundingClientRect(), gr = g.getBoundingClientRect();
+    const c = [...g.children].map(x => x.getBoundingClientRect());
+    const colonnes = new Set(c.map(x => Math.round(x.left))).size, lignes = [...new Set(c.map(x => Math.round(x.top)))].sort((a, b) => a - b);
+    const pas = lignes.slice(1).map((y, i) => y - lignes[i]);
+    const auj = g.querySelector('.auj').getBoundingClientRect();
+    const res = { colonnes, lignes: lignes.length, dansLaCarte: gr.left >= carte.left && gr.right <= carte.right + 0.5 && c.every(x => x.right <= carte.right + 0.5),
+      carrees: c.every(x => Math.abs(x.width - x.height) < 1), regulier: Math.max(...pas) - Math.min(...pas) <= 1, aujVisible: auj.right <= carte.right && auj.left > carte.left + carte.width * 0.8 };
+    changerDesign2(false);
+    return res;
+  });
+  assert.deepEqual(r, { colonnes: 20, lignes: 7, dansLaCarte: true, carrees: true, regulier: true, aujVisible: true });
+}));
+
+test("touche « retour » du clavier dans une fenêtre : champ suivant quand il y en a un, bouton principal au dernier champ d'une petite fenêtre (connexion), clavier rangé dans un long formulaire ou une recherche ; la touche l'annonce", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const entree = el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const res = {};
+    // Connexion : e-mail → mot de passe → bouton.
+    ouvrirModal('compte-modal', true); await attendre(60);
+    const email = document.getElementById('compte-email-input'), mdp = document.getElementById('compte-mdp-input');
+    let clics = 0;
+    const bouton = [...document.querySelectorAll('#compte-modal .btn-primary')].find(b => b.getClientRects().length);
+    bouton.addEventListener('click', ev => { clics++; ev.stopImmediatePropagation(); ev.preventDefault(); }, true);
+    email.focus(); res.indiceEmail = email.enterKeyHint;
+    entree(email); res.versMdp = document.activeElement === mdp;
+    res.indiceMdp = mdp.enterKeyHint;
+    entree(mdp); res.clics = clics;
+    document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte();
+    // Long formulaire (cardio) : au dernier champ de texte, le clavier se range, rien n'est enregistré.
+    allerA('seance'); ouvrirCardio(); await attendre(80);
+    const note = document.getElementById('cardio-note');
+    const avant = getDay(currentDate).workouts.length;
+    note.focus(); res.indiceNote = note.enterKeyHint;
+    entree(note); res.noteRangee = document.activeElement !== note;
+    res.rienEnregistre = getDay(currentDate).workouts.length === avant && document.getElementById('modal-cardio').classList.contains('show');
+    fermerModal('modal-cardio');
+    // Recherche : le clavier se range pour montrer les résultats.
+    allerA('repas'); ouvrirFeuilleRepas('lunch'); await attendre(80);
+    const q = document.getElementById('ajout-q');
+    q.focus(); res.indiceRecherche = q.enterKeyHint || q.getAttribute('enterkeyhint');
+    entree(q); res.rechercheRangee = document.activeElement !== q;
+    fermerFeuilles();
+    // Une zone de texte garde son retour à la ligne.
+    ouvrirModal('profil-modif-modal', true); await attendre(60);
+    const bio = document.getElementById('profil-bio');
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    if (bio) { bio.focus(); bio.dispatchEvent(ev); }
+    res.zoneTexte = !ev.defaultPrevented;
+    return res;
+  });
+  assert.deepEqual(r, { indiceEmail: 'next', versMdp: true, indiceMdp: 'go', clics: 1, indiceNote: 'done', noteRangee: true, rienEnregistre: true,
+    indiceRecherche: 'search', rechercheRangee: true, zoneTexte: true });
 }));
 
 test("app iPhone : ouvrir une fenêtre n'appelle jamais Keyboard.setScroll (il cassait les touchers de toute l'appli sur iOS)", () => {

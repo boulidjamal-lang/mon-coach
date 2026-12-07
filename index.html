@@ -3071,6 +3071,16 @@
 const STORAGE_KEY = 'elite_fitness_data_v1';
 const PROFILE_KEY = 'elite_fitness_profile_v1';
 
+/* Défilement de la page. Sous une fenêtre, la page est tenue en place
+   (defilementGele : la position de la vue à tenir) et, dans l'app iPhone,
+   figée (pageFigeeA : la position qu'elle retrouvera). Tout ce qui lit le
+   défilement de la page passe par defilementPage() — voir « page figée »,
+   plus bas, pour le reste. Déclaré ici : lu dès le démarrage. */
+let defilementGele = null, pageFigeeA = null;
+function defilementPage() {
+  return pageFigeeA !== null ? pageFigeeA : (window.scrollY || document.documentElement.scrollTop || 0);
+}
+
 /* =====================================================================
    STOCKAGE LOCAL (DATA-01)
    Les cinq gros blocs (journées, profil, programmes, historique des
@@ -3248,7 +3258,7 @@ const URL_SITE_WEB = 'https://boulidjamal-lang.github.io/mon-coach/';
      encore envoyé (au plus toutes les 10 min, après une synchro réussie).
    Variables en var : ces fonctions peuvent servir avant la fin du chargement.
    ===================================================================== */
-const VERSION_APPLI = '2026-11-21';  // date de mise en ligne (machines de salle refaites, mouvements recalés sur leurs axes)
+const VERSION_APPLI = '2026-12-07';  // date de mise en ligne (fenêtres, champs et clavier repris de fond en comble)
 var DERNIERE_SYNCHRO_LS = 'mc_derniere_synchro';
 function libelleVersion(v, court) {
   const d = new Date(String(v || VERSION_APPLI).slice(0, 10) + 'T12:00:00');
@@ -7311,7 +7321,7 @@ function boucleGourde(now) {
 }
 /* L'eau tangue quand la page défile vite (sur Repas, la gourde à l'écran). */
 function tangageGourde() {
-  const m = moteurGourde, now = performance.now(), y = window.scrollY || 0;
+  const m = moteurGourde, now = performance.now(), y = defilementPage();
   const vitesse = (y - (m.yDefil || 0)) / Math.max(8, now - (m.tDefil || 0));
   m.yDefil = y; m.tDefil = now;
   if (gourdeAnim || !m.visible || mouvementReduitGourde() || !ecranRepasGourde() || Math.abs(vitesse) < 0.3) return;
@@ -7876,6 +7886,8 @@ function fermerModal(id) {
 function majCoucheOuverte() {
   const ouvert = !!document.querySelector('.modal.show, .feuille.show');
   document.body.classList.toggle('couche-ouverte', ouvert);
+  // Aucune cale de clavier ne reste sur une fenêtre refermée (elle rouvrirait à la mauvaise taille).
+  if (typeof retirerCales === 'function') retirerCales(true);
   // Une astuce retenue par la fenêtre peut maintenant s'afficher.
   if (!ouvert && typeof afficherAstuce === 'function' && typeof ecranActif !== 'undefined') afficherAstuce();
 }
@@ -8027,43 +8039,6 @@ function proposerInstallationSiPertinent() {
     preparerModalInstallation();
     ouvrirModal('install-modal');
   }, 1200);
-}
-
-/* =====================================================================
- MISE À JOUR AUTOMATIQUE (PWA sur l'écran d'accueil)
- Un onglet de navigateur classique revérifie le réseau à chaque ouverture
- (meta Cache-Control tout en haut du <head>) ; une appli lancée depuis
- l'écran d'accueil, elle, tourne dans son propre process et peut rester
- figée sur l'ancienne version bien plus longtemps, sans qu'aucune action
- de la personne ne la force à revérifier. Solution : à chaque réveil de
- l'appli, une requête HEAD ultra-légère (pas de re-téléchargement de toute
- la page) compare l'ETag actuel du fichier servi à celui vu au lancement ;
- s'il a changé, un nouveau déploiement a eu lieu rechargement silencieux.
- Sans risque pour les données : tout est dans localStorage, jamais perdu
- par un rechargement (voir le commentaire du <head>). ETag stocké en
- sessionStorage (pas localStorage) : chaque lancement repart d'une
- référence fraîche plutôt que de comparer à un ETag vieux de plusieurs mois.
- ===================================================================== */
-async function verifierNouvelleVersion() {
-  try {
-    const resp = await fetch(location.pathname + '?_v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
-    if (!resp.ok) return;
-    const reference = resp.headers.get('etag') || resp.headers.get('last-modified');
-    if (!reference) return; // hébergement qui ne fournit ni l'un ni l'autre : rien à comparer
-    const precedente = sessionStorage.getItem('appVersionRef');
-    // La référence est mise à jour AVANT le reload (pas seulement dans la
-    // branche "rien n'a changé") : sinon la page rechargée repart avec
-    // l'ANCIENNE référence en mémoire, détecte à nouveau un "changement"
-    // face à la nouvelle version tout juste chargée, et recharge encore —
-    // boucle de rechargement infinie à chaque déploiement. Bug réel, vécu.
-    sessionStorage.setItem('appVersionRef', reference);
-    if (precedente && precedente !== reference) {
-      location.reload();
-    }
-  } catch (e) {
-    // Hors ligne, ou requête bloquée : sans nouvelles, on ne touche à rien —
-    // on retentera au prochain réveil de l'appli.
-  }
 }
 
 /* produit : choisi dans la feuille d'ajout — la fiche s'ouvre remplie, la
@@ -12660,7 +12635,7 @@ function allerA(nom) {
   majBoutonPlus();
   const titreCompact = document.getElementById('titre-compact');
   if (titreCompact) titreCompact.textContent = TITRES_ECRANS[nom] || '';
-  majTitreReplie(window.scrollY || 0);
+  majTitreReplie(defilementPage());
   // Les aliments ne sont chargés qu'à l'ouverture de leur feuille :
   // inutile d'interroger Supabase tant que personne ne les regarde.
   if (nom === 'admin') { afficherVueAdmin('accueil'); chargerAdmin(); }
@@ -12685,7 +12660,7 @@ function reduireAppBar(etat) {
 let appBarScrollEnAttente = false;
 function onScrollAppBar() {
   appBarScrollEnAttente = false;
-  const y = window.scrollY || document.documentElement.scrollTop || 0;
+  const y = defilementPage();
   if (!appBarReduite && y > 48) reduireAppBar(true);
   else if (appBarReduite && y < 12) reduireAppBar(false);
   majTitreReplie(y);
@@ -12707,7 +12682,7 @@ window.addEventListener('scroll', () => {
 (function bordHautAuDefilement() {
   if (!NATIF) return;
   let prevu = false;
-  const maj = () => { prevu = false; document.documentElement.classList.toggle('page-defilee', (window.scrollY || 0) > 4); };
+  const maj = () => { prevu = false; document.documentElement.classList.toggle('page-defilee', defilementPage() > 4); };
   window.addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(maj); } }, { passive: true });
   maj();
 })();
@@ -13484,6 +13459,11 @@ function boutonPlusAjout(nom, fait, ajouter, code) {
   b.addEventListener('click', ev => {
     ev.stopPropagation();
     const deja = dernierAjoutIci(nom, code);
+    // Portion en cours de réglage sous cette ligne : le « + » ajoute la quantité réglée (il ajoutait la portion
+    // habituelle, quoi qu'on ait réglé juste dessous).
+    const ligne = b.closest('.ajout-ligne'), panneau = ligne && ligne.nextElementSibling;
+    const valider = !deja && panneau && panneau.classList.contains('ajout-portion') ? panneau.querySelector('.ajout-valider') : null;
+    if (valider) { valider.click(); return; }
     if (deja) {
       retirerAlimentAjoute(currentDate, deja);
       vibrer('selection');
@@ -13615,7 +13595,13 @@ function basculerPortion(ligne, spec) {
   } else modifier.remove();
   ligne.after(panneau);
   majAffichage();
+  /* Un résultat choisi : le clavier de la recherche se range (il cachait le panneau), comme dans une liste d'iOS.
+     Le panneau est montré en entier, et la ligne au-dessus de lui d'abord : on voit toujours de quel aliment on
+     règle la quantité (elle passait sous la barre de recherche). */
+  const actif = document.activeElement;
+  if (actif && actif.id === 'ajout-q' && actif.blur) actif.blur();
   panneau.scrollIntoView({ block: 'nearest' });
+  ligne.scrollIntoView({ block: 'nearest' });
 }
 /* Un aliment noté, à une autre quantité : tout suit (valeurs, détails,
    ingrédients d'une recette, eau d'une boisson, poids cuit). */
@@ -16535,17 +16521,30 @@ function ouvrirInvitationDuo() {
 }
 async function repondreInvitationDuo(accepter) {
   const inv = duosGymbro.find(x => x.id === invitationOuverte);
-  fermerModal('duo-rejoindre-modal');
-  if (!inv || !supa || !sessionUtilisateur) return;
+  if (!inv || !supa || !sessionUtilisateur) { fermerModal('duo-rejoindre-modal'); return; }
+  /* « Rejoindre » : la fenêtre reste ouverte et le dit (« Connexion à la séance… ») jusqu'à la réponse du serveur.
+     Fermée tout de suite, elle laissait l'écran muet le temps de la réponse (plusieurs secondes en salle) : on
+     croyait le bouton sans effet. « Pas maintenant » ferme aussitôt, il n'y a rien à attendre. */
+  const bouton = document.querySelector('#duo-rejoindre-modal .btn-primary');
+  if (accepter && bouton && bouton.disabled) return;
+  if (!accepter) fermerModal('duo-rejoindre-modal');
+  else if (bouton) { bouton.disabled = true; bouton.dataset.texte = bouton.textContent; bouton.textContent = 'Connexion à la séance…'; bouton.classList.add('occupe'); }
+  const retablir = () => { if (bouton && bouton.dataset.texte) { bouton.disabled = false; bouton.textContent = bouton.dataset.texte; delete bouton.dataset.texte; bouton.classList.remove('occupe'); } };
   duoIgnores.add(inv.id);
   majBandeauInvitation();
   try {
     const { data, error } = await supa.rpc('duo_repondre', { p_id: inv.id, p_accepter: !!accepter });
     if (error) throw error;
-    if (accepter) await rejoindreDuo(inv, nettoyerProgrammeDuo(data) || inv.programme);
+    if (accepter) { fermerModal('duo-rejoindre-modal'); retablir(); await rejoindreDuo(inv, nettoyerProgrammeDuo(data) || inv.programme); }
   } catch (e) {
-    if (accepter) informer(messageErreurDuo(e));
-  }
+    if (accepter) {
+      // Échec (réseau, séance terminée entre-temps) : l'invitation reste proposée, on peut réessayer.
+      duoIgnores.delete(inv.id);
+      fermerModal('duo-rejoindre-modal');
+      majBandeauInvitation();
+      informer(messageErreurDuo(e));
+    }
+  } finally { retablir(); }
 }
 async function rejoindreDuo(inv, programme) {
   const duo = { id: inv.id, pseudo: inv.pseudo, hote: false, statut: 'acceptee' };
@@ -23957,7 +23956,7 @@ function defileurDe(el) {
   }
   return null;
 }
-function hautDefile(d) { return d ? d.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0); }
+function hautDefile(d) { return d ? d.scrollTop : defilementPage(); }
 /* Le doigt près du haut ou du bas de l'écran : la liste défile toute seule,
    d'autant plus vite qu'on s'approche du bord, et l'exercice tenu reste sous
    le doigt. Plus besoin de lâcher pour défiler puis de le reprendre. */
@@ -31845,17 +31844,24 @@ if (window.visualViewport) {
   majHauteurVisible();
 }
 
-/* App iPhone : le clavier ne redimensionne pas la page (réglage de l'app) et
-   passait par-dessus les feuilles posées en bas, le champ tapé disparaissait
-   dessous. L'app annonce sa hauteur : la feuille ouverte remonte juste
-   au-dessus (--clavier, voir CSS), puis le champ est ramené en vue dans la
-   feuille si elle a dû rétrécir. */
+/* =====================================================================
+   CLAVIER DE L'IPHONE — une seule règle pour toutes les fenêtres et feuilles.
+   Le clavier ne redimensionne pas la page (réglage de l'app) : il passe
+   par-dessus. La fenêtre, elle, ne change ni de place ni de taille. Dès
+   qu'un champ est touché, avant même que le clavier sorte :
+     1. la hauteur de la fenêtre est figée ;
+     2. une cale, au bout de son contenu, prend la hauteur que le clavier
+        va recouvrir : tout le contenu peut alors défiler au-dessus de lui ;
+     3. le champ touché, s'il se trouve là où le clavier arrive, est amené
+        juste au-dessus (un seul déplacement, tout de suite) ; le bouton collé
+        en bas (« Enregistrer ») se pose sur le clavier.
+   Quand le clavier sort, plus rien ne bouge. Les fenêtres étant posées en
+   haut de l'écran (voir CSS), la plupart des champs n'ont pas à bouger.
+   ===================================================================== */
 let dernierClavier = 336;   // hauteur du dernier clavier vu (estimation avant qu'il sorte)
 /* Hauteur retenue par sorte de clavier (lettres, chiffres) : le pavé numérique est plus bas que le clavier de
-   lettres. Prévue à 336 pour un champ de poids, la cale rétrécissait quand le pavé sortait, la fenêtre descendait,
-   et l'iPhone laissait le curseur à l'ancienne place, au-dessus du champ. Une fois la vraie hauteur connue, elle sert
-   de prévision (gardée d'une ouverture à l'autre) ; la première fois, la cale garde la hauteur prévue tant que le
-   champ est tapé, pour que rien ne bouge sous le curseur. */
+   lettres. Une fois la vraie hauteur connue, elle sert de prévision (gardée d'une ouverture à l'autre) ; la première
+   fois, la cale garde la hauteur prévue tant que le champ est tapé, pour que rien ne bouge sous le curseur. */
 const CLAVIERS_LS = 'anqa_claviers';
 let claviersVus = {};
 try { claviersVus = JSON.parse(localStorage.getItem(CLAVIERS_LS) || '{}') || {}; } catch (e) {}
@@ -31865,52 +31871,146 @@ function sorteClavier(champ) {
   return /numeric|decimal|number|tel/.test(t) ? 'chiffres' : 'texte';
 }
 function clavierPrevuPour(champ) {
-  return claviersVus[sorteClavier(champ)] || dernierClavier;
+  const sorte = sorteClavier(champ);
+  if (claviersVus[sorte]) return claviersVus[sorte];
+  // Jamais vu : plutôt trop haut que trop bas (prévu trop bas, le champ bougerait quand le clavier sort). Le clavier
+  // de lettres dépasse le pavé de chiffres d'une rangée de suggestions.
+  return sorte === 'texte' ? Math.max(336, dernierClavier, (claviersVus.chiffres || 0) + 50) : dernierClavier;
+}
+const CHAMP_A_CLAVIER = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="date"]):not([type="time"]):not([type="color"]):not([type="hidden"]), textarea';
+const BOITE_COUCHE = '.modal.show .modal-content, .feuille.show .feuille-contenu';
+function boiteDuChamp(champ) { return champ && champ.closest ? champ.closest(BOITE_COUCHE) : null; }
+function clavierCourant() {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clavier')) || 0;
+}
+/* La cale d'une fenêtre : ce que le clavier (de hauteur donnée) recouvrira d'elle. Hauteur figée d'abord : la cale
+   allonge le contenu, qui défile, pas la fenêtre. */
+function calerBoite(boite, clavier) {
+  if (!boite) return;
+  if (!boite.classList.contains('avec-cale')) {
+    boite.style.height = boite.getBoundingClientRect().height + 'px';
+    boite.classList.add('avec-cale');
+  }
+  // Ce que le clavier recouvre du contenu : la marge du bas de la fenêtre, déjà sous lui, n'est pas comptée (le
+  // contenu s'arrête ainsi juste au-dessus du clavier, sans bande perdue).
+  const bord = parseFloat(getComputedStyle(boite).paddingBottom) || 0;
+  const cale = Math.max(0, Math.round(clavier - (window.innerHeight - boite.getBoundingClientRect().bottom) - bord));
+  boite.style.setProperty('--cale', cale + 'px');
+}
+function retirerCales(saufOuvertes) {
+  document.querySelectorAll('.avec-cale').forEach(b => {
+    if (saufOuvertes && b.matches('.modal.show .modal-content, .feuille.show .feuille-contenu')) return;
+    b.classList.remove('avec-cale'); b.style.height = ''; b.style.removeProperty('--cale');
+  });
+  if (!saufOuvertes) document.querySelectorAll('.feuille[style*="--leve"]').forEach(f => f.style.removeProperty('--leve'));
 }
 function hauteurClavier(h) {
   h = Math.max(0, Math.round(Number(h) || 0));
+  const champ = document.activeElement;
   if (h > 0) {
     dernierClavier = h;
-    const champ = document.activeElement;
     if (champ && champ.matches && champ.matches('input, textarea')) {
-      claviersVus[sorteClavier(champ)] = h;
+      // Le plus haut vu pour cette sorte de clavier (avec ou sans rangée de suggestions).
+      claviersVus[sorteClavier(champ)] = Math.max(h, claviersVus[sorteClavier(champ)] || 0);
       try { localStorage.setItem(CLAVIERS_LS, JSON.stringify(claviersVus)); } catch (e) {}
     }
     if (clavierPrevuCourant > h) h = clavierPrevuCourant;
+    // D'un champ à l'autre, le clavier peut rapetisser (lettres → chiffres) : la cale garde sa hauteur tant qu'il
+    // reste ouvert, sinon le contenu redescendait sous le doigt.
+    if (document.documentElement.classList.contains('clavier-ouvert')) h = Math.max(h, clavierCourant());
   } else clavierPrevuCourant = 0;
   document.documentElement.style.setProperty('--clavier', h + 'px');
   document.documentElement.classList.toggle('clavier-ouvert', h > 0);
   document.documentElement.classList.remove('clavier-attendu');
+  if (h > 0) {
+    // Clavier sorti sans que le champ ait été préparé (focus posé par l'appli) : la fenêtre l'est maintenant.
+    const boite = boiteDuChamp(champ);
+    if (boite && document.documentElement.classList.contains('app-ios')) { calerBoite(boite, h); amenerChampEnVue(champ, h); }
+  } else retirerCales();
 }
 /* Clavier refermé : la vue est remise exactement en place. Sinon l'iPhone
    pouvait garder un léger décalage : le champ s'affichait à un endroit et
    se touchait à un autre. */
 function recalerVue() {
   const y = typeof defilementGele === 'number' && defilementGele !== null ? defilementGele : window.scrollY;
-  window.scrollTo(0, y);
+  defilerVrai(0, y);
 }
 window.addEventListener('keyboardWillShow', e => hauteurClavier(e && e.keyboardHeight));
 window.addEventListener('keyboardWillHide', () => { hauteurClavier(0); recalerVue(); });
 window.addEventListener('keyboardDidHide', () => { recalerVue(); setTimeout(recalerVue, 120); });
 /* Champ touché dans une fenêtre : seule la fenêtre défile pour le montrer,
    jamais la page (scrollIntoView faisait aussi défiler la page, et la
-   fenêtre, fixe, partait avec elle). */
-/* La fenêtre reste en place sous le clavier : le bas utile est le haut du
-   clavier, ou le bouton collé juste au-dessus (« Enregistrer »), sinon le
-   champ venait se cacher derrière l'un ou l'autre. */
-function amenerChampEnVue(champ, clavierPrevu) {
-  const boite = champ && champ.closest && champ.closest('.modal.show .modal-content, .feuille.show .feuille-contenu');
+   fenêtre, fixe, partait avec elle). Le bas utile est le haut du clavier, ou
+   le bouton collé juste au-dessus (« Enregistrer ») : sa place finale est
+   calculée, pas mesurée (il peut être en train d'y glisser). */
+function amenerChampEnVue(champ, clavierPrevu, avecBouton) {
+  const boite = boiteDuChamp(champ);
   if (!boite) return;
-  const a = champ.getBoundingClientRect(), b = boite.getBoundingClientRect();
-  const clavier = clavierPrevu || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--clavier')) || 0;
-  let bas = Math.min(b.bottom, window.innerHeight - clavier);
+  // Ce qui défile : la fenêtre, ou une zone à l'intérieur (la liste de la feuille d'ajout).
+  let zone = boite;
+  for (let p = champ.parentElement; p && p !== boite; p = p.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1) { zone = p; break; }
+  }
+  const b = boite.getBoundingClientRect(), z = zone.getBoundingClientRect();
+  const clavier = clavierPrevu || clavierCourant();
+  const ligne = window.innerHeight - clavier;
+  let bas = Math.min(z.bottom, ligne);
+  const bord = parseFloat(getComputedStyle(boite).paddingBottom) || 0;
   boite.querySelectorAll('.fen-enregistrer').forEach(el => {
     if (el.contains(champ) || getComputedStyle(el).position !== 'sticky') return;
     const r = el.getBoundingClientRect();
-    if (r.height && r.top > b.top + 40) bas = Math.min(bas, r.top);
+    if (!r.height) return;
+    // Sa place finale : à 8 px du clavier, ou à sa place de repos si la fenêtre s'arrête plus haut.
+    const haut = Math.min(r.top, Math.min(b.bottom - bord, ligne) - 8 - r.height);
+    if (haut > b.top + 40) bas = Math.min(bas, haut);
   });
-  if (a.bottom > bas - 10) boite.scrollTop += a.bottom - bas + 18;
-  else if (a.top < b.top + 10) boite.scrollTop -= b.top - a.top + 18;
+  /* Ce qu'on montre : le champ, et avec lui son bloc (le panneau de quantité et son bouton « Ajouter ») ou le
+     bouton qui valide juste après, quand l'ensemble tient au-dessus du clavier. */
+  const a = champ.getBoundingClientRect();
+  let haut = a.top, pied = a.bottom;
+  const place = bas - 10 - (z.top + 10);
+  const bloc = champ.closest('.ajout-portion, [data-bloc-clavier]');
+  const visible = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+  if (bloc && boite.contains(bloc)) {
+    const r = bloc.getBoundingClientRect();
+    if (r.height + 8 <= place) { haut = Math.min(haut, r.top); pied = Math.max(pied, r.bottom); }
+    // Avec la ligne de l'aliment au-dessus (son nom), si elle tient aussi.
+    const tete = bloc.classList.contains('ajout-portion') ? bloc.previousElementSibling : null;
+    if (tete && tete.classList.contains('ajout-ligne')) { const t = tete.getBoundingClientRect(); if (pied - t.top + 8 <= place) haut = Math.min(haut, t.top); }
+  } else if (avecBouton) {
+    // Au toucher seulement : les passes suivantes (clavier sorti) ne déplacent plus rien pour lui.
+    const suivant = [...boite.querySelectorAll('.btn-primary, .ajout-valider')].find(el => visible(el) && !el.classList.contains('fen-enregistrer')
+      && (champ.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && getComputedStyle(el).position !== 'sticky' && zone.contains(el));
+    if (suivant) { const r = suivant.getBoundingClientRect(); if (r.bottom - a.top + 8 <= place) pied = Math.max(pied, r.bottom); }
+  }
+  if (pied > bas - 10) zone.scrollTop += pied - bas + 18;
+  else if (haut < z.top + 4) zone.scrollTop -= z.top - haut + 8;
+}
+/* Feuille posée en bas, trop courte pour montrer son champ en défilant : elle est levée de ce qui manque. */
+function leverFeuille(champ, clavier) {
+  const feuille = champ.closest('.feuille.show');
+  if (!feuille) return;
+  const a = champ.getBoundingClientRect(), manque = Math.round(a.bottom + 14 - (window.innerHeight - clavier));
+  if (manque <= 0) return;
+  const deja = parseFloat(feuille.style.getPropertyValue('--leve')) || 0;
+  feuille.style.setProperty('--leve', (deja + manque) + 'px');
+  const boite = boiteDuChamp(champ);
+  if (boite) calerBoite(boite, clavier);
+}
+/* La fenêtre du champ est préparée pour un clavier de la hauteur prévue. Sans effet si elle l'est déjà. */
+function preparerClavier(champ) {
+  const racine = document.documentElement, boite = boiteDuChamp(champ);
+  if (!boite || !racine.classList.contains('app-ios')) return;
+  const ouvert = racine.classList.contains('clavier-ouvert');
+  const prevu = ouvert ? clavierCourant() : clavierPrevuPour(champ);
+  if (!ouvert) {
+    clavierPrevuCourant = prevu;
+    racine.style.setProperty('--clavier-prevu', prevu + 'px');
+    racine.classList.add('clavier-attendu');
+  }
+  calerBoite(boite, prevu);
+  amenerChampEnVue(champ, prevu, true);
+  leverFeuille(champ, prevu);
 }
 /* Le curseur de l'iPhone ne suit pas toujours son champ quand la fenêtre bouge pendant que le clavier sort (il
    restait dessiné à l'ancienne place, au-dessus du champ). Remettre la valeur replace le curseur, à la fin du texte. */
@@ -31930,19 +32030,35 @@ function recalerCurseurActif() {
 window.addEventListener('keyboardDidShow', () => {
   const champ = document.activeElement;
   if (!champ || !champ.closest || !champ.closest('.modal.show, .feuille.show')) return;
-  // Une fois, puis après que la cale et le bouton ont fini de glisser (0,32 s) ; le curseur est alors recalé.
+  // Une fois, puis après la fin de l'animation du clavier ; le curseur est alors recalé.
   recalerCurseur(champ);
   setTimeout(() => { amenerChampEnVue(champ); if (document.activeElement === champ) recalerCurseur(champ); }, 120);
   setTimeout(() => { if (document.activeElement === champ) { amenerChampEnVue(champ); recalerCurseur(champ); } }, 420);
 });
-// Passage d'un champ à l'autre clavier ouvert : le nouveau champ est montré aussi.
-/* Avant même que le clavier sorte, le champ touché est placé au-dessus de
-   l'endroit où il va arriver (la cale prend la hauteur du dernier clavier) :
-   l'iPhone n'a plus à faire glisser la vue pour le montrer. */
-const CHAMP_A_CLAVIER = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="date"]):not([type="time"]), textarea';
-// Seul un champ touché du doigt fait sortir le clavier (un focus posé par l'appli, non).
-let dernierToucherChamp = 0, cibleToucherChamp = null;
-document.addEventListener('pointerdown', e => { dernierToucherChamp = Date.now(); cibleToucherChamp = e.target; }, true);
+/* Le champ est préparé au toucher, avant le focus : quand l'iPhone lui donne la main, il est déjà à sa place
+   (seul un champ touché du doigt compte : un focus posé par l'appli ne prépare rien, le clavier ne sort pas).
+   « Touché » = doigt posé puis levé sans avoir glissé : au doigt posé seulement, un geste de défilement commencé
+   sur un champ (les longs formulaires en sont couverts) faisait sauter la fenêtre sous le doigt. */
+let dernierToucherChamp = 0, cibleToucherChamp = null, departToucher = null;
+function champVise(cible) {
+  if (!cible || !cible.closest) return null;
+  if (cible.matches && cible.matches(CHAMP_A_CLAVIER)) return cible;
+  const label = cible.closest('label');
+  const champ = label && (label.control || label.querySelector(CHAMP_A_CLAVIER));
+  return champ && champ.matches && champ.matches(CHAMP_A_CLAVIER) ? champ : null;
+}
+document.addEventListener('pointerdown', e => {
+  dernierToucherChamp = Date.now(); cibleToucherChamp = e.target;
+  departToucher = { x: e.clientX, y: e.clientY, champ: champVise(e.target) };
+}, true);
+document.addEventListener('pointerup', e => {
+  const d = departToucher; departToucher = null;
+  if (!d || !d.champ || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+  const champ = d.champ;
+  if (!champ.isConnected || champ.disabled || champ.readOnly || document.documentElement.classList.contains('clavier-ouvert')) return;
+  dernierToucherChamp = Date.now();
+  preparerClavier(champ);
+}, true);
 function champTouche(champ) {
   const c = cibleToucherChamp;
   if (!c || Date.now() - dernierToucherChamp > 800) return false;
@@ -31952,19 +32068,39 @@ function champTouche(champ) {
 document.addEventListener('focusin', e => {
   const champ = e.target, racine = document.documentElement;
   if (!champ || !champ.matches || !champ.matches(CHAMP_A_CLAVIER) || !champ.closest('.modal.show, .feuille.show')) return;
-  if (racine.classList.contains('clavier-ouvert')) { setTimeout(() => amenerChampEnVue(champ), 60); return; }
+  // Passage d'un champ à l'autre, clavier ouvert : le nouveau champ est montré (un seul déplacement).
+  if (racine.classList.contains('clavier-ouvert')) { preparerClavier(champ); requestAnimationFrame(() => amenerChampEnVue(champ)); return; }
   if (!racine.classList.contains('app-ios') || !champTouche(champ)) return;
-  const prevu = clavierPrevuPour(champ);
-  clavierPrevuCourant = prevu;
-  racine.style.setProperty('--clavier-prevu', prevu + 'px');
-  racine.classList.add('clavier-attendu');
-  amenerChampEnVue(champ, prevu);
+  preparerClavier(champ);
+  // Filet : une mise en page arrivée après coup (mouvement réduit, police chargée) ne laisse pas le champ caché.
+  requestAnimationFrame(() => { if (document.activeElement === champ) amenerChampEnVue(champ, clavierPrevuCourant || undefined); });
 });
-// Champ quitté sans que le clavier soit sorti : la cale prévue s'en va.
+// Champ quitté sans que le clavier soit sorti (toucher glissé, champ en lecture seule) : la fenêtre retrouve sa forme.
 document.addEventListener('focusout', () => setTimeout(() => {
   const racine = document.documentElement;
-  if (!racine.classList.contains('clavier-ouvert') && !(document.activeElement && document.activeElement.matches && document.activeElement.matches(CHAMP_A_CLAVIER))) racine.classList.remove('clavier-attendu');
+  if (racine.classList.contains('clavier-ouvert')) return;
+  const actif = document.activeElement;
+  if (actif && actif.matches && actif.matches(CHAMP_A_CLAVIER)) return;
+  racine.classList.remove('clavier-attendu'); clavierPrevuCourant = 0;
+  retirerCales();
 }, 600));
+// Doigt posé sur un champ puis glissé (défilement de la fenêtre) : pas de focus, la préparation est défaite.
+document.addEventListener('pointerup', () => setTimeout(() => {
+  const racine = document.documentElement;
+  if (!racine.classList.contains('clavier-attendu') || racine.classList.contains('clavier-ouvert')) return;
+  const actif = document.activeElement;
+  if (actif && actif.matches && actif.matches(CHAMP_A_CLAVIER) && boiteDuChamp(actif)) return;
+  racine.classList.remove('clavier-attendu'); clavierPrevuCourant = 0;
+  retirerCales();
+}, 700), true);
+document.addEventListener('pointercancel', () => {
+  const racine = document.documentElement;
+  if (!racine.classList.contains('clavier-attendu') || racine.classList.contains('clavier-ouvert')) return;
+  const actif = document.activeElement;
+  if (actif && actif.matches && actif.matches(CHAMP_A_CLAVIER) && boiteDuChamp(actif)) return;
+  racine.classList.remove('clavier-attendu'); clavierPrevuCourant = 0;
+  retirerCales();
+}, true);
 /* Fenêtre ouverte : la page derrière ne défile plus du tout. Au toucher d'un
    champ, l'iPhone faisait défiler toute la page pour le montrer au-dessus du
    clavier, alors que la fenêtre y monte déjà d'elle-même : elle montait deux
@@ -31972,47 +32108,197 @@ document.addEventListener('focusout', () => setTimeout(() => {
    aussitôt annulé. (Pas de Keyboard.setScroll : sur iOS, il remplace le
    délégué interne de la vue web puis l'efface, et l'appli ne répondait
    plus à aucun toucher.) */
-let defilementGele = null;
 /* App iPhone : la page est figée à sa place (body fixe, décalé de son
    défilement) et la vue remise en haut. iOS dessinait le curseur d'un champ
    de fenêtre décalé d'une partie du défilement de la page (au-dessus du
    champ quand on avait descendu jusqu'au dîner) ; page non défilée, il est
-   à sa place. Le défilement est rendu à la fermeture. */
-let pageFigeeA = null;
+   à sa place. Le défilement est rendu à la fermeture.
+   Tant qu'elle est figée, la page garde une position « virtuelle »
+   (pageFigeeA) : tout ce qui lit ou change son défilement passe par elle
+   (defilementPage, et window.scrollTo / scrollBy / scrollIntoView ci-dessous).
+   Sans cela, changer d'onglet en fermant une fenêtre ouvrait le nouvel écran
+   au milieu de la page, un élément amené en vue juste après une fermeture ne
+   venait pas, et le bandeau du haut se dépliait derrière chaque fenêtre. */
+const defilerVrai = window.scrollTo.bind(window), defilerDeVrai = window.scrollBy.bind(window);
+const amenerEnVueVrai = Element.prototype.scrollIntoView;
+function placerPageFigee(y) {
+  const max = Math.max(0, document.body.scrollHeight - window.innerHeight);
+  pageFigeeA = Math.max(0, Math.min(Math.round(Number(y) || 0), max));
+  document.body.style.top = -pageFigeeA + 'px';
+  // Les bandeaux qui suivent le défilement (titre replié, bord du haut) se règlent sur la nouvelle position.
+  window.dispatchEvent(new Event('scroll'));
+}
 function figerPage() {
-  if (pageFigeeA === null) pageFigeeA = window.scrollY;
+  if (pageFigeeA === null) pageFigeeA = Math.round(window.scrollY || 0);
   const b = document.body.style;
   b.position = 'fixed'; b.top = -pageFigeeA + 'px'; b.left = '0'; b.right = '0';
-  window.scrollTo(0, 0);
+  defilerVrai(0, 0);
 }
 function libererPage() {
   if (pageFigeeA === null) return;
   const y = pageFigeeA, b = document.body.style;
   b.position = b.top = b.left = b.right = '';
   pageFigeeA = null;
-  window.scrollTo(0, y);
+  defilerVrai(0, y);
 }
+/* Défilement demandé par l'appli pendant qu'une fenêtre est ouverte (ou
+   vient de se fermer) : il s'applique à la position gardée, pas à la vue. */
+function hautDemande(x, y) {
+  const o = x && typeof x === 'object' ? x : { top: y };
+  return o.top === undefined || o.top === null ? null : Number(o.top) || 0;
+}
+window.scrollTo = function (x, y) {
+  const haut = hautDemande(x, y);
+  if (pageFigeeA !== null) { if (haut !== null) placerPageFigee(haut); return; }
+  if (defilementGele !== null && haut !== null) {
+    // Page non figée (site) mais tenue en place : la nouvelle position devient celle à tenir, sans glissé.
+    defilementGele = Math.max(0, Math.min(haut, document.documentElement.scrollHeight - window.innerHeight));
+    return defilerVrai(0, defilementGele);
+  }
+  return defilerVrai.apply(window, arguments);
+};
+window.scroll = window.scrollTo;
+window.scrollBy = function (x, y) {
+  const haut = hautDemande(x, y);
+  if (pageFigeeA !== null) { if (haut) placerPageFigee(pageFigeeA + haut); return; }
+  if (defilementGele !== null && haut) return window.scrollTo(0, defilementGele + haut);
+  return defilerDeVrai.apply(window, arguments);
+};
+// Dans une couche fixe (fenêtre, feuille, plein écran) : l'élément n'appartient pas à la page.
+function horsDeLaPage(el) {
+  for (let p = el; p && p !== document.body && p.nodeType === 1; p = p.parentElement) {
+    if (getComputedStyle(p).position === 'fixed') return true;
+  }
+  return false;
+}
+Element.prototype.scrollIntoView = function (arg) {
+  if ((pageFigeeA === null && defilementGele === null) || horsDeLaPage(this)) return amenerEnVueVrai.apply(this, arguments);
+  // Sans glissé : la position d'arrivée doit être connue tout de suite.
+  const o = arg && typeof arg === 'object' ? Object.assign({}, arg, { behavior: 'auto' }) : arg;
+  amenerEnVueVrai.call(this, o);   // les zones qui défilent seules (bande des jours, listes) suivent comme d'habitude
+  if (pageFigeeA === null) { defilementGele = window.scrollY || 0; return; }
+  const bloc = arg === false ? 'end' : (arg && typeof arg === 'object' && arg.block) || 'start';
+  const r = this.getBoundingClientRect(), h = window.innerHeight, st = getComputedStyle(this);
+  const margeHaut = parseFloat(st.scrollMarginTop) || 0, margeBas = parseFloat(st.scrollMarginBottom) || 0;
+  let d = 0;
+  if (bloc === 'center') d = r.top + r.height / 2 - h / 2;
+  else if (bloc === 'end') d = r.bottom + margeBas - h;
+  else if (bloc === 'nearest') d = r.top - margeHaut < 0 ? r.top - margeHaut : (r.bottom + margeBas > h ? Math.min(r.top - margeHaut, r.bottom + margeBas - h) : 0);
+  else d = r.top - margeHaut;
+  if (d) placerPageFigee(pageFigeeA + d);
+};
 function majDefilementCouche() {
   const ouvert = document.body.classList.contains('couche-ouverte');
   if (ouvert === (defilementGele !== null)) return;
   const figer = document.documentElement.classList.contains('app-ios');
   if (ouvert) {
     if (figer) figerPage();
-    defilementGele = window.scrollY;
-    // L'iPhone annule aussi, avant de l'afficher, tout décalage de la vue (sans saut visible).
-    appelNatif('Onglets', 'gelerDefilement', { actif: true });
+    defilementGele = figer ? 0 : (window.scrollY || 0);
+    // L'iPhone annule aussi, avant de l'afficher, tout décalage de la vue (sans saut visible). Page figée : la vue se
+    // tient tout en haut (« haut »), où que l'app la trouve à l'instant où le message lui arrive.
+    appelNatif('Onglets', 'gelerDefilement', { actif: true, haut: figer });
   } else {
     defilementGele = null;
-    // Le défilement de la page n'est rendu qu'une fois la vue dégelée (sinon l'app l'annulait).
-    appelNatif('Onglets', 'gelerDefilement', { actif: false }).then(() => {
-      if (!document.body.classList.contains('couche-ouverte')) libererPage();
-    });
+    // Le défilement de la page n'est rendu qu'une fois la vue dégelée (sinon l'app l'annulait) ; sans réponse de
+    // l'app, il l'est quand même au bout d'un quart de seconde (la page ne reste jamais figée sans fenêtre).
+    let voulu = null, parDelai = false, repondu = false;
+    const rendre = () => {
+      if (pageFigeeA === null || document.body.classList.contains('couche-ouverte')) return false;
+      voulu = pageFigeeA; libererPage();
+      return true;
+    };
+    const minuterie = setTimeout(() => { if (!repondu && rendre()) parDelai = true; }, 250);
+    const reponse = () => {
+      repondu = true; clearTimeout(minuterie);
+      if (!parDelai) { rendre(); return; }
+      // Réponse de l'app arrivée après coup : si elle a ramené la vue en haut entre-temps, la position est remise.
+      if (voulu > 1 && (window.scrollY || 0) < 1 && defilementGele === null && pageFigeeA === null) defilerVrai(0, voulu);
+    };
+    appelNatif('Onglets', 'gelerDefilement', { actif: false }).then(reponse, reponse);
   }
 }
 if (typeof MutationObserver === 'function') new MutationObserver(majDefilementCouche).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 window.addEventListener('scroll', () => {
-  if (defilementGele !== null && document.body.classList.contains('couche-ouverte') && Math.abs(window.scrollY - defilementGele) > 1) window.scrollTo(0, defilementGele);
+  if (defilementGele !== null && document.body.classList.contains('couche-ouverte') && Math.abs(window.scrollY - defilementGele) > 1) defilerVrai(0, defilementGele);
 }, { passive: true });
+
+/* =====================================================================
+   TOUCHE « RETOUR » DU CLAVIER — une règle pour tous les champs des
+   fenêtres. Elle ne faisait rien presque partout : le clavier restait, il
+   fallait viser le champ suivant ou le bouton du doigt.
+     - un autre champ à taper suit dans la fenêtre : on y passe (touche
+       « suivant ») ;
+     - c'est le dernier d'une petite fenêtre (un ou deux champs : pseudo,
+       connexion, mot de passe) : son bouton principal est actionné ;
+     - sinon (long formulaire, recherche) : le clavier se range, rien n'est
+       enregistré à l'insu de la personne.
+   Les champs qui gèrent déjà la touche (quantité d'une portion, pseudo)
+   gardent leur comportement ; une zone de texte garde son retour à la ligne.
+   ===================================================================== */
+function champsATaper(boite) {
+  return [...boite.querySelectorAll(CHAMP_A_CLAVIER)].filter(c => c.getClientRects().length && !c.disabled && !c.readOnly && c.tagName !== 'TEXTAREA' && getComputedStyle(c).visibility !== 'hidden');
+}
+function suiteDuChamp(champ) {
+  const boite = boiteDuChamp(champ);
+  if (!boite || champ.tagName === 'TEXTAREA') return null;
+  if (champ.type === 'search' || /recherche|-q$/.test(champ.id || '')) return { sorte: 'search' };
+  const champs = champsATaper(boite), i = champs.indexOf(champ);
+  if (i >= 0 && i < champs.length - 1) return { sorte: 'next', suivant: champs[i + 1] };
+  const bouton = [...boite.querySelectorAll('.btn-primary, .fen-enregistrer')].find(b => b.getClientRects().length && !b.disabled);
+  if (bouton && (champs.length <= 2 || champ.type === 'password')) return { sorte: 'go', bouton };
+  return { sorte: 'done' };
+}
+// La touche annonce ce qu'elle fera (« suivant », « OK », « rechercher »).
+document.addEventListener('focusin', e => {
+  const champ = e.target;
+  if (!champ || !champ.matches || !champ.matches(CHAMP_A_CLAVIER) || champ.hasAttribute('enterkeyhint')) return;
+  const suite = suiteDuChamp(champ);
+  if (suite) champ.enterKeyHint = suite.sorte;
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey) return;
+  const champ = e.target;
+  if (!champ || !champ.matches || !champ.matches(CHAMP_A_CLAVIER) || champ.form) return;
+  // Géré par le champ lui-même (attribut onkeydown) : on ne double pas son action.
+  if (champ.hasAttribute('onkeydown')) return;
+  const suite = suiteDuChamp(champ);
+  if (!suite) return;
+  e.preventDefault();
+  if (suite.sorte === 'next') { suite.suivant.focus(); if (suite.suivant.select) try { suite.suivant.select(); } catch (err) {} }
+  else if (suite.sorte === 'go') { champ.dispatchEvent(new Event('change', { bubbles: true })); suite.bouton.click(); }
+  else champ.blur();
+});
+
+/* =====================================================================
+   BOUTONS QUI ATTENDENT LE SERVEUR — ils le montrent. Une action lancée
+   par un bouton et qui attend une réponse (invitation, demande de gymbro,
+   synchronisation, suppression…) laissait l'écran muet pendant ce temps :
+   on retouchait le bouton, ou on croyait l'appli bloquée. Le bouton touché
+   passe en attente (estompé, battant, insensible) si la réponse tarde plus
+   d'un instant, et revient à lui quand elle arrive.
+   ===================================================================== */
+let boutonTouche = null;
+document.addEventListener('click', e => {
+  boutonTouche = e.target && e.target.closest ? e.target.closest('button, [role="button"], a.btn') : null;
+  setTimeout(() => { boutonTouche = null; }, 0);
+}, true);
+function occuper(bouton, promesse) {
+  if (!bouton || !promesse || typeof promesse.then !== 'function' || bouton.classList.contains('occupe')) return promesse;
+  let pose = false;
+  // Une réponse immédiate ne fait pas clignoter le bouton.
+  const minuterie = setTimeout(() => { if (!bouton.isConnected) return; pose = true; bouton.classList.add('occupe'); bouton.setAttribute('aria-busy', 'true'); }, 160);
+  const fin = () => { clearTimeout(minuterie); if (pose) { bouton.classList.remove('occupe'); bouton.removeAttribute('aria-busy'); } };
+  promesse.then(fin, fin);
+  return promesse;
+}
+['inviterDuo', 'encouragerGymbro', 'basculerRespectFil', 'demanderGymbro', 'repondreGymbro', 'annulerLienGymbro', 'comparerGymbro', 'signalerGymbro', 'bloquerGymbro',
+  'basculerPartageSeances', 'supprimerPhotoProgression', 'synchroniser', 'repondreDefi', 'quitterDefi', 'deconnexionCompte', 'supprimerMonCompte', 'refuserAccord',
+  'exporterDonneesUtilisateurAdmin', 'importerDonneesUtilisateurAdmin', 'ouvrirJournalAdmin', 'basculerProAdmin', 'chargerErreursAdmin', 'publierMessageAdmin',
+  'nettoyerDoublonsAlimentsPartages', 'sauvegarderEditionAliment', 'sauvegarderEditionExerciceAdmin', 'supprimerRecetteAdmin', 'basculerPartageRecetteAdmin'].forEach(nom => {
+  const f = window[nom];
+  if (typeof f !== 'function') return;
+  window[nom] = function () { const b = boutonTouche; return occuper(b, f.apply(this, arguments)); };
+});
 
 /* =====================================================================
    NOUVELLE VERSION EN LIGNE — sur iPhone, l'appli reste ouverte en
