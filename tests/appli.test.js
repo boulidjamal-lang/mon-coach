@@ -9180,51 +9180,6 @@ test("app iPhone : une fenêtre ne fait pas sortir le clavier toute seule (le ch
   assert.equal(site.poids, 'macros-popup-poids');
 });
 
-test("app iPhone : le message du coach du jour est rédigé par l'IA de l'iPhone à partir des constats calculés (gardé, quantités en gras) ; sans IA ou si elle échoue, le message calculé reste", () => avecAppli({ natif: true }, async ({ page }) => {
-  const r = await page.evaluate(async () => {
-    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
-    try { localStorage.removeItem('anqa_coach_ia'); } catch (e) {}
-    window.__reponsesNatives['IAApple.etat'] = { appareil: true, vision: true };
-    const consignes = [];
-    let reponse = async () => ({ texte: '« Il te reste 1 200 ml d\'eau à boire : garde ta gourde à portée de main. »' });
-    window.__reponsesNatives['IAApple.analyser'] = a => { consignes.push(a.prompt); return reponse(); };
-    await majEtatIAIphone();
-    allerA('repas'); renderApp(); await attendre(300);
-    const texte = () => document.querySelector('#coach-jour .coach-texte').innerHTML;
-    const ia = texte();
-    renderApp(); await attendre(200);
-    const res = { ia, appels: consignes.length, consigne: consignes[0] || '', garde: texte() };
-    // L'IA échoue : le message calculé, sans nouvel essai à chaque redessin.
-    try { localStorage.removeItem('anqa_coach_ia'); } catch (e) {}
-    reponse = async () => { throw new Error('indisponible'); };
-    renderApp(); await attendre(300);
-    res.echec = texte(); res.appelsApresEchec = consignes.length;
-    renderApp(); await attendre(200);
-    res.appelsEncore = consignes.length;
-    // L'app a planté pendant une demande (marque restée) : au lancement suivant, plus de coach par l'IA.
-    localStorage.setItem('anqa_coach_ia_plante', '1'); try { localStorage.removeItem('anqa_coach_ia'); } catch (e) {}
-    renderApp(); await attendre(200);
-    res.apresPlantage = consignes.length;
-    changerReglageIA('coach', true);
-    res.relance = localStorage.getItem('anqa_coach_ia_plante');
-    // Coach désactivé dans les réglages : jamais d'appel.
-    try { localStorage.removeItem('anqa_coach_ia'); } catch (e) {}
-    changerReglageIA('coach', false); renderApp(); await attendre(200);
-    res.sansCoach = consignes.length;
-    return res;
-  });
-  assert.equal(r.ia, "Il te reste <b>1 200 ml</b> d'eau à boire&nbsp;: garde ta gourde à portée de main.");
-  assert.equal(r.appels, 1, 'une seule demande pour ces constats');
-  assert.match(r.consigne, /constats du jour/);
-  assert.match(r.consigne, /N'invente aucun chiffre/);
-  assert.equal(r.garde, r.ia, 'redessinée, la carte garde le message');
-  assert.ok(r.echec && !/coach-pense/.test(r.echec) && !/gourde/.test(r.echec), "l'IA échoue : le message calculé");
-  assert.equal(r.appelsEncore, r.appelsApresEchec, 'pas de nouvel essai à chaque redessin');
-  assert.equal(r.apresPlantage, r.appelsEncore, "après un plantage pendant une demande : plus d'appel");
-  assert.equal(r.relance, null, 'réactiver le coach dans les réglages le relance');
-  assert.equal(r.sansCoach, r.appelsEncore, 'coach désactivé : aucun appel');
-}));
-
 test("nouveau design (bêta) : désactivé par défaut (rien ne change) ; activé dans les réglages, la frise des repas, la régularité du profil, la photo du repas analysé et la couleur de l'onglet ; gardé sur l'appareil", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const attendre = ms => new Promise(ok => setTimeout(ok, ms));

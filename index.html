@@ -5661,91 +5661,15 @@ function majCoach(day, totals, t) {
   }
   const [principal, ...autres] = constats;
   const analyse = autres.slice(0, 6);
-  // Rédigé par l'IA de l'iPhone quand elle est là (déjà prêt pour ces constats, ou demandé).
-  const ia = coachIA(constats);
-  const texteTete = ia.texte || principal.texte;
+  const texteTete = principal.texte;
   el.innerHTML = `<span class="coach-icone" aria-hidden="true"><svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /></svg></span>
     <div class="coach-corps"><small>Coach du jour</small><p class="coach-texte">${texteTete}</p>
       ${principal.action ? `<div class="coach-actions">${boutonCoachHTML(principal.action)}</div>` : ''}
       ${analyse.length ? `<button type="button" class="coach-plus" aria-expanded="${coachAnalyseOuverte}" onclick="basculerAnalyseCoach()">${coachAnalyseOuverte ? 'Masquer l\'analyse' : 'Voir l\'analyse complète'}<span class="coach-nb">${analyse.length}</span></button>
       <ul class="coach-analyse"${coachAnalyseOuverte ? '' : ' hidden'}>${analyse.map(c => `<li><span class="coach-pt" aria-hidden="true">${iconeCoach(c.icone)}</span><div><p>${c.texte}</p>${boutonCoachHTML(c.action, true)}</div></li>`).join('')}</ul>` : ''}
     </div>`;
-  if (ia.attente) coachPense(el.querySelector('.coach-texte'));
-  else ecrireCoach(el.querySelector('.coach-texte'), texteTete);
+  ecrireCoach(el.querySelector('.coach-texte'), texteTete);
   coachCalcule = { jour: todayStr(), heure: new Date().getHours() };
-}
-
-/* Le message du coach rédigé par l'IA de l'iPhone (Apple Intelligence ou
-   Gemma, selon le réglage « Coach du jour et bilans ») à partir des constats
-   calculés ici : elle n'en change que la tournure, jamais les chiffres. Une
-   réponse par ensemble de constats (gardée : la carte se redessine souvent) ;
-   sans IA, ou si elle échoue, le message calculé reste. */
-const COACH_IA_LS = 'anqa_coach_ia';
-var coachIAEnCours = '';
-/* Garde-fou : sur iOS 27.2, une erreur d'Apple Intelligence ferme l'app sans
-   qu'on puisse l'intercepter. Une demande du coach est notée avant de partir ;
-   si l'app est rouverte sans qu'elle soit finie (elle a planté), le coach par
-   l'IA s'arrête : le message calculé reste. Il repart quand on réactive
-   « Coach du jour et bilans » dans les réglages de l'IA. Gemma n'est pas
-   chargé pour le coach (3,6 Go à l'ouverture de l'app) : seulement Apple
-   Intelligence. */
-const COACH_IA_ENCOURS_LS = 'anqa_coach_ia_encours', COACH_IA_PLANTE_LS = 'anqa_coach_ia_plante';
-try { if (localStorage.getItem(COACH_IA_ENCOURS_LS)) { localStorage.setItem(COACH_IA_PLANTE_LS, '1'); localStorage.removeItem(COACH_IA_ENCOURS_LS); } } catch (e) {}
-function moteurCoachIA() {
-  let plante = false;
-  try { plante = localStorage.getItem(COACH_IA_PLANTE_LS) === '1'; } catch (e) {}
-  const m = typeof moteurIAActif === 'function' ? moteurIAActif() : 'gemini';
-  return m === 'apple' && reglagesIA().coach && !plante ? m : null;
-}
-function texteBrutCoach(html) { const d = document.createElement('div'); d.innerHTML = html; return d.textContent.replace(/\s+/g, ' ').trim(); }
-function cleCoachIA(constats, moteur) {
-  return empreinteTexte([todayStr(), moteur].concat(constats.slice(0, 4).map(c => texteBrutCoach(c.texte))).join('\u0001'));
-}
-function coachIA(constats) {
-  const moteur = currentDate === todayStr() ? moteurCoachIA() : null;
-  if (!moteur || !constats.length) return {};
-  const cle = cleCoachIA(constats, moteur);
-  let garde = null;
-  try { garde = JSON.parse(localStorage.getItem(COACH_IA_LS) || 'null'); } catch (e) {}
-  if (garde && garde.cle === cle && garde.texte) return { texte: garde.texte };
-  if (garde && garde.cle === cle && garde.echec) return {};
-  if (coachIAEnCours !== cle) { coachIAEnCours = cle; demanderCoachIA(constats, moteur, cle); }
-  return { attente: true };
-}
-function consigneCoachIA(constats) {
-  return "Tu es le coach nutrition et sport de l'utilisateur, dans son appli. Voici les constats du jour, du plus important au moins important. "
-    + "Ils sont calculés par l'appli et exacts :\n" + constats.slice(0, 4).map((c, i) => `${i + 1}. ${texteBrutCoach(c.texte)}`).join('\n')
-    + "\n\nÉcris le message du coach du jour : une ou deux phrases courtes, en français, en tutoyant, bienveillant et concret, centré sur le constat 1 "
-    + "(mentionne le 2 seulement s'il est utile). N'invente aucun chiffre ni aucun aliment : reprends seulement ceux des constats. "
-    + "Pas de salutation, pas d'emoji, pas de mise en forme. Réponds uniquement par le message.";
-}
-// Le texte de l'IA, nettoyé ; ses quantités (kcal, g, ml, L, pas, min) en gras comme les messages calculés.
-function texteCoachIA(brut) {
-  let t = String(brut || '').replace(/[*_#`>]/g, '').replace(/^\s*["«“]\s*|\s*["»”]\s*$/g, '').replace(/\s+/g, ' ').trim();
-  if (t.length < 12) return '';
-  if (t.length > 280) t = t.slice(0, 280).replace(/\s+\S*$/, '') + '…';
-  return escapeHtml(t).replace(/ ([:;!?])/g, '\u00a0$1')
-    .replace(/(\d[\d\s\u00a0\u202f.,]*\s?(?:kcal|g|ml|L|pas|min|km)\b)/g, '<b>$1</b>');
-}
-async function demanderCoachIA(constats, moteur, cle) {
-  let texte = '';
-  try {
-    const consigne = consigneCoachIA(constats);
-    try { localStorage.setItem(COACH_IA_ENCOURS_LS, cle); } catch (e) {}
-    const r = await avecDelaiIA(NATIF.IAApple.analyser({ prompt: consigne }).then(x => x && x.texte), 15000);
-    texte = texteCoachIA(r);
-  } catch (e) {}
-  try { localStorage.removeItem(COACH_IA_ENCOURS_LS); } catch (e) {}
-  if (coachIAEnCours !== cle) return;
-  coachIAEnCours = '';
-  try { localStorage.setItem(COACH_IA_LS, JSON.stringify(texte ? { cle, texte } : { cle, echec: true })); } catch (e) {}
-  rafraichirCoach();
-}
-// L'IA rédige : les trois points de la carte, en attendant.
-function coachPense(p) {
-  if (!p) return;
-  coachEcriture.texte = '';
-  p.innerHTML = '<span class="coach-pense" aria-hidden="true"><i></i><i></i><i></i></span>';
 }
 function basculerAnalyseCoach() {
   coachAnalyseOuverte = !coachAnalyseOuverte;
@@ -10335,7 +10259,6 @@ function reglagesIA() {
   return { moteur: ['gemini', 'locale'].includes(r.moteur) ? r.moteur : 'apple', web: r.web !== false, coach: r.coach !== false };
 }
 function changerReglageIA(cle, valeur) {
-  if (cle === 'coach' && valeur) { try { localStorage.removeItem('anqa_coach_ia_plante'); } catch (e) {} }
   const r = Object.assign(reglagesIA(), { [cle]: valeur });
   try { localStorage.setItem(IA_REGLAGES_LS, JSON.stringify(r)); } catch (e) {}
   dessinerReglagesIA();
@@ -11415,7 +11338,7 @@ async function geminiGenerate(parts, type) {
   }
   return (await geminiTextes(parts, type, 1))[0];
 }
-if (NATIF && NATIF.IAApple) majEtatIAIphone().then(() => { majLigneIA(); if (typeof rafraichirCoach === 'function') rafraichirCoach(); });
+if (NATIF && NATIF.IAApple) majEtatIAIphone().then(majLigneIA);
 /* Plusieurs réponses à une même demande, en une seule requête (candidateCount) :
    le texte de chacune. Si le modèle refuse plusieurs réponses, une seule (et
    on s'en souvient pour ce modèle). */
