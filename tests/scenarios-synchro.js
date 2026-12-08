@@ -262,10 +262,13 @@ function scenariosChoisis() {
       noter('tel', 'Flocons'), sync('tel'), sync('tab'), sync('tel'), noter('tab', 'Pain'), sync('tab'), sync('tel'), { dev: 'tel', t: 'rouvrir' }, sync('tel'), sync('tab')] }
   ];
   // Plus de 200 journées à envoyer d'un coup, et le second lot échoue ; une journée déjà partie est modifiée avant la reprise.
-  const jours = Array.from({ length: 230 }, (x, k) => jourMoins(k + 1));
+  // Les journées sont notées de la plus ancienne à la plus récente : les lots se font dans l'ordre des dates, le même
+  // pour l'appli web (ordre d'arrivée des journées) et pour le cœur Swift (ordre des dates). La journée modifiée est
+  // dans le premier lot, et assez récente pour avoir une base (moins de 60 jours).
+  const jours = Array.from({ length: 230 }, (x, k) => jourMoins(230 - k));
   liste.push({ nom: "plus de 200 journées à envoyer et un lot qui échoue", etapes: [].concat(
     jours.map(j => noter('tel', 'Riz ' + j, 'lunch', j)), [sync('tel')], jours.map(j => noter('tel', 'Poulet ' + j, 'lunch', j)),
-    [sync('tel', { panne: { table: 'journees', op: 'upsert', rang: 2 } }), noter('tel', 'Salade', 'lunch', jours[0]), sync('tel'), sync('tab', { raison: 'manuel' })]) });
+    [sync('tel', { panne: { table: 'journees', op: 'upsert', rang: 2 } }), noter('tel', 'Salade', 'lunch', jourMoins(40)), sync('tel'), sync('tab', { raison: 'manuel' })]) });
   return liste.map((sc, k) => ({ graine: -(k + 1), nom: sc.nom, decalage: sc.decalage || 0, etapes: sc.etapes.concat(accord()), attendu: sc.attendu }));
 }
 
