@@ -254,7 +254,10 @@ function scenariosChoisis() {
       sync('tel'), sync('tab'), { dev: 'tel', t: 'programme', id: 'p1', nom: 'Push A' },
       sync('tel', { pendant: { table: 'programmes_musculation', op: 'upsert', geste: { t: 'supprimer', table: 'seances_musculation', id: 's1' } } }), sync('tel'), sync('tel', { raison: 'manuel' }),
       sync('tab'), { dev: 'tab', t: 'seance', id: 's2', jour: J, fin: T0 }, sync('tab'),
-      sync('tel', { pendant: { table: 'seances_musculation', op: 'select', geste: { t: 'supprimer', table: 'seances_musculation', id: 's0' } } }), sync('tel'), sync('tab')] },
+      sync('tel', { pendant: { table: 'seances_musculation', op: 'select', geste: { t: 'supprimer', table: 'seances_musculation', id: 's0' } } }), sync('tel'), sync('tab'),
+      // Et dans la même collection : une séance part, une autre est supprimée pendant cet envoi.
+      { dev: 'tel', t: 'seance', id: 's3', jour: J, fin: T0 + 600e3 },
+      sync('tel', { pendant: { table: 'seances_musculation', op: 'upsert', geste: { t: 'supprimer', table: 'seances_musculation', id: 's2' } } }), sync('tel'), sync('tel', { raison: 'manuel' }), sync('tab')] },
     { nom: "une journée tout juste reçue, modifiée avant la fin de la synchro, garde ce qu'on y a noté", etapes: [
       sync('tel'), noter('tab', 'Flocons'), sync('tab'), { dev: 'tel', t: 'profil', cle: 'weight', valeur: 72 },
       sync('tel', { pendant: { table: 'profil', op: 'upsert', geste: sans(noter('tel', 'Pomme')) } }), noter('tab', 'Pain'), sync('tab'), sync('tel'), sync('tab')] },
