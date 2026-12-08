@@ -2535,6 +2535,7 @@
     <div id="reader" class="seulement-web"></div>
     <p class="note note-explicative seulement-web" style="margin:-6px 2px 14px;">Touchez l'image si la mise au point ne s'accroche pas sur le code-barres (redémarre la caméra sur iPhone).</p>
 
+    <p class="note" id="barcode-etat" role="status" style="margin:10px 2px 0;"></p>
     <div id="barcode-result" class="hidden" style="margin-top: 16px; border-top: 1px solid var(--verre-brd); padding-top: 14px;">
       <div class="input-group">
         <label for="barcode-name">Produit trouvé</label>
@@ -3299,6 +3300,9 @@ function delaiDemande(url) {
 }
 function fetchSupabase(entree, options) {
   const url = typeof entree === 'string' ? entree : String((entree && entree.url) || '');
+  // Session reconnue sur l'appareil mais pas encore confirmée par le serveur (lancement sans réseau, voir initAuth) :
+  // seules les demandes de connexion partent. Les autres partiraient sans identité.
+  if (sessionAConfirmer && !/\/auth\/v1\//.test(url)) return Promise.reject(erreurPanneReseau());
   // L'appelant a déjà son propre arrêt : on ne s'en mêle pas.
   if ((options && options.signal) || typeof AbortController === 'undefined') {
     return fetch(entree, options).catch(e => { throw (e && e.name === 'AbortError' ? e : erreurPanneReseau()); });
@@ -7896,6 +7900,14 @@ function ecranDemarrageAffiche() {
   const e = document.getElementById('splash-screen');
   return !!(e && e.getClientRects().length);
 }
+/* Une fenêtre qui s'ouvre toute seule (questionnaire de départ, nom d'utilisateur, invitation d'un gymbro,
+   installation) attend que l'écran soit libre : rien d'ouvert, plus d'écran de démarrage, et pas de fenêtre sur le
+   point de s'ouvrir (« Par où veux-tu commencer ? » vient 0,35 s après le questionnaire : le nom d'utilisateur
+   surgissait parfois dans l'intervalle, et les deux se retrouvaient l'une sur l'autre). */
+var suiteAccueilPrevue = false;
+function ecranOccupe() {
+  return !!document.querySelector('.modal.show, .feuille.show') || ecranDemarrageAffiche() || suiteAccueilPrevue;
+}
 /* bilanForce : le questionnaire d'accueil ne se ferme ni par Escape, ni
    par un clic a cote. Le laisser esquiver donnerait un objectif calcule
    sur les valeurs par defaut, sans que la personne le sache. */
@@ -8064,7 +8076,7 @@ function proposerInstallationSiPertinent() {
     // elle-même entre-temps (ex. Réglages) : on retentera au prochain
     // lancement plutôt que de s'incruster par-dessus. Le "vu" n'est marqué
     // qu'au moment où le pop-up s'affiche réellement, jamais avant.
-    if (document.querySelector('.modal.show, .feuille.show')) return;
+    if (ecranOccupe()) return;
     try { localStorage.setItem('installPopupVu', String(maintenant)); } catch (e) {}
     preparerModalInstallation();
     ouvrirModal('install-modal');
@@ -9861,43 +9873,73 @@ async function chercherPartageParCode(code) {
   } catch (e) { return null; }
 }
 
+/* Le produit d'OpenFoodFacts pour ce code : sa fiche, ou null s'il n'y est pas. Lève une erreur sans réponse au
+   bout de 8 s (réseau du magasin) : sans délai, la demande restait en suspens et la fenêtre muette. */
+async function chercherOFFParCode(code) {
+  const arret = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const minuterie = arret ? setTimeout(() => arret.abort(), 8000) : null;
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`, arret ? { signal: arret.signal } : undefined);
+    const j = await r.json();
+    if (j.status !== 1) return null;
+    const p = j.product; const n = p.nutriments || {};
+    // energy-kcal_100g absent (undefined) = fiche sans données nutritionnelles ;
+    // egal a 0 = vraiment zero kcal (eau, soda zero...). Le || 0 d'avant
+    // confondait les deux, et déclenchait l'avertissement "aucune calorie"
+    // même pour une eau minérale scannée, dont le 0 est parfaitement exact.
+    const kcalBrut = n['energy-kcal_100g'] !== undefined ? n['energy-kcal_100g']
+      : (n['energy_100g'] !== undefined ? n['energy_100g'] / 4.184 : undefined);
+    return {
+      name: p.product_name || 'Produit ' + code,
+      code,
+      marque: (p.brands || '').split(',')[0].trim(),
+      kcal100: Math.round(kcalBrut || 0),
+      p100: Number(n['proteins_100g']) || 0,
+      c100: Number(n['carbohydrates_100g']) || 0,
+      f100: Number(n['fat_100g']) || 0,
+      unite: uniteProbable(p),
+      sansDonneesNutrition: kcalBrut === undefined,
+      source: 'OpenFoodFacts'
+    };
+  } finally { clearTimeout(minuterie); }
+}
+let rechercheCodeEnCours = 0;
 async function chercherProduitOFFParCode(code) {
   code = String(code).trim();
   let trouve = null;
+  // La fenêtre dit ce qu'elle fait (elle restait muette pendant la recherche), et une recherche plus récente
+  // prend le pas sur celle-ci.
+  const numero = ++rechercheCodeEnCours;
+  const etat = document.getElementById('barcode-etat');
+  const dire = t => { if (etat) etat.textContent = t; };
+  document.getElementById('barcode-result').classList.add('hidden');
+  dire('Recherche du produit…');
+
+  // Chaque source a un délai (6 s pour notre base, 8 s pour OpenFoodFacts) : sans lui, sur le réseau d'un magasin,
+  // les attentes s'ajoutaient sans fin. Nos deux tables sont interrogées en même temps.
+  const borne = (p, ms) => Promise.race([Promise.resolve(p).then(v => ({ v }), () => ({ panne: true })), new Promise(ok => setTimeout(() => ok({ panne: true }), ms))]);
+  const horsLigne = typeof navigator !== 'undefined' && navigator.onLine === false;
+  let sansReseau = horsLigne;
 
   // 0) D'abord NOTRE base : un produit qu'on a déjà (renommé, corrigé,
   //    validé dans Administration) s'affiche sous son nom à nous, jamais
   //    sous celui d'OpenFoodFacts.
-  trouve = await chercherPartageParCode(code);
-  if (!trouve) { trouve = await chercherBaseParCode(code); if (trouve) trouve.dansNotreBase = true; }
-  if (trouve) retenirNomParCode(code, trouve.name);
+  if (!horsLigne) {
+    const [partage, base] = await Promise.all([borne(chercherPartageParCode(code), 6000), borne(chercherBaseParCode(code), 6000)]);
+    if (numero !== rechercheCodeEnCours) return;
+    trouve = partage.v || null;
+    if (!trouve && base.v) { trouve = base.v; trouve.dansNotreBase = true; }
+    if (trouve) retenirNomParCode(code, trouve.name);
+  }
 
   // 1) Sinon OpenFoodFacts : la base publique la plus complète.
-  if (!trouve) try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(code)}.json`);
-    const j = await r.json();
-    if (j.status === 1) {
-      const p = j.product; const n = p.nutriments || {};
-      // energy-kcal_100g absent (undefined) = fiche sans données nutritionnelles ;
-      // egal a 0 = vraiment zero kcal (eau, soda zero...). Le || 0 d'avant
-      // confondait les deux, et déclenchait l'avertissement "aucune calorie"
-      // même pour une eau minérale scannée, dont le 0 est parfaitement exact.
-      const kcalBrut = n['energy-kcal_100g'] !== undefined ? n['energy-kcal_100g']
-        : (n['energy_100g'] !== undefined ? n['energy_100g'] / 4.184 : undefined);
-      trouve = {
-        name: p.product_name || 'Produit ' + code,
-        code,
-        marque: (p.brands || '').split(',')[0].trim(),
-        kcal100: Math.round(kcalBrut || 0),
-        p100: Number(n['proteins_100g']) || 0,
-        c100: Number(n['carbohydrates_100g']) || 0,
-        f100: Number(n['fat_100g']) || 0,
-        unite: uniteProbable(p),
-        sansDonneesNutrition: kcalBrut === undefined,
-        source: 'OpenFoodFacts'
-      };
-    }
-  } catch (e) { /* réseau indisponible : on continue quand même vers ce qu'on a déjà */ }
+  if (!trouve && !horsLigne) {
+    const off = await borne(chercherOFFParCode(code), 8500);
+    if (numero !== rechercheCodeEnCours) return;
+    trouve = off.v || null;
+    sansReseau = !!off.panne;
+  }
+  dire('');
 
   // Trouvé dans OpenFoodFacts mais déjà connu sous un autre nom (renommé
   // chez nous, hors ligne de la base au moment du scan) : notre nom gagne.
@@ -9927,8 +9969,12 @@ async function chercherProduitOFFParCode(code) {
     return;
   }
 
-  // 4) Vraiment rien nulle part : jamais de cul-de-sac, on propose la main.
-  if (await confirmer("Produit introuvable (OpenFoodFacts et tes aliments déjà enregistrés). Le saisir à la main, avec ce code-barres ?", { ok: 'Saisir à la main' })) {
+  // 4) Vraiment rien nulle part : jamais de cul-de-sac, on propose la main. Sans réseau, on le dit : le produit
+  //    n'est pas « introuvable », il n'a pas pu être cherché.
+  const question = sansReseau
+    ? "Pas de réseau : ce produit n'a pas pu être cherché, et tu ne l'as pas encore mangé avec ce code-barres. Le saisir à la main ?"
+    : "Produit introuvable (OpenFoodFacts et tes aliments déjà enregistrés). Le saisir à la main, avec ce code-barres ?";
+  if (await confirmer(question, { ok: 'Saisir à la main' })) {
     saisieManuelleAvecCode(code);
   }
 }
@@ -11302,6 +11348,8 @@ async function geminiParServeur(parts, type, candidats) {
   if (statut === 0) throw lisible('Pas de connexion au serveur. Réessaie dans un instant.');
   if (statut === 401) throw lisible("Connecte-toi pour utiliser l'IA.");
   if (statut === 429) throw lisible('Quota atteint. Réessaie dans un moment.');
+  // Le serveur n'a pas eu de réponse de l'IA dans son délai : l'essai est rendu, le message le dit simplement.
+  if (statut === 504) throw lisible("L'IA met trop de temps à répondre pour l'instant. Réessaie dans un moment : cet essai ne t'a pas été compté.");
   if (statut === 503) throw lisible(/configurée/.test(corps.erreur || '') ? corps.erreur : 'Gemini est surchargé pour le moment (forte demande). Réessaie dans une minute.');
   const message = (corps.error && corps.error.message) || corps.erreur || ('HTTP ' + statut);
   if (statut === 400 && candidats > 1 && /candidat/i.test(message)) throw Object.assign(new Error(message), { candidatsRefuses: true });
@@ -14238,17 +14286,62 @@ function confSupabase() {
 /* Ecoute les changements de session (connexion, déconnexion, jeton
    rafraîchi au retour d'un onglet) et relance une synchro avec le bon
    identifiant à chaque bascule. */
+/* La personne déjà connectée reste chez elle sans réseau. La bibliothèque garde sa session sur l'appareil, mais
+   rouverte plus d'une heure après (jeton à renouveler) sans réseau, elle ne rendait aucune session : la fenêtre de
+   connexion revenait, et l'appli restait inutilisable jusqu'au retour du réseau (salle de sport, métro, avion), alors
+   que toutes les données sont sur l'appareil. Tant que cette session gardée existe (la bibliothèque l'efface
+   elle-même dès qu'elle n'est plus valable : déconnexion, accès retiré), la personne est reconnue à partir d'elle,
+   tout de suite. Ce qui demande le serveur (chargements du compte, synchro) attend qu'il ait confirmé la session :
+   parties avant, ces demandes arriveraient sans identité, et leurs réponses vides passeraient pour « pas de nom
+   d'utilisateur », « pas d'abonnement », « rien sur le serveur ». */
+var sessionAConfirmer = false;   // reconnue par la session gardée, pas encore confirmée par le serveur
+let compteCharge = null;         // compte dont les chargements du serveur sont partis
+function utilisateurGarde() {
+  try {
+    const cle = 'sb-' + new URL(confSupabase().url).hostname.split('.')[0] + '-auth-token';
+    const s = JSON.parse(localStorage.getItem(cle) || 'null');
+    const u = s && s.user;
+    return u && typeof u.id === 'string' && u.id && typeof s.refresh_token === 'string' && s.refresh_token ? u : null;
+  } catch (e) { return null; }
+}
+function suivreSession(session) {
+  const garde = session ? null : utilisateurGarde();
+  sessionAConfirmer = !session && !!garde;
+  definirSessionUtilisateur(session ? session.user : garde);
+}
+/* Redemande à la bibliothèque de renouveler le jeton : réussi, elle l'annonce (onAuthStateChange) et tout repart.
+   Tout de suite au retour du réseau ou dans l'appli (`maintenant`) ; sinon au plus une fois toutes les 8 s, et tant
+   que la session n'est pas confirmée et que l'appareil se dit en ligne, on réessaie (la bibliothèque, elle, ne
+   réessaie que toutes les 30 s : au retour du réseau, la synchro attendait jusque-là). */
+let derniereRelanceSession = 0, relanceSessionPrevue = null;
+function relancerSession(maintenant) {
+  if (!supa || !supa.auth || !sessionAConfirmer) return;
+  const attente = maintenant ? 0 : Math.max(0, 8000 - (Date.now() - derniereRelanceSession));
+  if (attente > 0) {
+    if (!relanceSessionPrevue) relanceSessionPrevue = setTimeout(() => { relanceSessionPrevue = null; relancerSession(); }, attente);
+    return;
+  }
+  clearTimeout(relanceSessionPrevue); relanceSessionPrevue = null;
+  derniereRelanceSession = Date.now();
+  supa.auth.getSession().then(({ data }) => {
+    if (data && data.session) { if (sessionAConfirmer) suivreSession(data.session); }
+    else if (sessionAConfirmer && !(typeof navigator !== 'undefined' && navigator.onLine === false)) relancerSession();
+  }, () => {});
+}
 function initAuth() {
   if (!supa || !supa.auth) return;
+  // Reconnue tout de suite : la bibliothèque, elle, peut attendre le serveur jusqu'au délai avant de répondre.
+  const garde = utilisateurGarde();
+  if (garde) { sessionAConfirmer = true; definirSessionUtilisateur(garde); }
   supa.auth.getSession().then(({ data }) => {
-    definirSessionUtilisateur(data && data.session ? data.session.user : null);
+    suivreSession(data && data.session ? data.session : null);
     // On attend de savoir s'il y a déjà une session avant de décider s'il
     // faut montrer la gate : sinon elle apparaîtrait une fraction de seconde
     // même pour quelqu'un déjà connecté, le temps que la réponse arrive.
     verifierConnexionObligatoire();
   });
   supa.auth.onAuthStateChange((event, session) => {
-    definirSessionUtilisateur(session ? session.user : null);
+    suivreSession(session || null);
     // Lien de réinitialisation cliqué dans l'email : Supabase établit une
     // session temporaire et signale l'événement plutôt qu'une simple
     // connexion. On ouvre directement la saisie du nouveau mot de passe —
@@ -14286,12 +14379,21 @@ function definirSessionUtilisateur(user) {
     // personne resterait coincée devant une modale qui refuse de se fermer.
     connexionObligatoire = false;
     fermerModal('compte-modal');
+    // Session gardée, pas encore confirmée par le serveur (voir initAuth) : ce que l'appareil sait déjà s'applique,
+    // les chargements du compte et la synchro partiront à la confirmation.
+    if (sessionAConfirmer) {
+      if (!memeCompte) { appliquerEtatPro(); majEtatSync('hors-ligne', 'Pas de réponse du serveur pour l’instant : les données restent sur cet appareil, l’envoi reprendra au retour du réseau.'); }
+      return;
+    }
     verifierStatutCompte();
     // Même compte que juste avant (session relue au démarrage puis annoncée
     // par Supabase, jeton rafraîchi) : tout est déjà chargé. Tout relancer
     // faisait tourner plusieurs chargements à la fois, dont un qui
     // redemandait le nom d'utilisateur qu'on venait d'enregistrer.
-    if (memeCompte) return;
+    if (memeCompte && compteCharge === sessionUtilisateur.id) return;
+    // Reconnue sans réseau puis confirmée : même personne, mais rien n'a encore été demandé au serveur.
+    const confirmation = memeCompte;
+    compteCharge = sessionUtilisateur.id;
     verifierAccord(user);
     chargerMonPseudo();
     chargerMonProfil();
@@ -14313,9 +14415,11 @@ function definirSessionUtilisateur(user) {
     // éventuellement proposer l'installation, jamais avant (elle empilerait
     // sa pop-up sur la modale de connexion, obligatoire tant qu'elle est ouverte).
     proposerInstallationSiPertinent();
+    if (confirmation) synchroniser('connexion');
   } else {
     // Déconnexion (ou aucune session au tout premier chargement) : l'appli
     // se reverrouille immédiatement, sans exception.
+    compteCharge = null;
     connexionObligatoire = true;
     accordObligatoire = false;
     fermerModal('accord-modal');
@@ -14459,13 +14563,47 @@ function majUICompte() {
   if (btnSyncReglages) btnSyncReglages.classList.toggle('hidden', !estAdmin);
 }
 
+/* Ce que le serveur de connexion répond, dit en français avec quoi faire. Il répond en anglais (« Email not
+   confirmed », « For security purposes, you can only request this after 43 seconds ») : hors des quatre cas prévus,
+   la phrase s'affichait telle quelle. Reconnu par son code quand il en donne un, sinon par son texte. */
 function messageAuth(e) {
-  const m = (e && e.message) || '';
-  if (/invalid login credentials/i.test(m)) return 'Adresse ou mot de passe incorrect.';
-  if (/user already registered/i.test(m)) return 'Un compte existe déjà avec cette adresse : connecte-toi plutôt.';
+  const m = String((e && e.message) || ''), code = String((e && e.code) || '');
+  const est = (c, motif) => code === c || motif.test(m);
+  if (estMessageReseau(m)) return 'Connexion impossible : ' + MESSAGE_PANNE_RESEAU;
+  if (est('invalid_credentials', /invalid login credentials/i)) return 'Email ou mot de passe incorrect.';
+  if (est('email_not_confirmed', /email not confirmed/i)) return "Ton adresse n'est pas encore confirmée : ouvre le lien reçu par email (regarde aussi dans les indésirables), puis reviens te connecter.";
+  if (est('user_already_exists', /user already registered/i) || code === 'email_exists') return 'Un compte existe déjà avec cette adresse : connecte-toi plutôt.';
   if (/password should be at least/i.test(m)) return 'Mot de passe trop court (6 caractères minimum).';
-  if (/email/i.test(m) && /invalid/i.test(m)) return 'Adresse email invalide.';
-  return m || "Une erreur est survenue, réessaie.";
+  if (est('weak_password', /password (is too weak|should contain)/i)) return 'Mot de passe trop simple : choisis-en un plus long ou plus varié.';
+  if (est('same_password', /different from the old password/i)) return 'Ce mot de passe est déjà le tien : choisis-en un autre.';
+  if (est('email_address_invalid', /email address .* is invalid/i) || (/email/i.test(m) && /invalid/i.test(m) && !/link/i.test(m))) return 'Adresse email invalide.';
+  const attente = /after (\d+) seconds?/i.exec(m);
+  if (attente) return `Trop de demandes à la suite : patiente ${attente[1]} secondes, puis réessaie.`;
+  if (est('over_email_send_rate_limit', /email rate limit/i)) return "Trop d'emails demandés à la suite : patiente quelques minutes, puis réessaie.";
+  if (est('over_request_rate_limit', /rate limit/i) || (e && e.status === 429)) return "Trop d'essais à la suite : patiente une minute, puis réessaie.";
+  if (est('otp_expired', /link is invalid or has expired|token has expired or is invalid/i) || est('session_not_found', /auth session missing/i) || code === 'session_missing')
+    return "Ce lien n'est plus valable (déjà utilisé, ou trop ancien) : redemande un email avec « Mot de passe oublié ? ».";
+  if (est('signup_disabled', /signups? not allowed/i)) return "La création de compte est fermée pour l'instant.";
+  if (est('user_banned', /user is banned/i)) return "Ce compte a été suspendu. Contacte l'administrateur.";
+  return m ? 'Le serveur a refusé la demande : ' + m : "Une erreur est survenue, réessaie.";
+}
+/* Lien d'email périmé ou déjà utilisé (confirmation d'adresse, nouveau mot de passe) : le serveur renvoie sur le site
+   avec l'erreur dans l'adresse. Elle n'était lue nulle part : la page s'ouvrait comme si de rien n'était. Elle est
+   dite dans la fenêtre de connexion, puis retirée de l'adresse. */
+function lireErreurLienEmail() {
+  let brut = '';
+  try { brut = (location.hash || '').replace(/^#/, '') || (location.search || '').replace(/^\?/, ''); } catch (e) { return; }
+  if (!/(^|&)error(_code|_description)?=/.test(brut)) return;
+  const p = new URLSearchParams(brut);
+  const texte = messageAuth({ message: p.get('error_description') || p.get('error') || '', code: p.get('error_code') || '' });
+  try {
+    const reste = new URLSearchParams(location.search);
+    ['error', 'error_code', 'error_description'].forEach(k => reste.delete(k));
+    history.replaceState(null, '', location.pathname + (reste.toString() ? '?' + reste : ''));
+  } catch (e) {}
+  const note = document.getElementById('note-compte');
+  if (note && !sessionUtilisateur) note.textContent = texte;
+  else if (typeof afficherInfo === 'function') afficherInfo(texte);
 }
 
 /* Fenêtre de connexion, deux modes : « Se connecter » (par défaut) et
@@ -14508,7 +14646,7 @@ async function connexionOuCreerCompte() {
     if (note) note.textContent = '';
     document.getElementById('compte-mdp-input').value = '';
   } catch (e) {
-    if (note) note.textContent = /invalid login credentials/i.test((e && e.message) || '') ? 'Email ou mot de passe incorrect.' : messageAuth(e);
+    if (note) note.textContent = messageAuth(e);
   }
 }
 async function creerCompte() {
@@ -14553,7 +14691,11 @@ async function creerCompte() {
     if (note) note.textContent = '';
     document.getElementById('compte-mdp-input').value = '';
   } else {
-    if (note) note.textContent = 'Compte créé : vérifie ta boîte mail pour confirmer ton adresse, puis reviens te connecter avec ce même mot de passe.';
+    // Le compte attend la confirmation de l'adresse. La fenêtre repasse en « Se connecter », adresse et mot de passe
+    // gardés : au retour, il n'y a plus qu'à toucher le bouton (restée sur « Créer mon compte », elle faisait
+    // recréer le compte, et répondait « Un compte existe déjà »).
+    choisirModeCompte('connexion');
+    if (note) note.textContent = 'Compte créé : ouvre le lien reçu par email pour confirmer ton adresse, puis reviens ici toucher « Se connecter ».';
   }
 }
 async function motDePasseOublie() {
@@ -14659,7 +14801,7 @@ async function deconnexionCompte() {
   try { await synchroniser('avant-deconnexion'); } catch (e) {}
   // Sans réseau (ou envoi refusé), ce qui a été noté depuis la dernière synchro n'est que sur cet appareil : la
   // déconnexion l'effaçait sans rien dire. On prévient, et on laisse le choix.
-  const horsLigne = typeof navigator !== 'undefined' && navigator.onLine === false;
+  const horsLigne = sessionAConfirmer || (typeof navigator !== 'undefined' && navigator.onLine === false);
   if (horsLigne || Object.keys(joursModifies()).length) {
     if (!(await confirmer((horsLigne ? 'Pas de réseau : ' : "L'envoi au serveur n'a pas abouti : ") + "ce que tu as noté depuis la dernière synchronisation n'a pas pu être envoyé et sera perdu si tu te déconnectes maintenant.", { ok: 'Se déconnecter quand même', danger: true }))) return;
   }
@@ -15490,7 +15632,7 @@ function proposerPseudoQuandLibre(essai) {
   // Pendant la synchro du compte, on ne sait pas encore si le questionnaire de départ va s'ouvrir : il passe
   // d'abord (cette demande s'affichait la première, puis le questionnaire venait la recouvrir en pleine saisie).
   if (syncEnCours && essai < 20) { setTimeout(() => proposerPseudoQuandLibre(essai + 1), 600); return; }
-  if (document.querySelector('.modal.show, .feuille.show') || ecranDemarrageAffiche()) {
+  if (ecranOccupe()) {
     setTimeout(() => proposerPseudoQuandLibre(essai + 1), 3000);
     return;
   }
@@ -15679,7 +15821,7 @@ function ouvrirInvitationGymbro() {
   if (!p || !sessionUtilisateur || !gymbroLiensActifs) return;
   // Elle s'ouvre toute seule (lien d'invitation suivi) : jamais par-dessus une fenêtre en cours, les conditions à
   // accepter ou le questionnaire de départ en particulier. Elle attend qu'il n'y ait plus rien d'ouvert.
-  if (document.querySelector('.modal.show, .feuille.show') || ecranDemarrageAffiche()) {
+  if (ecranOccupe()) {
     invitationGymbro = p;
     clearTimeout(ouvrirInvitationGymbro.minuteur);
     ouvrirInvitationGymbro.minuteur = setTimeout(ouvrirInvitationGymbro, 1500);
@@ -17675,7 +17817,7 @@ function verifierBilanInitial() {
   if (document.getElementById('modal-bienvenue').classList.contains('show')) return;
   // Il s'ouvre tout seul (à la fin de la synchro) : jamais par-dessus la fenêtre que la personne a sous les yeux
   // (conditions à accepter, fenêtre qu'elle vient d'ouvrir…). Il attend qu'il n'y ait plus rien d'ouvert.
-  if (document.querySelector('.modal.show, .feuille.show') || ecranDemarrageAffiche()) {
+  if (ecranOccupe()) {
     verifierBilanInitial.minuteur = setTimeout(verifierBilanInitial, 1000);
     return;
   }
@@ -17827,6 +17969,7 @@ async function onbTerminer() {
   // remplace la visite guidée imposée (proposée en lien, ici et dans la
   // carte « Premiers pas »). Jamais avant : elle s'empilerait sur la
   // modale encore ouverte.
+  suiteAccueilPrevue = true;
   setTimeout(ouvrirChoixInterets, 350);
 }
 
@@ -17940,6 +18083,7 @@ function faireEtapePremiersPas(cle) {
 }
 /* « Par où veux-tu commencer ? » */
 function ouvrirChoixInterets() {
+  suiteAccueilPrevue = false;
   interetsChoisis = INTERETS.slice();
   rendreChoixInterets();
   ouvrirModal('modal-interets');
@@ -19435,6 +19579,13 @@ async function synchroniser(raison) {
   if (!sessionUtilisateur) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     majEtatSync('hors-ligne', 'Hors ligne : les données restent sur cet appareil, l’envoi reprendra au retour du réseau.');
+    return;
+  }
+  // Session reconnue sur l'appareil, pas encore confirmée par le serveur : on le lui redemande ; confirmée, la
+  // synchro repart d'elle-même (voir initAuth).
+  if (sessionAConfirmer) {
+    majEtatSync('hors-ligne', 'Pas de réponse du serveur pour l’instant : les données restent sur cet appareil, l’envoi reprendra au retour du réseau.');
+    relancerSession();
     return;
   }
   // Une synchro déjà en vol : on note qu'il faudra recommencer plutôt que de
@@ -22082,6 +22233,7 @@ function chargerMuscu() {
   try { exercicesCommunaute = assainirListe(JSON.parse(localStorage.getItem(MUSCU_EXOS_COMMUNAUTE_KEY))); } catch (e) { exercicesCommunaute = []; }
   try { musculationSessionActive = assainirSessionActive(JSON.parse(localStorage.getItem(MUSCU_SESSION_KEY))); } catch (e) { musculationSessionActive = null; }
   if (musculationSessionActive && musculationSessionActive.demo) musculationSessionActive = null;
+  reprendreRepos();
   try { programmeEnEdition = assainirProgramme(JSON.parse(localStorage.getItem(MUSCU_PROGRAMME_EDITION_KEY))); } catch (e) { programmeEnEdition = null; }
   // Toujours appelé, même sans corrections en cache : c'est aussi ce qui
   // applique les doublons fusionnés dans le code (FUSIONS_BIBLIOTHEQUE).
@@ -22293,6 +22445,32 @@ function tempsActifSeance(s, maintenant) {
   return Math.max(0, t - (Number(s.debut) || t) - tempsMortSeance(s, t));
 }
 function dureeSeanceEnCours(s, maintenant) { return Math.min(SEANCE_DUREE_MAX_MS, tempsActifSeance(s, maintenant)); }
+/* Les minuteurs de repos suivent la séance sur l'appareil : appli rechargée, ou fermée par l'iPhone en arrière-plan
+   pendant le repos (le temps d'aller changer de musique), le repos en cours reprend où il en était. Il disparaissait :
+   au retour, plus de décompte ni de « Go ! ». */
+const MUSCU_REPOS_KEY = 'elite_musculation_repos_v1';
+function garderRepos() {
+  try {
+    if (musculationSessionActive && !musculationSessionActive.demo && Object.keys(reposActifs).length) localStorage.setItem(MUSCU_REPOS_KEY, JSON.stringify(reposActifs));
+    else localStorage.removeItem(MUSCU_REPOS_KEY);
+  } catch (e) {}
+}
+function reprendreRepos() {
+  reposActifs = {};
+  if (!musculationSessionActive) return;
+  let garde = null;
+  try { garde = JSON.parse(localStorage.getItem(MUSCU_REPOS_KEY) || 'null'); } catch (e) {}
+  if (!estObjetSimple(garde)) return;
+  Object.keys(garde).forEach(clef => {
+    const m = /^(\d+)_(\d+)$/.exec(clef), t = Number(garde[clef]);
+    if (!m || !(t > 0) || t > Date.now()) return;
+    const exo = musculationSessionActive.exercices[Number(m[1])], serie = exo && exo.series[Number(m[2])];
+    if (!serie || !serie.fait) return;
+    reposActifs[clef] = t;
+    // Repos déjà terminé pendant l'absence : affiché « Go ! », sans sonner au retour.
+    try { if (Date.now() - t >= reposCibleExo(Number(m[1])) * 1000) reposSignales[clef] = true; } catch (e) {}
+  });
+}
 function sauvegarderSessionActive() {
   // La séance en cours reste volontairement locale : elle change à chaque
   // coche, et la synchroniser en direct sur chaque case cochée coûterait
@@ -22305,6 +22483,7 @@ function sauvegarderSessionActive() {
     if (musculationSessionActive) localStorage.setItem(MUSCU_SESSION_KEY, JSON.stringify(musculationSessionActive));
     else localStorage.removeItem(MUSCU_SESSION_KEY);
   } catch (e) {}
+  garderRepos();
   majRappelsRepos();
   majRappelSeancePause();
   if (!!musculationSessionActive !== seanceConnueDesRappels) { seanceConnueDesRappels = !!musculationSessionActive; majRappels(); }
@@ -31573,6 +31752,7 @@ function enchainerExerciceSession(ei) {
 }
 function arreterRepos(ei, si) {
   delete reposActifs[ei + '_' + si];
+  garderRepos();
   majRappelsRepos();
   renderSessionModal();
 }
@@ -32701,6 +32881,7 @@ window.addEventListener('load', async () => {
   // réponse du serveur. Sans réponse (hors ligne au lancement, bibliothèque non chargée), elle restait ouverte sans
   // verrou : barre d'onglets visible par-dessus, page derrière qui défile, clavier non préparé.
   etape(majCoucheOuverte);
+  etape(lireErreurLienEmail);
   // Pas de synchroniser('démarrage') ici : la vérification de session est
   // asynchrone, donc juste après initAuth() sessionUtilisateur est encore
   // null pendant un court instant. Une synchro lancée pile à ce moment-là
@@ -32731,12 +32912,14 @@ window.addEventListener('load', async () => {
      un autre appareil a pu écrire pendant ce temps. */
   window.addEventListener('online', () => {
     if (!supa) { if (initSupabase()) initAuth(); else chargerSupabaseSiAbsent(); }
+    relancerSession(true);
     synchroniser('réseau');
   });
   window.addEventListener('offline', () => majEtatSync('hors-ligne',
     'Hors ligne : les données restent sur cet appareil, l’envoi reprendra au retour du réseau.'));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
+      relancerSession(true);
       synchroniser('retour'); verifierNouvelleVersion(); majRappels(); proposerFinSeanceOubliee();
       if (Date.now() - gymbroLiensDernierChargement > 60000) chargerLiensGymbro();
       if (Date.now() - adminAValiderDernier > 60000) { compterAValiderAdmin(); compterSignalementsAdmin(); }

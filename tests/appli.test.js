@@ -5721,8 +5721,12 @@ test("compte : un mot de passe faux le dit simplement ; « Créer un compte » �
     champ('compte-accord-sante').checked = true;
     await connexionOuCreerCompte();
     out.cree = [champ('note-compte').textContent, appels.signUp.length, appels.signUp[0] && appels.signUp[0].consentement];
+    // Compte créé, adresse à confirmer : la fenêtre est repassée en « Se connecter », adresse et mot de passe gardés.
+    out.apresCreation = { bouton: champ('compte-bouton').textContent, nom: visible('compte-pseudo-wrap'), email: champ('compte-email-input').value, mdp: champ('compte-mdp-input').value };
     // Adresse déjà inscrite : rien n'est créé, retour à la connexion.
     existe = true;
+    choisirModeCompte('creation');
+    champ('compte-pseudo-input').value = 'jamal.fit';
     champ('compte-accord-conditions').checked = true; champ('compte-accord-sante').checked = true;
     await connexionOuCreerCompte();
     out.existe = { note: champ('note-compte').textContent, bouton: champ('compte-bouton').textContent, nom: visible('compte-pseudo-wrap'), cases: [champ('compte-accord-conditions').checked, champ('compte-accord-sante').checked] };
@@ -5741,8 +5745,9 @@ test("compte : un mot de passe faux le dit simplement ; « Créer un compte » �
   assert.deepEqual(r.creation, { nom: true, cases: true, bouton: 'Créer mon compte', retour: true, mdp: 'new-password' });
   assert.deepEqual(r.sansNom, ["Choisis un nom d'utilisateur.", '']);
   assert.deepEqual(r.uneCase, ['Coche les deux cases pour créer ton compte.', 0]);
-  assert.match(r.cree[0], /^Compte créé/);
+  assert.match(r.cree[0], /^Compte créé : ouvre le lien reçu par email/);
   assert.equal(r.cree[1], 1);
+  assert.deepEqual(r.apresCreation, { bouton: 'Se connecter', nom: false, email: 'nouveau@exemple.fr', mdp: 'secret123' });
   assert.deepEqual([r.cree[2].conditions, r.cree[2].sante], [1, true]);
   assert.deepEqual(r.existe, { note: 'Un compte existe déjà avec cette adresse : connecte-toi, ou touche « Mot de passe oublié ? ».', bouton: 'Se connecter', nom: false, cases: [false, false] });
   assert.equal(r.changer, true);
