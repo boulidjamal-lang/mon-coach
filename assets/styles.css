@@ -1748,8 +1748,10 @@ body.couche-ouverte .bandeau-seance-flottant { opacity: 0; pointer-events: none;
   border: 0; background: none; padding: 0; font-family: inherit; cursor: pointer;
   font-size: 0.74rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   /* Zone de toucher : ce bouton coupe son texte (overflow), il est donc agrandi
-     par un remplissage que des marges négatives annulent dans la mise en page. */
-  padding-block: 12px; margin-block: -12px;
+     par un remplissage que des marges négatives annulent dans la mise en page.
+     Hauteur de ligne fixée : celle « par défaut » dépend de la police de
+     l'appareil, et la zone tombait à 36 px avec certaines. */
+  padding-block: 12px; margin-block: -12px; line-height: 1.2;
 }
 .serie-prec small { font-size: 0.6rem; font-weight: 600; margin-right: 1px; }
 .serie-prec--vide { cursor: default; opacity: 0.6; }

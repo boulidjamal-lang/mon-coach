@@ -4217,13 +4217,18 @@ test("bêta : dans les listes, l'aperçu SmartWorkout s'anime (sa vidéo locale 
     await new Promise(ok => setTimeout(ok, 2500));
     const vids = [...document.querySelectorAll('#picker-liste-exercices video.vignette-video')];
     res.boucles = vids.length; res.jouent = vids.filter(v => v.classList.contains('prete')).length;
+    res.cachees = vids.filter(v => getComputedStyle(v).opacity === '0').length;
     res.sources = vids.slice(0, 2).map(v => v.getAttribute('src'));
+    // Les vidéos sont en H.264 : tous les navigateurs des téléphones le lisent, pas forcément celui d'une machine de tests.
+    res.h264 = document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"') !== '';
     fermerModal('picker-exercices-modal');
     return res;
   });
   assert.match(r.html, /^<img class="vignette-sw vignette-differee" src="assets\/videos-sw\/[0-9a-f-]+\.jpg"[^>]* data-video="assets\/videos-sw\/[0-9a-f-]+\.mp4"/);
   assert.ok(r.boucles >= 1 && r.boucles <= 4, 'de une à quatre boucles : ' + r.boucles);
-  assert.ok(r.jouent >= 1, 'au moins une boucle joue');
+  if (r.h264) assert.ok(r.jouent >= 1, 'au moins une boucle joue');
+  // Un navigateur qui ne sait pas lire ce format ne montre aucune boucle : l'image fixe reste, rien de noir ni de vide.
+  else assert.ok(r.jouent === 0 && r.cachees === r.boucles, `sans lecture possible, l'image fixe reste : ${JSON.stringify(r)}`);
   r.sources.forEach(src => assert.match(src, /^assets\/videos-sw\/[0-9a-f-]+\.mp4$/));
 }));
 
@@ -6417,12 +6422,21 @@ test("rappels : l'heure tient dans son champ, y compris sur un téléphone régl
     const champ = document.getElementById('rappel-heure-proteines'), ligne = champ.closest('.rappel-ligne');
     champ.disabled = false;
     const b = champ.getBoundingClientRect(), i = ligne.querySelector('input.interrupteur').getBoundingClientRect(), l = ligne.getBoundingClientRect();
-    return { largeur: b.width, min: getComputedStyle(champ).minWidth, douze: new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
+    // La largeur dont l'heure a besoin, avec la police de cette machine : le même champ, sans borne.
+    const libre = champ.cloneNode(true);
+    libre.removeAttribute('id');
+    libre.style.cssText = 'min-width: 0 !important; max-width: none !important;';
+    champ.after(libre);
+    const besoin = libre.getBoundingClientRect().width;
+    libre.remove();
+    return { largeur: b.width, besoin, min: getComputedStyle(champ).minWidth, douze: new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
       avantInterrupteur: b.right <= i.left + 0.5, dansLaLigne: b.left >= l.left && i.right <= l.right + 0.5 };
   });
   // 76 px au moins (« 18:00 »), et la place de « 06:00 PM » quand l'appareil compte en 12 heures : avant, 76 px fixes le coupaient.
   assert.ok(r.min === '76px' && r.largeur >= 76 && r.largeur <= 124, JSON.stringify(r));
-  if (r.douze) assert.ok(r.largeur >= 90, 'en 12 heures, le champ doit s\'élargir : ' + r.largeur + ' px');
+  // Le champ prend la largeur de son heure (jusqu'à 124 px), quelle que soit la police : il n'est pas coupé.
+  assert.ok(Math.abs(r.largeur - Math.min(124, Math.max(76, r.besoin))) < 1, 'le champ doit suivre la largeur de son heure : ' + JSON.stringify(r));
+  if (r.douze) assert.ok(r.besoin > 76 && r.largeur > 76, 'en 12 heures, le champ doit s\'élargir : ' + JSON.stringify(r));
   assert.ok(r.avantInterrupteur && r.dansLaLigne, JSON.stringify(r));
 }));
 
