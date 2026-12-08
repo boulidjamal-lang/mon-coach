@@ -6411,6 +6411,21 @@ test("app iPhone : une fois la page défilée, rien ne se pose en haut (plus de 
   assert.deepEqual(r.selection, ['none', 'text']);
 }));
 
+test("rappels : l'heure tient dans son champ, y compris sur un téléphone réglé en 12 heures (« 06:00 PM »)", () => avecAppli({ natif: true }, async ({ page }) => {
+  const r = await page.evaluate(() => {
+    ouvrirModal('reglages-modal');
+    const champ = document.getElementById('rappel-heure-proteines'), ligne = champ.closest('.rappel-ligne');
+    champ.disabled = false;
+    const b = champ.getBoundingClientRect(), i = ligne.querySelector('input.interrupteur').getBoundingClientRect(), l = ligne.getBoundingClientRect();
+    return { largeur: b.width, min: getComputedStyle(champ).minWidth, douze: new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12,
+      avantInterrupteur: b.right <= i.left + 0.5, dansLaLigne: b.left >= l.left && i.right <= l.right + 0.5 };
+  });
+  // 76 px au moins (« 18:00 »), et la place de « 06:00 PM » quand l'appareil compte en 12 heures : avant, 76 px fixes le coupaient.
+  assert.ok(r.min === '76px' && r.largeur >= 76 && r.largeur <= 124, JSON.stringify(r));
+  if (r.douze) assert.ok(r.largeur >= 90, 'en 12 heures, le champ doit s\'élargir : ' + r.largeur + ' px');
+  assert.ok(r.avantInterrupteur && r.dansLaLigne, JSON.stringify(r));
+}));
+
 test("app iPhone : clavier ouvert, une fenêtre garde la place du site, tout son contenu passe au-dessus du clavier ; elle reprend sa taille quand il se ferme", () => avecAppli({ natif: true }, async ({ page }) => {
   const clavier = h => page.evaluate(h => window.dispatchEvent(Object.assign(new Event(h ? 'keyboardWillShow' : 'keyboardWillHide'), { keyboardHeight: h })), h);
   const mesure = sel => page.evaluate(sel => { const c = document.querySelector(sel), r = c.getBoundingClientRect(), d = [...c.children].pop().getBoundingClientRect();

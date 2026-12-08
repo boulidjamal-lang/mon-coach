@@ -3024,7 +3024,8 @@ html:root body .pf-carte .pf-av.cadre-av .avatar, .pf-av.cadre-av .avatar { bord
 .obj-cibles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--trait); text-align: center; font-size: .64rem; font-weight: 700; color: var(--text-muted); }
 .obj-cibles b { display: block; font-size: 1rem; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 .rappel-ligne .ligne-txt { flex: 1; min-width: 0; }
-html:root input.rappel-heure { width: 76px !important; flex: none; min-width: 0; margin: 0; padding: 6px 4px !important; font-size: 16px; text-align: center; border-radius: 10px; }
+/* La largeur suit ce qui est écrit : un téléphone réglé en 12 heures écrit « 06:00 PM », que 76 px coupaient (« 06:00 P »). */
+html:root input.rappel-heure { width: auto !important; flex: none; min-width: 76px; max-width: 124px; margin: 0; padding: 6px 4px !important; font-size: 16px; text-align: center; border-radius: 10px; }
 input.rappel-heure::-webkit-calendar-picker-indicator { display: none; }
 .rappel-ligne .ligne-txt b { overflow-wrap: normal; word-break: normal; }
 html:root input.rappel-heure:disabled { opacity: .4; }
