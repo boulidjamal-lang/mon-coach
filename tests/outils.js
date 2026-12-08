@@ -69,6 +69,9 @@ async function ouvrirAppli(navigateur, options = {}) {
   // Les fenêtres de l'appli (confirmer / informer) remplacent confirm() et
   // alert() : elles sont notées dans `dialogues` et acceptées d'office.
   await page.exposeFunction('__noterDialogue', m => { dialogues.push(m); });
+  // options.horloge : l'heure de l'appareil, figée dès avant le chargement (millisecondes). Le temps ne passe plus
+  // tout seul (les minuteurs tournent toujours) : page.clock.setFixedTime() le fait avancer.
+  if (options.horloge) await page.clock.setFixedTime(options.horloge);
   await page.goto(options.https ? `https://${HOTE_HTTPS}/index.html` : URL_APPLI, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof allerA === 'function' && typeof Chart !== 'undefined');
   await page.waitForTimeout(800);

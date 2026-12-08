@@ -19949,8 +19949,19 @@ async function synchroniser(raison) {
         }
       }
       connus[r.jour] = Math.max(vu, m);
-      if (r.jour >= limiteBases) bases[r.jour] = r.donnees;
+      // Une copie : la journée de l'appareil vient d'être faite de ces mêmes données (mêmes listes, mêmes aliments).
+      // Sans copie, ce qu'on y notait avant la fin de la synchro entrait aussi dans la base, passait pour déjà connu
+      // du serveur, et disparaissait à la première modification venue d'un autre appareil.
+      if (r.jour >= limiteBases) bases[r.jour] = JSON.parse(JSON.stringify(r.donnees));
     });
+    // Ce qui vient d'être reçu (et fusionné) est gardé tout de suite, avec la version du serveur qui va avec, avant
+    // l'envoi. Sinon, un envoi qui échouait juste après une fusion (réseau coupé entre la réception et l'envoi)
+    // laissait la journée fusionnée ici mais l'ancienne base : à la reprise la fusion était refaite, l'aliment noté
+    // sur l'autre appareil était doublé et son eau comptée deux fois — puis envoyés ainsi au serveur.
+    // Les journées d'abord : sans elles, l'état de synchro ferait croire que la version du serveur est déjà ici.
+    let recuGarde = true;
+    if (changementLocal) { try { recuGarde = ecrireBloc(STORAGE_KEY, appData) !== false; } catch (e) { recuGarde = false; } }
+    if (recuGarde) { enregistrerBasesSync(id, bases); enregistrerEtatSync(id, etat); }
 
     // ---------- 2. Ce que l'appareil a de nouveau ----------
     // Journées modifiées ici, et journées que le serveur n'a pas encore
@@ -19963,7 +19974,10 @@ async function synchroniser(raison) {
       .map(j => {
         const maj = Math.max(Number(appData[j].maj) || 1, (Number(connus[j]) || 0) + 1);
         appData[j].maj = maj;
-        return { utilisateur: id, jour: j, donnees: appData[j], maj, compteur: marques[j] };
+        // Une copie de ce qui part : la journée peut encore changer pendant l'envoi, et c'est ce qui est parti (pas
+        // ce qu'elle est devenue) qui sert de base à la prochaine fusion. Sinon un aliment noté pendant l'envoi
+        // passait pour déjà connu du serveur, et disparaissait à la première modification venue d'un autre appareil.
+        return { utilisateur: id, jour: j, donnees: JSON.parse(JSON.stringify(appData[j])), maj, compteur: marques[j] };
       });
 
     for (let i = 0; i < aPousser.length; i += 200) {
@@ -19976,8 +19990,14 @@ async function synchroniser(raison) {
         connus[l.jour] = l.maj;
         curseur = Math.max(curseur, l.maj);
         if (l.compteur != null) retirerMarqueJour(l.jour, l.compteur);
-        if (l.jour >= limiteBases) bases[l.jour] = JSON.parse(JSON.stringify(l.donnees));
+        if (l.jour >= limiteBases) bases[l.jour] = l.donnees;
       });
+      // Chaque lot arrivé est noté tout de suite (plus de 200 journées d'un coup : un import, un premier envoi). Si un
+      // lot suivant échouait, les journées déjà parties gardaient leur ancienne base ; modifiées avant la reprise,
+      // elles étaient fusionnées avec leur propre envoi, et ce qu'elles avaient de nouveau était doublé.
+      etat.curseurs.journees = curseur;
+      enregistrerBasesSync(id, bases);
+      enregistrerEtatSync(id, etat);
     }
     etat.curseurs.journees = curseur;
     enregistrerBasesSync(id, bases);
@@ -19995,6 +20015,8 @@ async function synchroniser(raison) {
     const majProfilLocal = Number(userProfile.maj) || 0;
     const majProfilDistant = rp.data ? Number(rp.data.maj) || 0 : 0;
     const profilDistant = rp.data ? assainirProfil(rp.data.donnees) : null;
+    // Le profil tel qu'il part au serveur (une copie : il peut encore changer pendant l'envoi).
+    let profilEnvoye = null;
     if (profilDistant && !memeProfil(userProfile, profilDistant)) {
       const fusion = fusionnerProfil(bases.profil, userProfile, profilDistant, majProfilLocal >= majProfilDistant);
       const commeDistant = memeProfil(fusion, profilDistant);
@@ -20003,21 +20025,25 @@ async function synchroniser(raison) {
       majUIWithings();
       changementLocal = true;
       if (!commeDistant) {
+        profilEnvoye = JSON.parse(JSON.stringify(userProfile));
         const { error: e3 } = await supa.from('profil')
-          .upsert([{ utilisateur: id, donnees: userProfile, maj: userProfile.maj }], { onConflict: 'utilisateur' });
+          .upsert([{ utilisateur: id, donnees: profilEnvoye, maj: profilEnvoye.maj }], { onConflict: 'utilisateur' });
         exigerCompte(id);
         if (e3) throw e3;
       }
     } else if (!profilDistant) {
+      profilEnvoye = JSON.parse(JSON.stringify(userProfile));
       const { error: e3 } = await supa.from('profil')
-        .upsert([{ utilisateur: id, donnees: userProfile, maj: majProfilLocal || 1 }], { onConflict: 'utilisateur' });
+        .upsert([{ utilisateur: id, donnees: profilEnvoye, maj: majProfilLocal || 1 }], { onConflict: 'utilisateur' });
       exigerCompte(id);
       if (e3) throw e3;
     } else if (majProfilLocal !== majProfilDistant) {
       userProfile.maj = Math.max(majProfilLocal, majProfilDistant);
     }
-    // Ce que les deux côtés partagent désormais : la base de la prochaine fusion.
-    bases.profil = JSON.parse(JSON.stringify(sansMaj(userProfile)));
+    // Ce que les deux côtés partagent désormais : la base de la prochaine fusion. Après un envoi, c'est ce qui est
+    // parti — pas le profil d'après : un réglage changé pendant l'envoi passait pour déjà connu du serveur, et la
+    // synchro suivante le défaisait (retour à l'ancienne valeur, sans aucun autre appareil).
+    bases.profil = JSON.parse(JSON.stringify(sansMaj(profilEnvoye || userProfile)));
     enregistrerBasesSync(id, bases);
 
     if (changementLocal) {
@@ -22921,7 +22947,7 @@ async function viderSuppressionsMuscu() {
 /* Synchronise une collection locale (tableau d'objets avec id + maj) avec
    une table Supabase à la forme (utilisateur, id, donnees, maj). Retourne
    true si des données distantes plus récentes ont modifié la collection. */
-async function syncCollectionMusculation(nomTable, utilisateurId, collectionLocale, etat, complete = true) {
+async function syncCollectionMusculation(nomTable, utilisateurId, lireCollection, etat, complete = true) {
   // Versions vues sur le serveur, ligne par ligne : en synchro incrémentale,
   // seules les lignes modifiées depuis la dernière synchro sont relues, les
   // autres gardent la version connue (une synchro complète refait le tour).
@@ -22932,6 +22958,9 @@ async function syncCollectionMusculation(nomTable, utilisateurId, collectionLoca
   const { data, error } = await requete;
   exigerCompte(utilisateurId);
   if (error) throw error;
+  // La collection telle qu'elle est maintenant, pas telle qu'elle était avant l'attente : une suppression faite
+  // entre-temps la remplace par une nouvelle liste, et ce qui arrivait du serveur partait dans l'ancienne.
+  const collectionLocale = lireCollection();
   let curseur = Number(etat.curseurs[nomTable]) || 0;
   (data || []).forEach(r => { curseur = Math.max(curseur, Number(r.maj) || 0); });
   const distants = new Map(Object.entries(connus).map(([k, v]) => [k, Number(v) || 0]));
@@ -22991,9 +23020,15 @@ async function syncCollectionMusculation(nomTable, utilisateurId, collectionLoca
   }
   etat.curseurs[nomTable] = curseur;
   // Envoyées : plus besoin de les garder en attente (la marque reste sur le
-  // serveur, c'est elle qui fait foi pour toutes les copies).
-  tombes[nomTable] = {};
-  enregistrerTombesMuscu(tombes);
+  // serveur, c'est elle qui fait foi pour toutes les copies). Seules celles
+  // qui sont parties sont retirées, des marques relues maintenant : une
+  // suppression faite pendant l'envoi (ici ou dans une autre collection)
+  // était effacée avec les autres, et l'élément supprimé revenait du serveur.
+  const restantes = tombesMuscu();
+  const R = restantes[nomTable] || {};
+  Object.keys(T).forEach(id => { if (R[id] === T[id]) delete R[id]; });
+  restantes[nomTable] = R;
+  enregistrerTombesMuscu(restantes);
   return changement;
 }
 
@@ -23001,9 +23036,9 @@ async function synchroniserMuscu(utilisateurId, complete = true) {
   await viderSuppressionsMuscu();
   exigerCompte(utilisateurId);
   const etat = etatSync(utilisateurId);
-  const c1 = await syncCollectionMusculation('programmes_musculation', utilisateurId, musculationProgrammes, etat, complete);
-  const c2 = await syncCollectionMusculation('seances_musculation', utilisateurId, musculationHistorique, etat, complete);
-  const c3 = await syncCollectionMusculation('exercices_perso_musculation', utilisateurId, musculationExosPerso, etat, complete);
+  const c1 = await syncCollectionMusculation('programmes_musculation', utilisateurId, () => musculationProgrammes, etat, complete);
+  const c2 = await syncCollectionMusculation('seances_musculation', utilisateurId, () => musculationHistorique, etat, complete);
+  const c3 = await syncCollectionMusculation('exercices_perso_musculation', utilisateurId, () => musculationExosPerso, etat, complete);
   enregistrerEtatSync(utilisateurId, etat);
   if (c1 || c2 || c3) {
     // L'historique est retrié : le serveur peut avoir apporté une séance

@@ -3,8 +3,9 @@
   "private": true,
   "description": "Askēsis : appli nutrition, musculation et cardio (index.html, ses données dans assets/donnees.js, servi par GitHub Pages).",
   "scripts": {
-    "test": "npm run test:fonctions && npm run test:sql && node --test --test-concurrency=1 tests/appli.test.js && npm run test:pile",
+    "test": "npm run test:fonctions && npm run test:sql && node --test --test-concurrency=1 tests/appli.test.js && npm run test:pile && npm run test:synchro",
     "test:pile": "node --test --test-concurrency=1 tests/pile.test.js",
+    "test:synchro": "node --test --test-concurrency=1 tests/synchro-hasard.test.js",
     "test:fonctions": "node --test --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./tests/fonctions/chargeur.mjs tests/fonctions.test.js",
     "test:sql": "node --test tests/sql.test.js",
     "exporter-sql": "node scripts/exporter-sql.mjs",

@@ -5676,6 +5676,179 @@ test('synchro : une journée modifiée des deux côtés sans version commune gar
   assert.deepEqual((await journee(tab)).matin.sort(), ['Banane', 'Flocons']);
 }));
 
+test("synchro : un envoi qui échoue juste après une fusion ne double rien à la reprise (aliment de l'autre appareil, eau)", () => deuxAppareils(async (tel, tab, serveur) => {
+  await noterAliment(tel, 'breakfast', 'Flocons');
+  await synchro(tel); await synchro(tab);
+  // Le téléphone note une banane hors ligne ; la tablette note du pain et 250 ml d'eau, et les envoie.
+  await noterAliment(tel, 'breakfast', 'Banane');
+  await noterAliment(tab, 'breakfast', 'Pain');
+  await tab.evaluate(() => ajouterEau(250));
+  await synchro(tab);
+  // Le téléphone revient : il reçoit et fusionne, mais son envoi échoue (réseau coupé entre la réception et l'envoi).
+  const vrai = serveur.traiter;
+  serveur.traiter = async req => (req.table === 'journees' && req.op === 'upsert' ? { data: null, error: { message: 'réseau coupé' } } : vrai(req));
+  await synchro(tel);
+  serveur.traiter = vrai;
+  const fusion = { matin: ['Banane', 'Flocons', 'Pain'], midi: [], eau: 250 };
+  const trie = j => Object.assign(j, { matin: j.matin.slice().sort() });
+  assert.deepEqual(trie(await journee(tel)), fusion);
+  assert.match(await tel.evaluate(() => document.getElementById('note-sync').textContent), /Synchronisation impossible/);
+  // Ce qui a été reçu est gardé avec la version du serveur qui va avec : la journée fusionnée, la base, la version vue.
+  const garde = await tel.evaluate(() => { const j = todayStr(); return { journee: (JSON.parse(localStorage.getItem(STORAGE_KEY))[j].meals.breakfast || []).map(i => i.name).sort(),
+    base: (basesSync('u1')[j].meals.breakfast || []).map(i => i.name).sort(), vue: etatSync('u1').connus.journees[j], attente: Object.keys(joursModifies()) }; });
+  const surServeur = () => [...serveur.tables.get('journees').values()][0];
+  assert.deepEqual(garde, { journee: ['Banane', 'Flocons', 'Pain'], base: ['Flocons', 'Pain'], vue: surServeur().maj, attente: [garde.attente[0]] });
+  // Reprise : rien n'est doublé, ni sur le téléphone, ni sur le serveur, ni sur la tablette.
+  await synchro(tel);
+  assert.deepEqual(trie(await journee(tel)), fusion);
+  assert.deepEqual(surServeur().donnees.meals.breakfast.map(i => i.name).sort(), ['Banane', 'Flocons', 'Pain']);
+  assert.equal(surServeur().donnees.eauMl, 250);
+  await synchro(tab);
+  assert.deepEqual(trie(await journee(tab)), fusion);
+  assert.deepEqual(await tel.evaluate(() => joursModifies()), {});
+  // Et si la tablette a encore changé la journée entre l'échec et la reprise, la fusion repart de ce qui a été reçu.
+  await noterAliment(tel, 'lunch', 'Riz');
+  await noterAliment(tab, 'lunch', 'Poulet');
+  await tab.evaluate(() => ajouterEau(250));
+  await synchro(tab);
+  serveur.traiter = async req => (req.table === 'journees' && req.op === 'upsert' ? { data: null, error: { message: 'réseau coupé' } } : vrai(req));
+  await synchro(tel);
+  serveur.traiter = vrai;
+  await noterAliment(tab, 'lunch', 'Salade');
+  await synchro(tab);
+  await synchro(tel); await synchro(tab);
+  const fin = { matin: ['Banane', 'Flocons', 'Pain'], midi: ['Poulet', 'Riz', 'Salade'], eau: 500 };
+  const trieTout = j => Object.assign(j, { matin: j.matin.slice().sort(), midi: j.midi.slice().sort() });
+  assert.deepEqual(trieTout(await journee(tel)), fin);
+  assert.deepEqual(trieTout(await journee(tab)), fin);
+}));
+
+test("synchro : plus de 200 journées à envoyer et un lot qui échoue — une journée déjà partie, modifiée avant la reprise, n'est pas doublée", () => deuxAppareils(async (tel, tab, serveur) => {
+  const aliment = nom => ({ name: nom, grams: 100, unite: 'g', kcal: 130, p: 3, c: 28, f: 0 });
+  const jours = await tel.evaluate(a => {
+    const t = todayStr(), l = [];
+    for (let k = 1; k <= 230; k++) { const j = shiftDate(t, -k); getDay(j).meals.lunch.push(a); l.push(j); }
+    l.forEach(j => { appData[j].maj = Date.now(); marquerJourModifie(j); });
+    ecrireBloc(STORAGE_KEY, appData);
+    return l;
+  }, aliment('Riz'));
+  await synchro(tel);
+  assert.equal(serveur.tables.get('journees').size, 231);   // les 230, et aujourd'hui
+  // Chaque journée reçoit un aliment de plus : 230 journées à renvoyer, en deux lots. Le second échoue.
+  await tel.evaluate(([l, a]) => { l.forEach(j => { appData[j].meals.lunch.push(a); appData[j].maj = Date.now(); marquerJourModifie(j); }); ecrireBloc(STORAGE_KEY, appData); }, [jours, aliment('Poulet')]);
+  const vrai = serveur.traiter;
+  let lots = 0;
+  serveur.traiter = async req => (req.table === 'journees' && req.op === 'upsert' && ++lots === 2 ? { data: null, error: { message: 'réseau coupé' } } : vrai(req));
+  await synchro(tel);
+  serveur.traiter = vrai;
+  assert.equal(lots, 2);
+  assert.equal(await tel.evaluate(() => Object.keys(joursModifies()).length), 30, 'les 200 premières sont parties');
+  // Une journée du premier lot (déjà partie) est encore modifiée avant la reprise.
+  await tel.evaluate(([j, a]) => { getDay(j).meals.lunch.push(a); saveData(j); }, [jours[0], aliment('Salade')]);
+  await synchro(tel);
+  assert.deepEqual(await tel.evaluate(j => getDay(j).meals.lunch.map(i => i.name), jours[0]), ['Riz', 'Poulet', 'Salade']);
+  const lignes = [...serveur.tables.get('journees').values()];
+  assert.deepEqual(lignes.find(l => l.jour === jours[0]).donnees.meals.lunch.map(i => i.name), ['Riz', 'Poulet', 'Salade']);
+  assert.ok(lignes.every(l => l.jour === jours[0] || !jours.includes(l.jour) || l.donnees.meals.lunch.map(i => i.name).join() === 'Riz,Poulet'), 'toutes les journées sont arrivées, sans doublon');
+  assert.deepEqual(await tel.evaluate(() => joursModifies()), {});
+  await synchro(tab, 'manuel');
+  assert.deepEqual(await tab.evaluate(j => getDay(j).meals.lunch.map(i => i.name), jours[0]), ['Riz', 'Poulet', 'Salade']);
+}));
+
+/* Ce qui change sur l'appareil PENDANT qu'un envoi est en route (la demande attend la réponse du serveur) ne doit
+   ni être perdu, ni être défait ensuite. `pendant` joue un geste de la personne au moment où la demande arrive. */
+const pendantLEnvoi = async (serveur, quand, geste, corps) => {
+  const vrai = serveur.traiter;
+  let fois = 0;
+  serveur.traiter = async req => { if (quand(req) && !fois++) await geste(); return vrai(req); };
+  try { await corps(); } finally { serveur.traiter = vrai; }
+  return fois;
+};
+
+test("synchro : un aliment noté pendant l'envoi de la journée survit à une modification venue d'un autre appareil", () => deuxAppareils(async (tel, tab, serveur) => {
+  await noterAliment(tel, 'breakfast', 'Flocons');
+  await synchro(tel); await synchro(tab);
+  await noterAliment(tel, 'breakfast', 'Banane');
+  // Pendant que la banane part, une pomme est notée sur le téléphone.
+  const fois = await pendantLEnvoi(serveur, q => q.table === 'journees' && q.op === 'upsert', () => noterAliment(tel, 'breakfast', 'Pomme'), () => synchro(tel));
+  assert.equal(fois, 1);
+  assert.deepEqual([...serveur.tables.get('journees').values()][0].donnees.meals.breakfast.map(i => i.name), ['Flocons', 'Banane']);
+  // La tablette reçoit la banane, ajoute du pain, l'envoie ; le téléphone envoie ensuite sa pomme.
+  await synchro(tab);
+  await noterAliment(tab, 'breakfast', 'Pain');
+  await synchro(tab);
+  await synchro(tel); await synchro(tab);
+  assert.deepEqual((await journee(tel)).matin.sort(), ['Banane', 'Flocons', 'Pain', 'Pomme']);
+  assert.deepEqual((await journee(tab)).matin.sort(), ['Banane', 'Flocons', 'Pain', 'Pomme']);
+}));
+
+test("synchro : une journée tout juste reçue, modifiée avant la fin de la synchro, garde ce qu'on y a noté quand un autre appareil la modifie aussi", () => deuxAppareils(async (tel, tab, serveur) => {
+  await synchro(tel);
+  // La tablette note des flocons. Le téléphone a un changement de profil à envoyer : sa synchro reçoit la journée,
+  // puis envoie le profil — et pendant cet envoi, une pomme est notée dans la journée tout juste reçue.
+  await noterAliment(tab, 'breakfast', 'Flocons');
+  await synchro(tab);
+  await tel.evaluate(() => { userProfile.weight = 72; saveData(); });
+  const fois = await pendantLEnvoi(serveur, q => q.table === 'profil' && q.op === 'upsert', () => noterAliment(tel, 'breakfast', 'Pomme'), () => synchro(tel));
+  assert.equal(fois, 1);
+  assert.deepEqual((await journee(tel)).matin, ['Flocons', 'Pomme']);
+  // La base gardée est ce que le serveur a envoyé, pas la journée d'après.
+  assert.deepEqual(await tel.evaluate(() => basesSync('u1')[todayStr()].meals.breakfast.map(i => i.name)), ['Flocons']);
+  await noterAliment(tab, 'breakfast', 'Pain');
+  await synchro(tab);
+  await synchro(tel); await synchro(tab);
+  assert.deepEqual((await journee(tel)).matin.sort(), ['Flocons', 'Pain', 'Pomme']);
+  assert.deepEqual((await journee(tab)).matin.sort(), ['Flocons', 'Pain', 'Pomme']);
+}));
+
+test("synchro : un réglage du profil changé pendant l'envoi du profil n'est pas défait à la synchro suivante", () => deuxAppareils(async (tel, tab, serveur) => {
+  await synchro(tel);
+  await tel.evaluate(() => { userProfile.weight = 71; saveData(); });
+  // Pendant que le poids part, l'âge et un réglage d'exercice sont changés.
+  const fois = await pendantLEnvoi(serveur, q => q.table === 'profil' && q.op === 'upsert',
+    () => tel.evaluate(() => { userProfile.age = 41; userProfile.reglagesExos = Object.assign({}, userProfile.reglagesExos, { e1: { repos: 90 } }); saveData(); }), () => synchro(tel));
+  assert.equal(fois, 1);
+  const lu = page => page.evaluate(() => ({ age: userProfile.age, repos: ((userProfile.reglagesExos || {}).e1 || {}).repos, poids: userProfile.weight }));
+  assert.deepEqual(await lu(tel), { age: 41, repos: 90, poids: 71 });
+  await synchro(tel);
+  assert.deepEqual(await lu(tel), { age: 41, repos: 90, poids: 71 }, 'défait par la synchro suivante');
+  const s = [...serveur.tables.get('profil').values()][0].donnees;
+  assert.deepEqual({ age: s.age, repos: s.reglagesExos.e1.repos, poids: s.weight }, { age: 41, repos: 90, poids: 71 });
+  await synchro(tab);
+  assert.deepEqual(await lu(tab), { age: 41, repos: 90, poids: 71 });
+}));
+
+test("synchro musculation : une séance supprimée pendant un envoi ne revient pas ; une séance reçue pendant une suppression arrive quand même", () => deuxAppareils(async (tel, tab, serveur) => {
+  const jour = await tel.evaluate(() => todayStr());
+  await tel.evaluate(j => {
+    musculationProgrammes = [{ id: 'p1', nom: 'Push', exercices: [], maj: 1000 }];
+    musculationHistorique = [{ id: 's1', date: j, debut: 1, fin: 2, dureeMin: 30, exercices: [], maj: 1000 }, { id: 's0', date: j, debut: 1, fin: 2, dureeMin: 20, exercices: [], maj: 1000 }];
+    sauvegarderProgrammes(); sauvegarderHistorique();
+  }, jour);
+  await synchro(tel); await synchro(tab);
+  assert.deepEqual(await tab.evaluate(() => musculationHistorique.map(h => h.id).sort()), ['s0', 's1']);
+  // Le programme est renommé ; pendant qu'il part, la séance s1 est supprimée.
+  await tel.evaluate(() => { musculationProgrammes[0].nom = 'Push A'; musculationProgrammes[0].maj = Date.now(); sauvegarderProgrammes(); });
+  const supprimer = id => tel.evaluate(i => { musculationHistorique = musculationHistorique.filter(h => h.id !== i); sauvegarderHistorique(); ajouterSuppressionMuscu('seances_musculation', i); }, id);
+  const fois = await pendantLEnvoi(serveur, q => q.table === 'programmes_musculation' && q.op === 'upsert', () => supprimer('s1'), () => synchro(tel));
+  assert.equal(fois, 1);
+  await synchro(tel);
+  assert.deepEqual(await tel.evaluate(() => musculationHistorique.map(h => h.id)), ['s0'], 'la séance supprimée est revenue');
+  assert.equal(serveur.tables.get('seances_musculation').get('u1|s1').donnees.supprime, true);
+  await synchro(tel, 'manuel');
+  assert.deepEqual(await tel.evaluate(() => musculationHistorique.map(h => h.id)), ['s0']);
+  // La tablette fait une séance s2. Pendant que le téléphone la reçoit, s0 y est supprimée : s2 arrive quand même.
+  await synchro(tab);
+  await tab.evaluate(j => { musculationHistorique.unshift({ id: 's2', date: j, debut: 3, fin: 4, dureeMin: 40, exercices: [], maj: Date.now() }); sauvegarderHistorique(); }, jour);
+  await synchro(tab);
+  const recu = await pendantLEnvoi(serveur, q => q.table === 'seances_musculation' && q.op === 'select', () => supprimer('s0'), () => synchro(tel));
+  assert.equal(recu, 1);
+  assert.deepEqual(await tel.evaluate(() => musculationHistorique.map(h => h.id)), ['s2']);
+  assert.deepEqual(await tel.evaluate(() => JSON.parse(localStorage.getItem(MUSCU_HISTORIQUE_KEY)).map(h => h.id)), ['s2']);
+  await synchro(tel); await synchro(tab);
+  assert.deepEqual(await tab.evaluate(() => musculationHistorique.map(h => h.id)), ['s2']);
+}));
+
 test("compte : un mot de passe faux le dit simplement ; « Créer un compte » à part (nom, deux cases) ; « Mot de passe oublié ? » ; changer son mot de passe une fois connecté", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const appels = { signUp: [], reset: [], signOut: 0 };
