@@ -5108,6 +5108,9 @@ html[data-theme="dark"] #gymbro-modal .gecart.moins { color: #f0abfc; }
 .ia-citation { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--verre-creux); font-size: .88rem; line-height: 1.4; color: var(--text); }
 .ia-etat { display: flex; align-items: center; gap: 10px; margin: 12px 4px 0; font-size: .86rem; color: var(--text-muted); }
 .ia-etat b { color: var(--text); font-weight: 600; }
+/* Sous l'état de l'analyse, quand elle se relance : une précision, et « Arrêter ». */
+.ia-relance { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 8px 4px 0 30px; font-size: .8rem; line-height: 1.35; color: var(--text-muted); }
+.ia-relance button { flex: none; min-height: 34px; margin: -6px 0; padding: 0 12px; border: 1px solid var(--verre-brd); border-radius: 10px; background: none; font: inherit; font-size: .84rem; font-weight: 700; color: var(--text); cursor: pointer; }
 .ia-roue { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2.2px solid var(--verre-brd); border-top-color: var(--text); animation: iaRoue .8s linear infinite; }
 @keyframes iaRoue { to { transform: rotate(360deg); } }
 

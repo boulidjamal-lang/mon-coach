@@ -71,7 +71,7 @@
   </script>
 
   <!-- Les styles vivent dans assets/styles.css (lot 14) ; seule la règle qui vise le dégradé SVG de la page reste ici. -->
-  <link rel="stylesheet" href="assets/styles.css?v=4b8e3e14f8">
+  <link rel="stylesheet" href="assets/styles.css?v=1b660e760b">
   <style>
     .onglet.actif .icone-ui { stroke: url(#grad-onglet); }
   </style>
@@ -2481,6 +2481,7 @@
     </div>
     <div id="ia-citation" class="ia-citation hidden"></div>
     <div id="ai-loader" class="ia-etat hidden" role="status"><span class="ia-roue" aria-hidden="true"></span><span id="ia-etat-texte">Analyse en cours…</span></div>
+    <div id="ia-relance" class="ia-relance hidden"><span id="ia-relance-note"></span><button type="button" id="ia-arreter" onclick="arreterAnalyseIA()">Arrêter</button></div>
     <div id="error-display" class="error-box hidden"></div>
 
     <div id="ai-results-container" class="hidden">
@@ -8114,6 +8115,9 @@ function ouvrirPhoto(mealId, apres) {
   // Dans l'app : Apple Intelligence est-elle là ? (demandé une fois, au besoin)
   if (NATIF && NATIF.IAApple && !etatIAIphoneLu) return majEtatIAIphone().then(() => ouvrirPhoto(mealId, apres));
   if (iaIndisponible()) return;
+  // Une analyse en ligne encore en cours dans la fenêtre ne s'affichera pas dans celle-ci (suivie au serveur, elle
+  // continue et sera annoncée).
+  analyseIA = null;
   activeMealId = mealId;
   retirerPhotoIA();
   detectedBufferGemini = [];
@@ -10682,6 +10686,9 @@ function etatFenetreIA(etat) {
   document.getElementById('ia-balayage').classList.toggle('hidden', etat !== 'analyse');
   document.getElementById('ia-citation').classList.toggle('hidden', saisie || !document.getElementById('ia-citation').textContent);
   document.getElementById('ai-loader').classList.toggle('hidden', etat !== 'analyse');
+  if (etat !== 'analyse') document.getElementById('ia-relance').classList.add('hidden');
+  // Tant qu'aucun aliment n'est reconnu, « Ajouter un aliment » n'a pas de liste où s'ajouter.
+  document.getElementById('ia-ajout').classList.toggle('hidden', etat === 'analyse' && !detectedBufferGemini.length);
   document.getElementById('ai-results-container').classList.toggle('hidden', etat !== 'resultat' && etat !== 'analyse');
   document.querySelector('#ai-results-container .ia-pied').classList.toggle('hidden', etat !== 'resultat');
   document.getElementById('ia-total').classList.toggle('hidden', etat !== 'resultat');
@@ -10797,10 +10804,29 @@ async function analyserRepasGemini() {
       if (connus.length) prompt += " Aliments que l'utilisateur mange souvent : quand c'est le même aliment, reprends exactement son nom. " + connus.join(' ; ') + '.';
       const parts = [{ text: prompt }];
       if (file) parts.push({ inline_data: await photoPourIA(file) });
-      // Trois estimations en une seule demande ; on garde la médiane de chaque poids.
-      const textes = await geminiCandidats(parts, 'photo', 3);
+      // Trois estimations en une seule demande ; on garde la médiane de chaque poids. Surcharge, délai dépassé,
+      // réseau coupé : l'analyse se relance toute seule (voir RELANCES DE L'IA EN LIGNE).
+      const textes = await analyseIAEnLigne(parts, { desc, repas: activeMealId || 'lunch', date: currentDate });
       data = combinerEstimationsIA(textes.map(parseJsonObject));
     }
+    await presenterAnalyseIA(data, { desc, avecPhoto, moteur });
+  } catch (err) {
+    // Arrêtée par la personne : dit simplement ; fenêtre refermée pendant l'attente : rien à dire.
+    if (err && err.arret) {
+      if (err.detachee) return;   // la fenêtre montre déjà autre chose (ou est fermée) : on n'y touche pas
+      etatFenetreIA('saisie');
+      if (fenetreIAOuverte()) showAiError('Analyse arrêtée.');
+      return;
+    }
+    etatFenetreIA('saisie');
+    showAiError(moteur === 'gemini' ? messageIA(err) : NOMS_MOTEURS_IA[moteur] + ' : ' + ((err && err.message) || err));
+  }
+}
+/* La réponse de l'IA devient la liste des aliments à valider (même suite pour une analyse faite à l'instant et pour
+   une analyse retrouvée au retour dans l'appli). */
+async function presenterAnalyseIA(data, o) {
+  const desc = o.desc || '', avecPhoto = !!o.avecPhoto, moteur = o.moteur || 'gemini';
+  {
     // Un petit modèle peut boucler (« poire, pomme, poire, pomme… ») : chaque
     // aliment n'est gardé qu'une fois, et 12 au plus.
     const vusIA = new Set();
@@ -10852,9 +10878,257 @@ async function analyserRepasGemini() {
     detectedBufferGemini.forEach(a => { a.cherche = true; });
     etatFenetreIA('resultat');
     renderDetectedRows();
+  }
+}
+
+/* =====================================================================
+   RELANCES DE L'IA EN LIGNE — l'analyse d'un repas ne s'arrête plus à la
+   première surcharge. Avant, « Gemini est surchargé », un délai dépassé ou
+   une coupure de réseau rendaient la main : il fallait retoucher le bouton,
+   autant de fois que nécessaire.
+     - Dans l'appli : l'analyse repart toute seule (5 s, 10 s, 20 s, puis
+       toutes les 30 s, 15 minutes au plus), dit quand, et s'arrête au
+       bouton « Arrêter ». L'appli passée en arrière-plan (l'iPhone met la
+       page en pause), la relance part au retour.
+     - Avec le serveur (fonction « ia » et table analyses_ia à jour) : la
+       demande y est déposée sous un identifiant choisi ici, et c'est le
+       serveur qui relance l'IA, appli ouverte, en arrière-plan ou fermée.
+       La fenêtre relit l'état ; refermée ou appli quittée, le résultat
+       attend : au retour, « Ton analyse de repas est prête ».
+   Ne se relance que ce qui passe tout seul (surcharge, délai, réseau) :
+   essais du mois épuisés, demande refusée, compte non connecté s'arrêtent.
+   ===================================================================== */
+var IA_DELAIS_RELANCE_MS = [5000, 10000, 20000, 30000];   // var : les tests raccourcissent ces attentes
+var IA_RELANCES_MAX_MS = 15 * 60000;
+var IA_SUIVI_SONDAGE_MS = 2500;
+const IA_SUIVI_LS = 'mc_ia_suivi';
+const NOTE_SUIVI_IA = "Tu peux quitter l'appli : l'analyse continue, le résultat t'attendra ici.";
+let analyseIA = null;       // l'analyse en cours dans la fenêtre : { arretee, id, detachee }
+let analysePrete = null;    // un résultat arrivé fenêtre fermée : { suivi, resultat }
+let veilleSuiviIA = null;
+const erreurIA = (message, plus) => Object.assign(new Error(message), { lisible: true }, plus || {});
+function fenetreIAOuverte() { return document.getElementById('ai-modal').classList.contains('show'); }
+// La fenêtre est ouverte et c'est bien cette analyse qu'elle montre (pas une autre, lancée depuis).
+function fenetreIASuit(jeton) { return fenetreIAOuverte() && analyseIA === jeton; }
+function lireSuiviIA() {
+  try { const v = JSON.parse(localStorage.getItem(IA_SUIVI_LS) || 'null'); return v && typeof v.id === 'string' ? v : null; } catch (e) { return null; }
+}
+function garderSuiviIA(v) { try { localStorage.setItem(IA_SUIVI_LS, JSON.stringify(v)); } catch (e) {} }
+function oublierSuiviIA(id) {
+  const v = lireSuiviIA();
+  if (v && (!id || v.id === id)) { try { localStorage.removeItem(IA_SUIVI_LS); } catch (e) {} }
+}
+function nouvelIdAnalyse() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  const o = new Uint8Array(16);
+  crypto.getRandomValues(o);
+  o[6] = (o[6] & 0x0f) | 0x40; o[8] = (o[8] & 0x3f) | 0x80;
+  const h = [...o].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+/* L'état de l'analyse, et sous lui la ligne de relance (une précision et le bouton « Arrêter »). */
+function direRelanceIA(texte, note) {
+  const t = document.getElementById('ia-etat-texte'), z = document.getElementById('ia-relance'), n = document.getElementById('ia-relance-note');
+  if (t && texte != null) t.textContent = texte;
+  if (n) n.textContent = note || '';
+  if (z) z.classList.toggle('hidden', note == null);
+}
+function arreterAnalyseIA() { if (analyseIA) analyseIA.arretee = true; }
+/* Attend `ms`, en comptant les secondes (`tic`). Finit plus tôt au retour dans l'appli ou du réseau (la relance
+   part tout de suite), si l'analyse est arrêtée, ou si la fenêtre est refermée. */
+function attendreRelanceIA(ms, jeton, tic) {
+  return new Promise(fin => {
+    const but = Date.now() + ms;
+    let minuterie = null;
+    const finir = () => { clearInterval(minuterie); document.removeEventListener('visibilitychange', retour); window.removeEventListener('online', finir); fin(); };
+    const retour = () => { if (!document.hidden) finir(); };
+    const battre = () => {
+      const reste = but - Date.now();
+      if (jeton.arretee || reste <= 0 || !fenetreIASuit(jeton)) return finir();
+      if (tic) tic(Math.ceil(reste / 1000));
+    };
+    document.addEventListener('visibilitychange', retour);
+    window.addEventListener('online', finir);
+    minuterie = setInterval(battre, 250);
+    battre();
+  });
+}
+/* Une demande à la fonction « ia » : { statut, corps }. 202 : analyse suivie en attente (le serveur relance). */
+async function invoquerIA(demande) {
+  const { data, error } = await supa.functions.invoke(FONCTION_IA, { body: demande });
+  if (!error) return { statut: data && data.etat === 'attente' && data.suivi ? 202 : 200, corps: data || {} };
+  const statut = error.context && typeof error.context.status === 'number' ? error.context.status : 0;
+  let corps = {};
+  try { corps = await error.context.json(); } catch (e) {}
+  return { statut, corps: corps || {} };
+}
+/* Le refus du serveur, dit clairement. `passagere` : ce qui passe tout seul, et que l'analyse d'un repas relance. */
+function leverErreurServeurIA(statut, corps, candidats) {
+  if (statut === 402) {
+    if (!proVenduIci()) throw erreurIA(`Tes ${IA_ESSAIS_GRATUITS} essais IA du mois sont utilisés : ils reviennent le mois prochain.`);
+    if (corps.code === 'pro_requis') ouvrirPro('ia');
+    throw erreurIA(corps.erreur || 'Essais IA du mois utilisés.');
+  }
+  if (statut === 0) throw erreurIA('Pas de connexion au serveur. Réessaie dans un instant.', { passagere: true, raisonCourte: 'Pas de réseau' });
+  if (statut === 401) throw erreurIA("Connecte-toi pour utiliser l'IA.");
+  if (statut === 429) throw erreurIA('Quota atteint. Réessaie dans un moment.', { passagere: true, raisonCourte: "L'IA est très demandée" });
+  // Le serveur n'a pas eu de réponse de l'IA dans son délai : l'essai est rendu, le message le dit simplement.
+  if (statut === 504) throw erreurIA("L'IA met trop de temps à répondre pour l'instant. Réessaie dans un moment : cet essai ne t'a pas été compté.", { passagere: true, raisonCourte: "L'IA met trop de temps à répondre" });
+  if (statut === 503) {
+    if (/configurée/.test(corps.erreur || '')) throw erreurIA(corps.erreur);
+    throw erreurIA('Gemini est surchargé pour le moment (forte demande). Réessaie dans une minute.', { passagere: true, raisonCourte: "L'IA est surchargée" });
+  }
+  const message = (corps.error && corps.error.message) || corps.erreur || ('HTTP ' + statut);
+  if (statut === 400 && candidats > 1 && /candidat/i.test(message)) throw Object.assign(new Error(message), { candidatsRefuses: true });
+  if (statut === 400 && LIEU_REFUSE_GEMINI.test(message)) throw erreurIA("Google refuse pour l'instant les demandes d'IA venant du serveur de l'appli. Réessaie plus tard.");
+  throw Object.assign(new Error(message), statut >= 500 ? { passagere: true, raisonCourte: "L'IA ne répond pas" } : {});
+}
+/* L'analyse en ligne d'un repas, avec ses relances. Rend les textes de l'IA. */
+async function analyseIAEnLigne(parts, contexte) {
+  const jeton = analyseIA = { arretee: false, id: null, detachee: false };
+  const debut = Date.now();
+  const arret = plus => erreurIA('Analyse arrêtée.', Object.assign({ arret: true }, plus || {}));
+  for (let essai = 0; ; essai++) {
+    if (jeton.arretee) throw arret();
+    try {
+      if (iaServeur && iaServeur.pret && iaServeur.suivi && supa) return await analyseSuivieIA(parts, contexte, jeton);
+      return await geminiCandidats(parts, 'photo', 3);
+    } catch (e) {
+      if (e && e.arret) throw e;
+      if (jeton.arretee) throw arret();
+      if (!e || !e.passagere || Date.now() - debut > IA_RELANCES_MAX_MS) throw e;
+      if (!fenetreIASuit(jeton)) throw arret({ detachee: true });
+      const attente = e.attenteMs || IA_DELAIS_RELANCE_MS[Math.min(essai, IA_DELAIS_RELANCE_MS.length - 1)];
+      const raison = e.raisonCourte || "L'IA ne répond pas pour l'instant";
+      await attendreRelanceIA(attente, jeton, sec => direRelanceIA(`${raison} · nouvel essai dans ${sec} s`, "L'analyse se relance toute seule."));
+      if (jeton.arretee) throw arret();
+      if (!fenetreIASuit(jeton)) throw arret({ detachee: true });
+      direRelanceIA('Reconnaissance des aliments…', "L'analyse se relance toute seule.");
+    }
+  }
+}
+async function lireLigneSuiviIA(id) {
+  const { data, error } = await supa.from('analyses_ia').select('etat,resultat,erreur,essais,prise_le,maj_le').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data || null;
+}
+/* Plus aucun passage du serveur ne s'occupe de la demande (son temps est écoulé) : il faut le relancer. */
+function suiviIALibre(l) { return !l.prise_le || Date.now() - Date.parse(l.maj_le || l.prise_le) > 150000; }
+/* Analyse suivie : déposée au serveur, qui relance l'IA lui-même. */
+async function analyseSuivieIA(parts, contexte, jeton) {
+  if (!(await accordIA())) throw erreurIA("Analyse annulée : rien n'a été envoyé.");
+  // Une analyse précédente encore gardée au serveur : arrêtée (ses essais sont rendus), celle-ci prend sa place.
+  const ancienne = lireSuiviIA();
+  if (ancienne && ancienne.id !== jeton.id) { analysePrete = null; cacherAnnonceIA(); invoquerIA({ annuler: ancienne.id }).catch(() => {}); }
+  const premierDepot = !jeton.id;
+  const id = jeton.id || (jeton.id = nouvelIdAnalyse());
+  garderSuiviIA(Object.assign({ id, quand: Date.now() }, contexte));
+  if (premierDepot) incrementerIA('photo');
+  const rep = await invoquerIA({ parts, modele: GEMINI_MODEL, tache: 'photo', candidats: 3, suivi: id });
+  if (rep.corps && 'restant' in rep.corps && iaServeur) { iaServeur.restant = rep.corps.restant; majAffichageIA(); }
+  if (rep.statut === 200) { oublierSuiviIA(id); return textesCandidats(rep.corps); }
+  if (rep.statut === 0) {
+    // Réseau coupé pendant le dépôt : reçue ou pas, on ne le sait pas. Reçue, on la suit ; sinon le dépôt repart
+    // (même identifiant : rien n'est compté deux fois).
+    let ligne = null;
+    try { ligne = await lireLigneSuiviIA(id); } catch (e) {}
+    if (!ligne) throw erreurIA('Pas de connexion au serveur. Réessaie dans un instant.', { passagere: true, raisonCourte: 'Pas de réseau' });
+  } else if (rep.statut !== 202) {
+    oublierSuiviIA(id);
+    leverErreurServeurIA(rep.statut, rep.corps, 3);
+  }
+  // En attente : le serveur relance. La fenêtre relit l'état.
+  let dernierRelais = 0, sansLigne = 0;
+  for (;;) {
+    if (jeton.arretee) {
+      invoquerIA({ annuler: id }).then(r => { if (r.corps && 'restant' in r.corps && iaServeur) { iaServeur.restant = r.corps.restant; majAffichageIA(); } }, () => {});
+      oublierSuiviIA(id);
+      throw erreurIA('Analyse arrêtée.', { arret: true });
+    }
+    // Fenêtre refermée : l'analyse continue au serveur, le résultat sera annoncé.
+    if (!fenetreIASuit(jeton)) { jeton.detachee = true; veillerSuiviIA(); throw erreurIA('', { arret: true, detachee: true }); }
+    let l;
+    try { l = await lireLigneSuiviIA(id); } catch (e) { l = undefined; }
+    if (l === undefined) direRelanceIA("Pas de réseau : l'analyse continue sur le serveur…", NOTE_SUIVI_IA);
+    else if (!l) {
+      if (++sansLigne > 4) throw erreurIA("L'analyse n'a pas pu être suivie. Réessaie.", { passagere: true });
+    } else if (l.etat === 'prete') { oublierSuiviIA(id); return textesCandidats(l.resultat || {}); }
+    else if (l.etat === 'echec') { oublierSuiviIA(id); throw erreurIA(l.erreur || "L'IA n'a pas pu répondre."); }
+    else if (l.etat === 'annulee') { oublierSuiviIA(id); throw erreurIA('Analyse arrêtée.', { arret: true }); }
+    else {
+      const n = (Number(l.essais) || 0) + 1;
+      direRelanceIA(`L'IA est très demandée : le serveur réessaie (essai ${n})`, NOTE_SUIVI_IA);
+      if (suiviIALibre(l) && Date.now() - dernierRelais > 10000) { dernierRelais = Date.now(); invoquerIA({ continuer: id }).catch(() => {}); }
+    }
+    await attendreRelanceIA(IA_SUIVI_SONDAGE_MS, jeton);
+  }
+}
+/* Une analyse gardée au serveur et que la fenêtre ne suit plus (refermée, appli quittée puis rouverte) : on la
+   surveille jusqu'à son résultat, annoncé par un message à toucher. */
+function veillerSuiviIA(delai) { clearTimeout(veilleSuiviIA); veilleSuiviIA = setTimeout(verifierSuiviIA, delai == null ? 600 : delai); }
+async function verifierSuiviIA() {
+  clearTimeout(veilleSuiviIA);
+  const v = lireSuiviIA();
+  if (!v || !supa || !sessionUtilisateur || sessionAConfirmer) return;
+  // La fenêtre d'analyse s'en occupe déjà.
+  if (analyseIA && analyseIA.id === v.id && !analyseIA.arretee && !analyseIA.detachee && fenetreIAOuverte()) return;
+  if (Date.now() - (Number(v.quand) || 0) > 24 * 3600e3) { oublierSuiviIA(v.id); return; }
+  let l;
+  try { l = await lireLigneSuiviIA(v.id); } catch (e) { if (!document.hidden) veillerSuiviIA(8000); return; }
+  if (!l) {
+    // Jamais arrivée au serveur (réseau coupé au dépôt) : rien à attendre passé dix minutes.
+    if (Date.now() - (Number(v.quand) || 0) > 10 * 60000) oublierSuiviIA(v.id); else if (!document.hidden) veillerSuiviIA(8000);
+    return;
+  }
+  if (l.etat === 'prete') { analysePrete = { suivi: v, resultat: l.resultat }; annoncerAnalysePrete(); return; }
+  if (l.etat === 'echec') { oublierSuiviIA(v.id); afficherInfo("L'analyse de ton repas n'a pas abouti : " + (l.erreur || 'réessaie plus tard.')); return; }
+  if (l.etat === 'annulee') { oublierSuiviIA(v.id); return; }
+  if (suiviIALibre(l)) invoquerIA({ continuer: v.id }).catch(() => {});
+  if (!document.hidden) veillerSuiviIA(5000);
+}
+function annoncerAnalysePrete() {
+  let t = document.getElementById('toast-ia');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast-ia'; t.className = 'toast-annuler toast-ia'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite');
+    t.innerHTML = '<span>Ton analyse de repas est prête.</span><button type="button" onclick="ouvrirAnalysePrete()">Voir</button><button type="button" class="toast-fermer" onclick="ignorerAnalysePrete()" aria-label="Ne pas la garder">&times;</button>';
+    document.body.appendChild(t);
+  }
+  t.classList.add('visible');
+}
+function cacherAnnonceIA() { const t = document.getElementById('toast-ia'); if (t) t.classList.remove('visible'); }
+function ignorerAnalysePrete() {
+  if (analysePrete) oublierSuiviIA(analysePrete.suivi.id);
+  analysePrete = null;
+  cacherAnnonceIA();
+}
+/* Le résultat retrouvé s'ouvre comme une analyse qui vient de finir : au bon jour et au bon repas, aliments à valider. */
+async function ouvrirAnalysePrete() {
+  const p = analysePrete;
+  if (!p) return;
+  analysePrete = null;
+  cacherAnnonceIA();
+  oublierSuiviIA(p.suivi.id);
+  const v = p.suivi;
+  document.querySelectorAll('.feuille.show').forEach(f => f.classList.remove('show'));
+  if (v.date && jourValide(v.date) && v.date !== currentDate) { currentDate = v.date; renderApp(); }
+  allerA('repas');
+  activeMealId = MEALS.includes(v.repas) ? v.repas : 'lunch';
+  retirerPhotoIA();
+  detectedBufferGemini = [];
+  document.getElementById('detected-ingredients-list').innerHTML = '';
+  document.getElementById('ia-reperes').innerHTML = '';
+  document.getElementById('ia-photo-img').removeAttribute('src');
+  document.getElementById('ia-citation').textContent = v.desc ? '« ' + v.desc + ' »' : '';
+  document.getElementById('ia-etat-texte').textContent = 'Reconnaissance des aliments…';
+  etatFenetreIA('analyse');
+  ouvrirModal('ai-modal', true);
+  try {
+    const data = combinerEstimationsIA(textesCandidats(p.resultat || {}).map(parseJsonObject));
+    await presenterAnalyseIA(data, { desc: v.desc || '', avecPhoto: false, moteur: 'gemini' });
   } catch (err) {
     etatFenetreIA('saisie');
-    showAiError(moteur === 'gemini' ? messageIA(err) : NOMS_MOTEURS_IA[moteur] + ' : ' + ((err && err.message) || err));
+    showAiError(messageIA(err));
   }
 }
 
@@ -10902,6 +11176,7 @@ function pasQuantiteIA(i, sens) {
   reglerQuantiteIA(i, Math.max(0, g));
 }
 function renderDetectedRows() {
+  document.getElementById('ia-ajout').classList.remove('hidden');
   const estRecette = typeDetectionGemini === 'recette';
   document.getElementById('ai-results-titre').textContent = estRecette ? 'Ingrédients de la recette' : 'Aliments détectés';
   const groupeNom = document.getElementById('ai-recette-nom-group');
@@ -11324,37 +11599,19 @@ function messageIA(e) {
    serveur compte les essais (3 par mois sans Pro). */
 async function geminiParServeur(parts, type, candidats) {
   const DELAIS_RETRY_MS = [1500, 3000];
-  let statut, corps;
+  let rep;
   for (let essai = 0; ; essai++) {
     incrementerIA(type);
-    const { data, error } = await supa.functions.invoke(FONCTION_IA, { body: Object.assign({ parts, modele: GEMINI_MODEL, tache: type || 'libre' }, candidats > 1 ? { candidats } : {}) });
-    if (!error) { statut = 200; corps = data || {}; break; }
-    statut = error.context && typeof error.context.status === 'number' ? error.context.status : 0;
-    corps = {};
-    try { corps = await error.context.json(); } catch (e) {}
-    if (statut === 503 && essai < DELAIS_RETRY_MS.length && !/configurée/.test(corps.erreur || '')) {
+    rep = await invoquerIA(Object.assign({ parts, modele: GEMINI_MODEL, tache: type || 'libre' }, candidats > 1 ? { candidats } : {}));
+    if (rep.statut === 503 && essai < DELAIS_RETRY_MS.length && !/configurée/.test(rep.corps.erreur || '')) {
       await new Promise(resolve => setTimeout(resolve, DELAIS_RETRY_MS[essai]));
       continue;
     }
     break;
   }
+  const corps = rep.corps;
   if (corps && 'restant' in corps && iaServeur) { iaServeur.restant = corps.restant; majAffichageIA(); }
-  const lisible = m => Object.assign(new Error(m), { lisible: true });
-  if (statut === 402) {
-    if (!proVenduIci()) throw lisible(`Tes ${IA_ESSAIS_GRATUITS} essais IA du mois sont utilisés : ils reviennent le mois prochain.`);
-    if (corps.code === 'pro_requis') ouvrirPro('ia');
-    throw lisible(corps.erreur || 'Essais IA du mois utilisés.');
-  }
-  if (statut === 0) throw lisible('Pas de connexion au serveur. Réessaie dans un instant.');
-  if (statut === 401) throw lisible("Connecte-toi pour utiliser l'IA.");
-  if (statut === 429) throw lisible('Quota atteint. Réessaie dans un moment.');
-  // Le serveur n'a pas eu de réponse de l'IA dans son délai : l'essai est rendu, le message le dit simplement.
-  if (statut === 504) throw lisible("L'IA met trop de temps à répondre pour l'instant. Réessaie dans un moment : cet essai ne t'a pas été compté.");
-  if (statut === 503) throw lisible(/configurée/.test(corps.erreur || '') ? corps.erreur : 'Gemini est surchargé pour le moment (forte demande). Réessaie dans une minute.');
-  const message = (corps.error && corps.error.message) || corps.erreur || ('HTTP ' + statut);
-  if (statut === 400 && candidats > 1 && /candidat/i.test(message)) throw Object.assign(new Error(message), { candidatsRefuses: true });
-  if (statut === 400 && LIEU_REFUSE_GEMINI.test(message)) throw lisible("Google refuse pour l'instant les demandes d'IA venant du serveur de l'appli. Réessaie plus tard.");
-  if (statut !== 200) throw new Error(message);
+  if (rep.statut !== 200) leverErreurServeurIA(rep.statut, corps, candidats);
   return textesCandidats(corps);
 }
 
@@ -11430,11 +11687,15 @@ async function geminiTextes(parts, type, candidats) {
     // On compte au départ, pas au retour : une requête refusée a bel et bien
     // été consommée côté Google — y compris chaque nouvelle tentative.
     incrementerIA(type);
-    r = await fetch(url, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.assign({ contents: [{ parts }] }, candidats > 1 ? { generationConfig: { candidateCount: candidats } } : {}))
-    });
-    j = await r.json();
+    try {
+      r = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ contents: [{ parts }] }, candidats > 1 ? { generationConfig: { candidateCount: candidats } } : {}))
+      });
+      j = await r.json();
+    } catch (e) {
+      throw erreurIA("Pas de connexion à l'IA. Réessaie dans un instant.", { passagere: true, raisonCourte: 'Pas de réseau' });
+    }
 
     /* 503 = modèle temporairement surchargé côté Google ("experiencing high
        demand"), un incident transitoire qui se résout en général en quelques
@@ -11454,11 +11715,11 @@ async function geminiTextes(parts, type, candidats) {
     const details = (j.error && j.error.details) || [];
     const info = details.find(d => String(d['@type'] || '').includes('RetryInfo'));
     const secondes = info && info.retryDelay ? parseInt(info.retryDelay, 10) : 0;
-    throw new Error(secondes
-      ? `Quota atteint. Réessaie dans ${secondes} seconde${secondes > 1 ? 's' : ''}.`
-      : "Quota atteint pour aujourd'hui. Réessaie demain, ou saisis l'aliment à la main.");
+    // Un délai donné par Google (quota à la minute) : l'analyse d'un repas attendra ce temps-là et repartira.
+    if (secondes) throw Object.assign(new Error(`Quota atteint. Réessaie dans ${secondes} seconde${secondes > 1 ? 's' : ''}.`), { passagere: true, attenteMs: (secondes + 1) * 1000, raisonCourte: 'Quota atteint' });
+    throw new Error("Quota atteint pour aujourd'hui. Réessaie demain, ou saisis l'aliment à la main.");
   }
-  if (r.status === 503) throw new Error("Gemini est surchargé pour le moment (forte demande). Réessaie dans une minute.");
+  if (r.status === 503) throw Object.assign(new Error("Gemini est surchargé pour le moment (forte demande). Réessaie dans une minute."), { passagere: true, raisonCourte: "L'IA est surchargée" });
   const message = (j.error && j.error.message) || ('HTTP ' + r.status);
   if (r.status === 400 && candidats > 1 && /candidat/i.test(message)) throw Object.assign(new Error(message), { candidatsRefuses: true });
   /* Google refuse le lieu d'où part la demande : ici, le téléphone lui-même
@@ -14409,6 +14670,7 @@ function definirSessionUtilisateur(user) {
     appliquerEtatPro();
     chargerAbonnementPro().then(() => { if (paiementProRecent()) suivrePaiementPro(); });
     verifierIAServeur();
+    veillerSuiviIA(2500);
     rafraichirEtatWithings();
     verifierAdminServeur();
     // La gate de connexion vient de se refermer : c'est le bon moment pour
@@ -14457,7 +14719,11 @@ function viderDonneesLocales() {
     localStorage.removeItem(MUSCU_PROGRAMME_EDITION_KEY);
     localStorage.removeItem(RECETTES_PERSO_KEY);
     localStorage.removeItem(PHOTOS_REPAS_LS);
+    localStorage.removeItem(IA_SUIVI_LS);
   } catch (e) {}
+  // Une analyse de repas en cours ou prête appartenait à la personne qui s'en va.
+  if (analyseIA) analyseIA.arretee = true;
+  analysePrete = null; clearTimeout(veilleSuiviIA); cacherAnnonceIA();
   try {
     effacerBloc(STORAGE_KEY);
     effacerBloc(PROFILE_KEY);
@@ -28121,6 +28387,41 @@ $$;
 revoke execute on function public.compter_usage_ia(text, integer) from public, anon, authenticated;
 revoke execute on function public.rendre_usage_ia(text) from public, anon, authenticated;
 
+-- 4 bis) Analyses d'IA suivies : la demande d'analyse d'un repas est gardée ici par la
+--    fonction serveur « ia », qui relance l'IA jusqu'à réussir, même appli fermée ;
+--    l'appli y relit l'état et le résultat. Écrite seulement par le serveur (clé
+--    service) ; chacun ne lit que ses propres lignes. La demande (qui contient la
+--    photo) est vidée dès que le résultat est là, et la ligne retirée au bout d'un jour.
+create table if not exists public.analyses_ia (
+  id          uuid primary key,
+  utilisateur text not null,
+  etat        text not null default 'attente' check (etat in ('attente', 'prete', 'echec', 'annulee')),
+  demande     jsonb not null default '{}'::jsonb,
+  resultat    jsonb,
+  erreur      text,
+  comptes     integer not null default 0,
+  essais      integer not null default 0,
+  passes      integer not null default 0,
+  prise_le    timestamptz,
+  cree_le     timestamptz not null default now(),
+  maj_le      timestamptz not null default now()
+);
+create index if not exists analyses_ia_utilisateur on public.analyses_ia (utilisateur, cree_le desc);
+alter table public.analyses_ia enable row level security;
+drop policy if exists "analyses_ia lecture" on public.analyses_ia;
+create policy "analyses_ia lecture" on public.analyses_ia for select to authenticated
+  using (utilisateur = auth.uid()::text);
+-- Un passage de la fonction prend une demande en attente pour lui (et pour lui seul)
+-- pendant p_bail_s secondes : deux passages ne relancent jamais la même en même temps.
+create or replace function public.prendre_analyse_ia(p_id uuid, p_bail_s integer)
+returns setof public.analyses_ia language sql security definer set search_path = public as $$
+  update analyses_ia set prise_le = now(), passes = passes + 1, maj_le = now()
+  where id = p_id and etat = 'attente'
+    and (prise_le is null or prise_le < now() - make_interval(secs => p_bail_s))
+  returning *;
+$$;
+revoke execute on function public.prendre_analyse_ia(uuid, integer) from public, anon, authenticated;
+
 -- 5) Un compte effacé emporte ses lignes Pro (pense aussi à résilier son
 --    abonnement Stripe s'il en avait un).
 create or replace function public.nettoyer_pro()
@@ -28128,6 +28429,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   delete from abonnements where utilisateur = old.id::text;
   delete from usages_ia where utilisateur = old.id::text;
+  delete from analyses_ia where utilisateur = old.id::text;
   return old;
 end;
 $$;
@@ -28176,7 +28478,7 @@ begin
       ('gymbros_signalements', 'auteur'), ('gymbros_signalements', 'cible'),
       ('seances_direct', 'utilisateur'), ('seances_duo', 'hote'), ('seances_duo', 'invite'),
       ('gymbros_encouragements', 'auteur'), ('gymbros_encouragements', 'cible'),
-      ('abonnements', 'utilisateur'), ('usages_ia', 'utilisateur'),
+      ('abonnements', 'utilisateur'), ('usages_ia', 'utilisateur'), ('analyses_ia', 'utilisateur'),
       ('comptes_bloques', 'utilisateur'), ('journal_utilisateurs', 'utilisateur'),
       ('erreurs_appli', 'utilisateur'), ('appareils', 'utilisateur')
     ) as t(nom, colonne)
@@ -32920,6 +33222,7 @@ window.addEventListener('load', async () => {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       relancerSession(true);
+      veillerSuiviIA(1200);
       synchroniser('retour'); verifierNouvelleVersion(); majRappels(); proposerFinSeanceOubliee();
       if (Date.now() - gymbroLiensDernierChargement > 60000) chargerLiensGymbro();
       if (Date.now() - adminAValiderDernier > 60000) { compterAValiderAdmin(); compterSignalementsAdmin(); }

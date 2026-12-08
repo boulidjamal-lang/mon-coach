@@ -30,7 +30,7 @@ begin
       ('gymbros_signalements', 'auteur'), ('gymbros_signalements', 'cible'),
       ('seances_direct', 'utilisateur'), ('seances_duo', 'hote'), ('seances_duo', 'invite'),
       ('gymbros_encouragements', 'auteur'), ('gymbros_encouragements', 'cible'),
-      ('abonnements', 'utilisateur'), ('usages_ia', 'utilisateur'),
+      ('abonnements', 'utilisateur'), ('usages_ia', 'utilisateur'), ('analyses_ia', 'utilisateur'),
       ('comptes_bloques', 'utilisateur'), ('journal_utilisateurs', 'utilisateur'),
       ('erreurs_appli', 'utilisateur'), ('appareils', 'utilisateur')
     ) as t(nom, colonne)

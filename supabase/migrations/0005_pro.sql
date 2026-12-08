@@ -89,6 +89,41 @@ $$;
 revoke execute on function public.compter_usage_ia(text, integer) from public, anon, authenticated;
 revoke execute on function public.rendre_usage_ia(text) from public, anon, authenticated;
 
+-- 4 bis) Analyses d'IA suivies : la demande d'analyse d'un repas est gardée ici par la
+--    fonction serveur « ia », qui relance l'IA jusqu'à réussir, même appli fermée ;
+--    l'appli y relit l'état et le résultat. Écrite seulement par le serveur (clé
+--    service) ; chacun ne lit que ses propres lignes. La demande (qui contient la
+--    photo) est vidée dès que le résultat est là, et la ligne retirée au bout d'un jour.
+create table if not exists public.analyses_ia (
+  id          uuid primary key,
+  utilisateur text not null,
+  etat        text not null default 'attente' check (etat in ('attente', 'prete', 'echec', 'annulee')),
+  demande     jsonb not null default '{}'::jsonb,
+  resultat    jsonb,
+  erreur      text,
+  comptes     integer not null default 0,
+  essais      integer not null default 0,
+  passes      integer not null default 0,
+  prise_le    timestamptz,
+  cree_le     timestamptz not null default now(),
+  maj_le      timestamptz not null default now()
+);
+create index if not exists analyses_ia_utilisateur on public.analyses_ia (utilisateur, cree_le desc);
+alter table public.analyses_ia enable row level security;
+drop policy if exists "analyses_ia lecture" on public.analyses_ia;
+create policy "analyses_ia lecture" on public.analyses_ia for select to authenticated
+  using (utilisateur = auth.uid()::text);
+-- Un passage de la fonction prend une demande en attente pour lui (et pour lui seul)
+-- pendant p_bail_s secondes : deux passages ne relancent jamais la même en même temps.
+create or replace function public.prendre_analyse_ia(p_id uuid, p_bail_s integer)
+returns setof public.analyses_ia language sql security definer set search_path = public as $$
+  update analyses_ia set prise_le = now(), passes = passes + 1, maj_le = now()
+  where id = p_id and etat = 'attente'
+    and (prise_le is null or prise_le < now() - make_interval(secs => p_bail_s))
+  returning *;
+$$;
+revoke execute on function public.prendre_analyse_ia(uuid, integer) from public, anon, authenticated;
+
 -- 5) Un compte effacé emporte ses lignes Pro (pense aussi à résilier son
 --    abonnement Stripe s'il en avait un).
 create or replace function public.nettoyer_pro()
@@ -96,6 +131,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   delete from abonnements where utilisateur = old.id::text;
   delete from usages_ia where utilisateur = old.id::text;
+  delete from analyses_ia where utilisateur = old.id::text;
   return old;
 end;
 $$;

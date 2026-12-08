@@ -412,7 +412,7 @@ test("code-barres de bout en bout : tapé dans la recherche, le produit d'OpenFo
   assert.equal(await page.textContent('#barcode-etat'), '');
 }));
 
-test("IA de bout en bout (par le serveur) : l'accord est demandé une fois, la description devient des aliments, ajoutés au repas et envoyés ; essais épuisés, quota, délai dépassé et panne sont dits clairement, sans rien ajouter", () => avecPile({
+test("IA de bout en bout (par le serveur) : l'accord est demandé une fois, la description devient des aliments, ajoutés au repas et envoyés ; essais épuisés : dit et arrêté ; surcharge, délai dépassé, réseau coupé : l'analyse se relance toute seule jusqu'à réussir, et s'arrête au bouton", () => avecPile({
   preparer: srv => { compteInstalle(srv, 'lea@exemple.fr', 'secret123', 'lea.fit'); }
 }, async ({ page, srv }) => {
   const jour = await page.evaluate(() => todayStr());
@@ -420,19 +420,19 @@ test("IA de bout en bout (par le serveur) : l'accord est demandé une fois, la d
   const reponse = { type: 'aliment', nom: '', aliments: [
     { name: 'Œufs au plat', mesure: { grams: 110 }, marge: 0, kcal100: 196, p100: 13, c100: 1, f100: 15 },
     { name: 'Tartine beurrée', mesure: { grams: 45 }, marge: 0, kcal100: 330, p100: 7, c100: 45, f100: 13 }] };
-  let suite = null, demandes = 0;
+  const bonne = () => ({ candidates: [1, 2, 3].map(() => ({ content: { parts: [{ text: JSON.stringify(reponse) }] } })), restant: 2, pro: false });
+  let suite = [], demandes = 0;
   srv.fonctions.ia = (corps, uid, methode) => {
-    if (methode === 'GET') return { pret: true, restant: 3, pro: false };
+    if (methode === 'GET') return { pret: true, restant: 3, pro: false };   // serveur sans analyse suivie : les relances se font dans l'appli
     demandes++;
     if (!uid) return { __statut: 401, __corps: { erreur: 'non connecté' } };
-    if (suite) return suite;
-    const texte = JSON.stringify(reponse);
-    return { candidates: [1, 2, 3].map(() => ({ content: { parts: [{ text: texte }] } })), restant: 2, pro: false };
+    return suite.length ? suite.shift() : bonne();
   };
   await connecter(page, 'lea@exemple.fr', 'secret123');
   await connectee(page, 'lea@exemple.fr');
   await synchroFinie(page);
   await page.waitForFunction(() => iaServeur && iaServeur.pret, null, { timeout: 8000 });
+  await page.evaluate(() => { IA_DELAIS_RELANCE_MS = [1200, 1200]; });
   const analyser = async texte => {
     await page.evaluate(() => { document.querySelectorAll('.modal.show, .feuille.show').forEach(m => m.classList.remove('show')); majCoucheOuverte(); allerA('repas'); return ouvrirPhoto('lunch'); });
     await page.waitForSelector('#ai-modal.show');
@@ -452,23 +452,114 @@ test("IA de bout en bout (par le serveur) : l'accord est demandé une fois, la d
   await page.waitForFunction(() => !Object.keys(joursModifies()).length, null, { timeout: 10000 });
   assert.deepEqual((repasServeur(srv, lea, jour, 'lunch') || []).sort(), ['Tartine beurrée', 'Œufs au plat']);
   await jusqua(() => srv.table('profil').find(l => l.utilisateur === lea).donnees.accordIA, "l'accord est gardé sur le compte");
-  // Les refus du serveur, dits clairement ; rien n'est ajouté.
-  const erreur = async (statut, corps, motif) => {
-    suite = { __statut: statut, __corps: corps };
-    await analyser('une pomme');
-    await page.waitForSelector('#error-display:not(.hidden)', { timeout: 20000 });
-    assert.match(await page.textContent('#error-display'), motif, 'statut ' + statut);
-  };
-  await erreur(402, { erreur: 'Essais IA du mois utilisés.', code: 'essais', restant: 0 }, /essais IA du mois sont utilisés|Essais IA du mois utilisés/);
-  await erreur(429, { erreur: 'quota' }, /^Quota atteint/);
-  await erreur(504, { erreur: "L'IA n'a pas répondu à temps. Réessaie dans un instant." }, /met trop de temps à répondre.*ne t'a pas été compté/);
-  // Réseau coupé pendant l'analyse.
-  suite = null; srv.etat.panne = true;
+  // Essais du mois épuisés : dit clairement, sans relance.
+  suite = [{ __statut: 402, __corps: { erreur: 'Essais IA du mois utilisés.', code: 'essais', restant: 0 }, }];
+  demandes = 0;
   await analyser('une pomme');
   await page.waitForSelector('#error-display:not(.hidden)', { timeout: 20000 });
-  assert.match(await page.textContent('#error-display'), /Pas de connexion au serveur|pas de réponse du serveur/);
+  assert.match(await page.textContent('#error-display'), /essais IA du mois sont utilisés|Essais IA du mois utilisés/);
+  await page.waitForTimeout(1600);
+  assert.equal(demandes, 1, 'un refus net ne se relance pas');
+  // Quota à la minute, puis délai dépassé : l'analyse se relance toute seule et finit par réussir.
+  suite = [{ __statut: 429, __corps: { erreur: 'quota' } }, { __statut: 504, __corps: { erreur: "L'IA n'a pas répondu à temps." } }];
+  demandes = 0;
+  await analyser('2 œufs au plat et une tartine beurrée');
+  await page.waitForSelector('#ia-relance:not(.hidden)', { timeout: 10000 });
+  assert.match(await page.textContent('#ia-etat-texte'), /nouvel essai dans \d+ s/);
+  assert.equal(await page.textContent('#ia-relance-note'), "L'analyse se relance toute seule.");
+  assert.equal(await page.isVisible('#ia-arreter'), true);
+  await page.waitForSelector('#ai-results-container .ia-pied:not(.hidden)', { timeout: 20000 });
+  assert.equal(demandes, 3, 'deux relances, puis la réponse');
+  assert.equal(await page.isVisible('#ia-relance'), false);
+  assert.equal(await page.isVisible('#error-display'), false);
+  // Réseau coupé : relancée aussi ; « Arrêter » rend la main tout de suite.
+  srv.etat.panne = true;
+  await analyser('une pomme');
+  await page.waitForSelector('#ia-relance:not(.hidden)', { timeout: 10000 });
+  assert.match(await page.textContent('#ia-etat-texte'), /^Pas de réseau · nouvel essai dans \d+ s/);
+  await page.click('#ia-arreter');
+  await page.waitForSelector('#error-display:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.textContent('#error-display'), 'Analyse arrêtée.');
+  assert.equal(await page.isVisible('#ai-modal .ia-envoyer'), true, 'la saisie est de retour');
   srv.etat.panne = false;
-  assert.equal((await repasLocaux(page, 'lunch')).length, 2, 'aucune erreur n\'ajoute quoi que ce soit');
+  assert.equal((await repasLocaux(page, 'lunch')).length, 2, "rien n'est ajouté tant que la personne ne valide pas");
+}));
+
+test("IA suivie par le serveur : la demande est déposée, le serveur relance ; la fenêtre le dit et propose de quitter l'appli ; fenêtre refermée (ou appli rouverte plus tard), le résultat est annoncé et s'ouvre au bon repas ; « Arrêter » annule au serveur", () => avecPile({
+  preparer: srv => { compteInstalle(srv, 'lea@exemple.fr', 'secret123', 'lea.fit'); }
+}, async ({ page, srv }) => {
+  const lea = srv.comptes.get('lea@exemple.fr').id;
+  const reponse = { type: 'aliment', nom: '', aliments: [{ name: 'Poulet rôti', mesure: { grams: 150 }, marge: 0, kcal100: 190, p100: 27, c100: 0, f100: 9 }] };
+  const bonne = () => ({ candidates: [1, 2, 3].map(() => ({ content: { parts: [{ text: JSON.stringify(reponse) }] } })) });
+  const recues = [];
+  // Le serveur sait suivre une analyse : il garde la demande et répond « en attente » (l'IA est surchargée).
+  srv.fonctions.ia = (corps, uid, methode) => {
+    if (methode === 'GET') return { pret: true, restant: 3, pro: false, suivi: true };
+    recues.push(corps);
+    if (corps.annuler) { const l = srv.table('analyses_ia').find(x => x.id === corps.annuler); if (l) l.etat = 'annulee'; return { suivi: corps.annuler, etat: 'annulee', restant: 3, pro: false }; }
+    if (corps.continuer) { const l = srv.table('analyses_ia').find(x => x.id === corps.continuer); if (l) { l.prise_le = new Date().toISOString(); l.maj_le = l.prise_le; } return { __statut: 202, __corps: { suivi: corps.continuer, etat: 'attente' } }; }
+    const maintenant = new Date().toISOString();
+    srv.table('analyses_ia').push({ id: corps.suivi, utilisateur: uid, etat: 'attente', demande: {}, resultat: null, erreur: null, essais: 1, prise_le: maintenant, cree_le: maintenant, maj_le: maintenant });
+    return { __statut: 202, __corps: { suivi: corps.suivi, etat: 'attente', essais: 1, restant: 2, pro: false } };
+  };
+  const ligne = () => srv.table('analyses_ia')[srv.table('analyses_ia').length - 1];
+  await connecter(page, 'lea@exemple.fr', 'secret123');
+  await connectee(page, 'lea@exemple.fr');
+  await synchroFinie(page);
+  await page.waitForFunction(() => iaServeur && iaServeur.suivi, null, { timeout: 8000 });
+  await page.evaluate(() => { userProfile.accordIA = new Date().toISOString(); IA_SUIVI_SONDAGE_MS = 400; });
+  const analyser = async (repas, texte) => {
+    await page.evaluate(r => { document.querySelectorAll('.modal.show, .feuille.show').forEach(m => m.classList.remove('show')); majCoucheOuverte(); allerA('repas'); return ouvrirPhoto(r); }, repas);
+    await page.waitForSelector('#ai-modal.show');
+    await page.fill('#ai-description', texte);
+    await page.click('#ai-modal .ia-envoyer');
+  };
+  // 1) Déposée : la fenêtre dit que le serveur réessaie, et qu'on peut quitter l'appli.
+  await analyser('dinner', 'poulet rôti');
+  await page.waitForSelector('#ia-relance:not(.hidden)', { timeout: 10000 });
+  assert.match(await page.textContent('#ia-etat-texte'), /le serveur réessaie \(essai 2\)/);
+  assert.equal(await page.textContent('#ia-relance-note'), "Tu peux quitter l'appli : l'analyse continue, le résultat t'attendra ici.");
+  assert.match(recues[0].suivi, /^[0-9a-f-]{36}$/);
+  assert.equal(await page.evaluate(() => lireSuiviIA().repas), 'dinner');
+  // Le serveur finit par avoir la réponse : la fenêtre l'affiche d'elle-même.
+  Object.assign(ligne(), { etat: 'prete', resultat: bonne() });
+  await page.waitForSelector('#ai-results-container .ia-pied:not(.hidden)', { timeout: 10000 });
+  assert.equal(await page.evaluate(() => detectedBufferGemini.map(a => a.name).join()), 'Poulet rôti');
+  assert.equal(await page.evaluate(() => lireSuiviIA()), null, 'résultat reçu : plus rien à retrouver');
+  // 2) Fenêtre refermée pendant l'attente : le résultat est annoncé, et s'ouvre au bon repas.
+  await analyser('dinner', 'poulet rôti');
+  await page.waitForSelector('#ia-relance:not(.hidden)', { timeout: 10000 });
+  await page.click('#ai-modal .close-modal');
+  await page.waitForTimeout(900);
+  Object.assign(ligne(), { etat: 'prete', resultat: bonne() });
+  await page.waitForSelector('#toast-ia.visible', { timeout: 15000 });
+  assert.match(await page.textContent('#toast-ia span'), /^Ton analyse de repas est prête/);
+  await page.evaluate(() => { activeMealId = 'breakfast'; });
+  await page.click('#toast-ia button:not(.toast-fermer)');
+  await page.waitForSelector('#ai-results-container .ia-pied:not(.hidden)', { timeout: 10000 });
+  await page.click('#ai-results-btn');
+  await page.waitForFunction(() => ((appData[todayStr()] || { meals: {} }).meals.dinner || []).length === 1, null, { timeout: 10000 });
+  assert.deepEqual(await repasLocaux(page, 'dinner'), ['Poulet rôti'], 'ajouté au repas de la demande (dîner), pas à celui du moment');
+  // 3) Appli quittée puis rouverte : l'analyse gardée est retrouvée et annoncée.
+  await analyser('snack', 'poulet rôti');
+  await page.waitForSelector('#ia-relance:not(.hidden)', { timeout: 10000 });
+  const gardee = await page.evaluate(() => lireSuiviIA().id);
+  await charger(page);
+  Object.assign(srv.table('analyses_ia').find(l => l.id === gardee), { etat: 'prete', resultat: bonne() });
+  await page.waitForSelector('#toast-ia.visible', { timeout: 20000 });
+  await page.click('#toast-ia button:not(.toast-fermer)');
+  await page.waitForSelector('#ai-results-container .ia-pied:not(.hidden)', { timeout: 10000 });
+  assert.equal(await page.evaluate(() => activeMealId), 'snack');
+  // 4) « Arrêter » pendant l'attente : annulée au serveur, la saisie revient.
+  await page.evaluate(() => { IA_SUIVI_SONDAGE_MS = 400; });
+  recues.length = 0;
+  await analyser('lunch', 'poulet rôti');
+  await page.waitForSelector('#ia-relance:not(.hidden)', { timeout: 10000 });
+  await page.click('#ia-arreter');
+  await page.waitForSelector('#error-display:not(.hidden)', { timeout: 5000 });
+  assert.equal(await page.textContent('#error-display'), 'Analyse arrêtée.');
+  await jusqua(() => recues.some(c => c.annuler), "l'arrêt est demandé au serveur");
+  assert.equal(await page.evaluate(() => lireSuiviIA()), null);
 }));
 
 test("séance de musculation de bout en bout, par les vrais boutons : séance vide, exercice choisi dans la liste, séries validées (la suivante reprend la charge), appli rechargée en plein repos (la séance ET le minuteur de repos reviennent), fin, bilan, historique, tout au serveur", () => avecPile({

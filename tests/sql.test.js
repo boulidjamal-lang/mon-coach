@@ -149,3 +149,27 @@ si('balance Withings (SEC-08) : aucun compte ne lit ni n\'écrit les jetons, un 
   pg.sql(`delete from auth.users where id = '${A}';`);
   assert.match(pg.sql(`\\pset tuples_only on\nselect count(*) from withings_jetons where utilisateur = '${A}';`), /^\s*0\s*$/m);
 });
+
+si("analyses d'IA suivies : chacun ne lit que les siennes, personne ne les écrit depuis l'appli, et une demande en attente n'est prise que par un passage à la fois (bail), jamais une demande finie", () => {
+  const X = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', Y = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  // Le serveur (clé service) dépose deux demandes.
+  pg.sql(`insert into analyses_ia (id, utilisateur, etat, demande, comptes) values ('${X}', '${A}', 'attente', '{"parts":[]}', 3), ('${Y}', '${B}', 'prete', '{}', 1);`);
+  assert.equal(compte(A, 'a@test.fr', 'select count(*) from analyses_ia;'), 1, 'A voit la sienne');
+  assert.equal(compte(B, 'b@test.fr', `select count(*) from analyses_ia where id = '${X}';`), 0, "B ne voit pas celle de A");
+  assert.equal(compte(null, null, 'select count(*) from analyses_ia;'), 0, 'un visiteur ne voit rien');
+  // Depuis l'appli : ni dépôt, ni modification, ni effacement, ni prise.
+  assert.equal(refuse(A, 'a@test.fr', `insert into analyses_ia (id, utilisateur) values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', '${A}');`), true, "l'appli ne dépose pas elle-même");
+  assert.equal(compte(A, 'a@test.fr', `with m as (update analyses_ia set etat = 'prete', resultat = '{"faux":true}' where id = '${X}' returning 1) select count(*) from m;`), 0, "l'appli ne modifie rien");
+  assert.equal(compte(A, 'a@test.fr', `with m as (delete from analyses_ia where id = '${X}' returning 1) select count(*) from m;`), 0, "l'appli n'efface rien");
+  assert.equal(refuse(A, 'a@test.fr', `select * from prendre_analyse_ia('${X}', 130);`), true, 'la prise est réservée au serveur');
+  // Le serveur : un passage prend la demande, un second ne l'obtient pas tant que le bail court.
+  const prise = sql => Number(pg.sql(`\\pset tuples_only on\nselect count(*) from (${sql}) t;`).trim().split('\n').filter(l => /^\s*\d+\s*$/.test(l)).pop());
+  assert.equal(prise(`select * from prendre_analyse_ia('${X}', 130)`), 1, 'premier passage : prise');
+  assert.equal(prise(`select * from prendre_analyse_ia('${X}', 130)`), 0, 'second passage : refusée, le bail court');
+  pg.sql(`update analyses_ia set prise_le = now() - interval '5 minutes' where id = '${X}';`);
+  assert.equal(prise(`select * from prendre_analyse_ia('${X}', 130)`), 1, 'bail expiré : reprise');
+  assert.match(pg.sql(`\\pset tuples_only on\nselect passes from analyses_ia where id = '${X}';`), /\b2\b/, 'chaque prise compte un passage');
+  assert.equal(prise(`select * from prendre_analyse_ia('${Y}', 130)`), 0, "une demande finie n'est jamais reprise");
+  // Le compte effacé emporte ses demandes.
+  pg.sql(`delete from analyses_ia where id in ('${X}', '${Y}');`);
+});

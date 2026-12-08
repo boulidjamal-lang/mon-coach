@@ -10,7 +10,7 @@ const { pathToFileURL } = require('url');
 
 // Une base Supabase en mémoire : tables et fonctions SQL utilisées par les fonctions.
 function fausseBase() {
-  const tables = { abonnements: [], usages_ia: [], withings_jetons: [], admins: [] };
+  const tables = { abonnements: [], usages_ia: [], withings_jetons: [], admins: [], analyses_ia: [] };
   const comptes = { 'jeton-libre': 'u-libre', 'jeton-pro': 'u-pro', 'jeton-fondateur': 'u-fondateur', 'jeton-admin': 'u-admin' };
   const client = {
     tables,
@@ -18,9 +18,19 @@ function fausseBase() {
     from(nom) {
       const filtres = [];
       const lignes = () => tables[nom].filter(l => filtres.every(([c, v]) => l[c] === v));
+      const absente = () => ({ data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${nom}' in the schema cache` } });
       const requete = {
         select() { return requete; },
         eq(c, v) { filtres.push([c, v]); return requete; },
+        limit() { return requete; },
+        // « await requete » : toutes les lignes qui passent les filtres.
+        then(ok, ko) { return Promise.resolve(tables[nom] ? { data: lignes().map(l => ({ ...l })), error: null } : absente()).then(ok, ko); },
+        insert: async ligne => {
+          if (!tables[nom]) return absente();
+          if (tables[nom].some(l => l.id === ligne.id)) return { error: { code: '23505', message: 'duplicate key value' } };
+          tables[nom].push(JSON.parse(JSON.stringify(ligne)));
+          return { error: null };
+        },
         // Une table supprimée de « tables » répond comme une table absente du serveur.
         maybeSingle: async () => (tables[nom] ? { data: lignes()[0] || null, error: null }
           : { data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${nom}' in the schema cache` } }),
@@ -48,6 +58,13 @@ function fausseBase() {
         return { data: u.nombre, error: null };
       }
       if (nom === 'rendre_usage_ia') { if (u) u.nombre = Math.max(0, u.nombre - 1); return { data: null, error: null }; }
+      // Le bail d'une analyse suivie : prise seulement si elle attend et que personne ne la tient.
+      if (nom === 'prendre_analyse_ia') {
+        const l = (tables.analyses_ia || []).find(x => x.id === a.p_id);
+        if (!l || l.etat !== 'attente' || (l.prise_le && Date.now() - new Date(l.prise_le).getTime() < a.p_bail_s * 1000)) return { data: [], error: null };
+        l.prise_le = new Date().toISOString(); l.passes = (l.passes || 0) + 1;
+        return { data: [{ ...l }], error: null };
+      }
       throw new Error('rpc inconnue ' + nom);
     }
   };
@@ -81,7 +98,7 @@ test('fonction « ia » : 3 essais par mois sans Pro, puis Pro requis ; la clé 
   const appels = [];
   globalThis.fetch = async (url, o) => { appels.push({ url, cle: o.headers['x-goog-api-key'] }); return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }), { status: 200 }); };
   const h = await chargerFonction('ia', envIA, base);
-  assert.deepEqual((await appelIA(h, 'jeton-libre', 'GET')).corps, { pret: true, pro: false, restant: 3 });
+  assert.deepEqual((await appelIA(h, 'jeton-libre', 'GET')).corps, { pret: true, pro: false, restant: 3, suivi: true });
   const reponses = [];
   for (let i = 0; i < 4; i++) reponses.push(await appelIA(h, 'jeton-libre'));
   assert.deepEqual(reponses.map(r => [r.status, r.corps.restant]), [[200, 2], [200, 1], [200, 0], [402, 0]]);
@@ -102,7 +119,7 @@ test('fonction « ia » : Pro sans limite pratique ; un échec de Gemini rend l\
   globalThis.fetch = async () => new Response(JSON.stringify(reponseGemini === 200 ? { candidates: [] } : { error: { message: 'surchargé' } }), { status: reponseGemini });
   const h = await chargerFonction('ia', envIA, base);
   for (let i = 0; i < 5; i++) assert.equal((await appelIA(h, 'jeton-pro')).status, 200);
-  assert.deepEqual((await appelIA(h, 'jeton-pro', 'GET')).corps, { pret: true, pro: true, restant: null });
+  assert.deepEqual((await appelIA(h, 'jeton-pro', 'GET')).corps, { pret: true, pro: true, restant: null, suivi: true });
   // L'abonnement de « u-libre » est fini : 3 essais comme tout le monde, et un échec ne compte pas.
   reponseGemini = 503;
   const echec = await appelIA(h, 'jeton-libre');
@@ -194,6 +211,139 @@ test('fonction « ia » : sans clé Gemini sur le serveur, rien n\'est compté',
   assert.equal((await appelIA(h, 'jeton-libre', 'GET')).corps.pret, false);
   assert.equal((await appelIA(h, 'jeton-libre')).status, 503);
   assert.equal(base.tables.usages_ia.length, 0);
+});
+
+/* --- Analyse suivie : le serveur relance l'IA lui-même ------------------------------------------------------ */
+const ID1 = '11111111-1111-4111-8111-111111111111', ID2 = '22222222-2222-4222-8222-222222222222';
+const envSuivi = { ...envIA, IA_SUIVI_DELAIS_MS: '15,15', IA_SUIVI_BUDGET_MS: '4000' };
+const photo = (suivi, plus = {}) => ({ parts: [{ text: 'mon repas' }], modele: 'gemini-3.5-flash', tache: 'photo', candidats: 3, suivi, ...plus });
+// Attend la fin des relances de fond (elles peuvent en lancer d'autres).
+async function finDuFond() {
+  for (let k = 0; k < 50; k++) {
+    const enCours = globalThis.__suiviIA || [];
+    globalThis.__suiviIA = [];
+    if (!enCours.length) return;
+    await Promise.all(enCours);
+  }
+}
+const bonne = { candidates: [{ content: { parts: [{ text: '{"aliments":[]}' }] } }] };
+const usageDe = (base, u) => { const l = base.tables.usages_ia.find(x => x.utilisateur === u); return l ? l.nombre : 0; };
+
+test("analyse suivie : l'IA répond du premier coup — le résultat revient tout de suite ET reste gardé (l'appli partie en arrière-plan le retrouve) ; la demande (la photo) est vidée", async () => {
+  const base = fausseBase();
+  globalThis.__suiviIA = [];
+  globalThis.fetch = async () => new Response(JSON.stringify(bonne), { status: 200 });
+  const h = await chargerFonction('ia', envSuivi, base);
+  assert.equal((await appelIA(h, 'jeton-libre', 'GET')).corps.suivi, true, 'le serveur annonce qu\'il sait suivre une analyse');
+  const r = await appelIA(h, 'jeton-libre', 'POST', photo(ID1));
+  assert.deepEqual([r.status, r.corps.suivi, r.corps.candidates.length, r.corps.restant], [200, ID1, 1, 0]);
+  const ligne = base.tables.analyses_ia[0];
+  assert.deepEqual([ligne.etat, ligne.utilisateur, JSON.stringify(ligne.demande), ligne.resultat.candidates.length, ligne.prise_le], ['prete', 'u-libre', '{}', 1, null]);
+  // L'appli qui n'a pas reçu la réponse la redemande : le résultat gardé, sans rien recompter.
+  const encore = await appelIA(h, 'jeton-libre', 'POST', { continuer: ID1 });
+  assert.deepEqual([encore.status, encore.corps.candidates.length, usageDe(base, 'u-libre')], [200, 1, 3]);
+  // La même demande renvoyée telle quelle : pareil.
+  const renvoi = await appelIA(h, 'jeton-libre', 'POST', photo(ID1));
+  assert.deepEqual([renvoi.status, usageDe(base, 'u-libre'), base.tables.analyses_ia.length], [200, 3, 1]);
+  // Identifiant mal formé : refusé, rien de compté en plus.
+  assert.equal((await appelIA(h, 'jeton-pro', 'POST', photo('pas-un-identifiant'))).status, 400);
+  assert.equal(usageDe(base, 'u-pro'), 0);
+});
+
+test("analyse suivie : IA surchargée — l'appli reçoit « en attente », le serveur relance seul jusqu'à réussir, les essais ne sont comptés qu'une fois ; un refus net arrête tout et rend les essais", async () => {
+  const base = fausseBase();
+  globalThis.__suiviIA = [];
+  let appels = 0, reponses = [503, 0, 429, 200];
+  globalThis.fetch = async () => {
+    const statut = reponses[Math.min(appels++, reponses.length - 1)];
+    if (statut === 0) throw new TypeError('fetch failed');
+    return new Response(JSON.stringify(statut === 200 ? bonne : { error: { message: 'trace interne 0xdead' } }), { status: statut });
+  };
+  const h = await chargerFonction('ia', envSuivi, base);
+  let r = await appelIA(h, 'jeton-libre', 'POST', photo(ID1));
+  assert.deepEqual([r.status, r.corps.etat, r.corps.suivi, r.corps.restant], [202, 'attente', ID1, 0]);
+  await finDuFond();
+  let ligne = base.tables.analyses_ia.find(l => l.id === ID1);
+  assert.deepEqual([ligne.etat, ligne.essais, appels, usageDe(base, 'u-libre')], ['prete', 4, 4, 3], 'surcharge, panne, quota à la minute : relancés jusqu\'à la réponse');
+  assert.equal(JSON.stringify(ligne).includes('0xdead'), false, 'le message brut de Google ne sort jamais');
+  // L'appli revient : elle relit le résultat.
+  r = await appelIA(h, 'jeton-libre', 'POST', { continuer: ID1 });
+  assert.deepEqual([r.status, r.corps.candidates.length], [200, 1]);
+  // Un autre compte ne peut ni la lire ni la relancer.
+  assert.equal((await appelIA(h, 'jeton-pro', 'POST', { continuer: ID1 })).status, 404);
+  // Refus net de l'IA après une surcharge : échec dit, essais rendus.
+  base.tables.abonnements.push({ utilisateur: 'u-pro', formule: 'an', statut: 'actif', fin: new Date(Date.now() + 864e5).toISOString() });
+  appels = 0; reponses = [503, 400];
+  r = await appelIA(h, 'jeton-pro', 'POST', photo(ID2, { candidats: 1 }));
+  assert.equal(r.status, 202);
+  await finDuFond();
+  ligne = base.tables.analyses_ia.find(l => l.id === ID2);
+  assert.deepEqual([ligne.etat, ligne.erreur, usageDe(base, 'u-pro')], ['echec', "L'IA n'a pas pu répondre.", 0]);
+  r = await appelIA(h, 'jeton-pro', 'POST', { continuer: ID2 });
+  assert.deepEqual([r.status, r.corps.etat, r.corps.erreur], [502, 'echec', "L'IA n'a pas pu répondre."]);
+});
+
+test("analyse suivie : un passage qui arrive au bout de son temps passe le relais au suivant (les relances continuent appli fermée) ; l'appli peut l'arrêter (essais rendus) ; trop vieille, elle est abandonnée", async () => {
+  const base = fausseBase();
+  globalThis.__suiviIA = [];
+  let gemini = 0, relais = 0, h = null, reussirA = 7;
+  globalThis.fetch = async (url, o) => {
+    // La fonction se rappelle elle-même, avec la clé du serveur.
+    if (String(url).startsWith(envIA.SUPABASE_URL + '/functions/v1/ia')) {
+      relais++;
+      assert.equal(o.headers.Authorization, 'Bearer ' + envIA.SUPABASE_SERVICE_ROLE_KEY);
+      return h(new Request(String(url), { method: 'POST', headers: o.headers, body: o.body }));
+    }
+    gemini++;
+    return new Response(JSON.stringify(gemini >= reussirA ? bonne : {}), { status: gemini >= reussirA ? 200 : 503 });
+  };
+  // Un budget de 300 ms et 120 ms entre deux essais : chaque passage ne fait que quelques essais.
+  h = await chargerFonction('ia', { ...envIA, IA_SUIVI_DELAIS_MS: '120', IA_SUIVI_BUDGET_MS: '300' }, base);
+  let r = await appelIA(h, 'jeton-libre', 'POST', photo(ID1, { candidats: 1 }));
+  assert.equal(r.status, 202);
+  await finDuFond();
+  let ligne = base.tables.analyses_ia.find(l => l.id === ID1);
+  assert.equal(ligne.etat, 'prete');
+  assert.ok(relais >= 1 && ligne.passes >= 2, `le relais est passé (${relais} relais, ${ligne.passes} passages)`);
+  assert.equal(usageDe(base, 'u-libre'), 1, 'un seul essai compté malgré les passages');
+  // Un inconnu ne peut pas se faire passer pour le relais.
+  assert.equal((await appelIA(h, 'jeton-inconnu', 'POST', { continuer: ID1, interne: true })).status, 401);
+  // Arrêtée par l'appli pendant l'attente : essais rendus, plus de relance.
+  gemini = 0; reussirA = 1e9;
+  h = await chargerFonction('ia', { ...envIA, IA_SUIVI_DELAIS_MS: '60', IA_SUIVI_BUDGET_MS: '100000' }, base);
+  r = await appelIA(h, 'jeton-libre', 'POST', photo(ID2, { candidats: 2 }));
+  assert.deepEqual([r.status, usageDe(base, 'u-libre')], [202, 3]);
+  r = await appelIA(h, 'jeton-libre', 'POST', { annuler: ID2 });
+  assert.deepEqual([r.status, r.corps.etat, r.corps.restant], [200, 'annulee', 2]);
+  await finDuFond();
+  ligne = base.tables.analyses_ia.find(l => l.id === ID2);
+  assert.deepEqual([ligne.etat, usageDe(base, 'u-libre')], ['annulee', 1]);
+  const apresArret = gemini;
+  await new Promise(ok => setTimeout(ok, 200));
+  assert.equal(gemini, apresArret, "plus aucun essai après l'arrêt");
+  // Trop vieille (20 minutes sans réponse) : abandonnée au passage suivant, essais rendus.
+  const ID3 = '33333333-3333-4333-8333-333333333333';
+  base.tables.analyses_ia.push({ id: ID3, utilisateur: 'u-libre', etat: 'attente', demande: { parts: [{ text: 'x' }], modele: 'gemini-3.5-flash', candidats: 1, tache: 'photo' }, comptes: 1, essais: 9, passes: 3, prise_le: null, cree_le: new Date(Date.now() - 21 * 60000).toISOString() });
+  base.tables.usages_ia.find(x => x.utilisateur === 'u-libre').nombre = 2;
+  r = await appelIA(h, 'jeton-libre', 'POST', { continuer: ID3 });
+  await finDuFond();
+  ligne = base.tables.analyses_ia.find(l => l.id === ID3);
+  assert.deepEqual([ligne.etat, /malgré plusieurs essais/.test(ligne.erreur), usageDe(base, 'u-libre')], ['echec', true, 1]);
+});
+
+test("analyse suivie : sans la table (SQL pas à jour), le serveur l'annonce et répond comme avant", async () => {
+  const base = fausseBase();
+  delete base.tables.analyses_ia;
+  globalThis.__suiviIA = [];
+  let statut = 200;
+  globalThis.fetch = async () => new Response(JSON.stringify(statut === 200 ? bonne : {}), { status: statut });
+  const h = await chargerFonction('ia', envSuivi, base);
+  assert.equal((await appelIA(h, 'jeton-libre', 'GET')).corps.suivi, false);
+  let r = await appelIA(h, 'jeton-libre', 'POST', photo(ID1, { candidats: 1 }));
+  assert.deepEqual([r.status, r.corps.suivi, r.corps.candidates.length, r.corps.restant], [200, undefined, 1, 2]);
+  statut = 503;
+  r = await appelIA(h, 'jeton-libre', 'POST', photo(ID2, { candidats: 1 }));
+  assert.deepEqual([r.status, r.corps.restant], [503, 2], 'échec comme avant : essai rendu');
 });
 
 // Un double de Stripe : signature « bonne » acceptée, abonnements gardés en mémoire.
