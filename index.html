@@ -8643,21 +8643,27 @@ function valeurFacultative(id) {
    cru, d'après les couples cru/cuit de la table CIQUAL. L'aide ne convertit
    jamais toute seule : elle propose, la personne choisit.
    ===================================================================== */
+/* Un mot entier, lettres accentuées comprises. Le « \b » de JavaScript ne connaît que les lettres sans accent : un
+   mot qui finit par « é » n'y finissait pas — « Poulet grillé », « Saumon poêlé », « Bœuf sauté » n'étaient pas
+   reconnus comme déjà cuits (l'aide proposait de les compter crus), ni « haché » comme une viande, et « rizé »
+   passait pour du riz. */
+const motEntier = formes => new RegExp('(?:^|[^\\p{L}\\p{N}_])(?:' + formes + ')(?![\\p{L}\\p{N}_])', 'iu');
 const AIDE_CRU_CUIT = [
-  { motif: /\b(riz|basmati)\b/i, facteur: 2.8, nom: 'le riz' },
-  { motif: /\b(p[aâ]tes?|spaghettis?|penne|macaronis?|tagliatelles?|fusillis?|coquillettes?|nouilles?|lasagnes?|vermicelles?|farfalles?)\b/i, facteur: 2.3, nom: 'les pâtes' },
-  { motif: /\bquinoa\b/i, facteur: 3, nom: 'le quinoa' },
-  { motif: /\bboulgh?our\b/i, facteur: 2.6, nom: 'le boulgour' },
-  { motif: /\b(semoule|couscous)\b/i, facteur: 2.6, nom: 'la semoule' },
-  { motif: /\blentilles?\b/i, facteur: 2.5, nom: 'les lentilles' },
-  { motif: /\b(pois chiches?|haricots? (?:secs?|rouges?|blancs?|noirs?)|flageolets?|f[eè]ves? s[eè]ches?)\b/i, facteur: 2.4, nom: 'les légumineuses' },
-  { motif: /\b(poulet|dinde|b[oœ]uf|boeuf|veau|porc|agneau|steak|escalopes?|cuisses?|viande|hach[ée]e?)\b/i, facteur: 0.75, nom: 'la viande' },
-  { motif: /\b(saumon|cabillaud|colin|lieu|thon frais|truite|dorade|merlu|poisson|crevettes?)\b/i, facteur: 0.8, nom: 'le poisson' },
+  { motif: motEntier('riz|basmati'), facteur: 2.8, nom: 'le riz' },
+  { motif: motEntier('p[aâ]tes?|spaghettis?|penne|macaronis?|tagliatelles?|fusillis?|coquillettes?|nouilles?|lasagnes?|vermicelles?|farfalles?'), facteur: 2.3, nom: 'les pâtes' },
+  { motif: motEntier('quinoa'), facteur: 3, nom: 'le quinoa' },
+  { motif: motEntier('boulgh?our'), facteur: 2.6, nom: 'le boulgour' },
+  { motif: motEntier('semoule|couscous'), facteur: 2.6, nom: 'la semoule' },
+  { motif: motEntier('lentilles?'), facteur: 2.5, nom: 'les lentilles' },
+  { motif: motEntier('pois chiches?|haricots? (?:secs?|rouges?|blancs?|noirs?)|flageolets?|f[eè]ves? s[eè]ches?'), facteur: 2.4, nom: 'les légumineuses' },
+  { motif: motEntier('poulet|dinde|b[oœ]uf|boeuf|veau|porc|agneau|steak|escalopes?|cuisses?|viande|hach[ée]e?'), facteur: 0.75, nom: 'la viande' },
+  { motif: motEntier('saumon|cabillaud|colin|lieu|thon frais|truite|dorade|merlu|poisson|crevettes?'), facteur: 0.8, nom: 'le poisson' },
 ];
-const CUIT_DEJA = /\b(cuit|cuite|cuits|cuites|bouilli|bouillie|grill[ée]e?s?|po[êe]l[ée]e?s?|vapeur|frite?s?|saut[ée]e?s?|r[ôo]tie?s?)\b/i;
+const CUIT_DEJA = motEntier('cuit|cuite|cuits|cuites|bouilli|bouillie|grill[ée]e?s?|po[êe]l[ée]e?s?|vapeur|frite?s?|saut[ée]e?s?|r[ôo]tie?s?');
+const CRU_DIT = motEntier('crue?s?');
 function aideCruCuit(nom) {
   const n = String(nom || '');
-  if (!n || (CUIT_DEJA.test(n) && !/\bcrue?s?\b/i.test(n))) return null;
+  if (!n || (CUIT_DEJA.test(n) && !CRU_DIT.test(n))) return null;
   return AIDE_CRU_CUIT.find(a => a.motif.test(n)) || null;
 }
 let manConversionCuit = null;   // { nom, cuit, cru } après une conversion acceptée

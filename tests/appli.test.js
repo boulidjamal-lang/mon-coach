@@ -1517,6 +1517,22 @@ test("aide cru/cuit (lot 15) : pour un féculent ou une viande pesés cuits, l'a
   assert.deepEqual(r.facteurs, [2.3, 2.5, 0.8, 3, 0.75]);
 }));
 
+test("aide cru/cuit : un mot qui finit par une lettre accentuée est reconnu (« grillé », « poêlé », « sauté » : déjà cuit ; « haché » : une viande), et un mot plus long n'en cache pas un autre", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const aide = n => { const a = aideCruCuit(n); return a ? a.nom : null; };
+    return {
+      cuits: ['Poulet grillé', 'Saumon poêlé', 'Bœuf sauté', 'BŒUF SAUTÉ', 'Crevettes sautées', 'Dinde grillée', 'Poulet rôti', 'Riz cuit', 'Lentilles vapeur'].map(aide),
+      crus: ['Poulet grillé, cru avant cuisson', 'Saumon cru'].map(aide),
+      viande: ['Haché', 'Steak haché', 'Viande hachée', 'Bœuf', 'Boeuf', 'ESCALOPE'].map(aide),
+      autres: ['Rizé', 'Pâté de campagne', 'Rizière', 'Pâtes', 'PÂTES COMPLÈTES', 'Fèves sèches', 'Pois chiches'].map(aide),
+    };
+  });
+  assert.deepEqual(r.cuits, [null, null, null, null, null, null, null, null, null], 'déjà cuit : rien à convertir');
+  assert.deepEqual(r.crus, ['la viande', 'le poisson'], 'dit « cru » : l\'aide reste proposée');
+  assert.deepEqual(r.viande, ['la viande', 'la viande', 'la viande', 'la viande', 'la viande', 'la viande']);
+  assert.deepEqual(r.autres, [null, null, null, 'les pâtes', 'les pâtes', 'les légumineuses', 'les légumineuses']);
+}));
+
 test("feuille de style externe (lot 14) : le CSS vit dans assets/styles.css, la page n'en garde que la règle du dégradé SVG, et les jetons de dessin s'appliquent", () => avecAppli({}, async ({ page }) => {
   const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(RACINE, 'assets', 'styles.css'), 'utf8');
