@@ -5729,6 +5729,28 @@ test("synchro : un envoi qui échoue juste après une fusion ne double rien à l
   assert.deepEqual(trieTout(await journee(tab)), fin);
 }));
 
+test("synchro : un compte de plus de 1 000 journées est relu en entier (le serveur n'en rend que 1 000 par demande), sans rien renvoyer par-dessus", () => deuxAppareils(async (tel, tab, serveur) => {
+  // 1 050 journées sur le serveur (un long historique), chacune avec un aliment, notée le jour même.
+  const jours = await tel.evaluate(() => Array.from({ length: 1050 }, (x, k) => shiftDate(todayStr(), -(k + 1))));
+  const version = k => Date.now() - (k + 1) * 86400000;
+  await serveur.traiter({ table: 'journees', op: 'upsert', onConflict: 'utilisateur,jour', lignes: jours.map((j, k) => ({ utilisateur: 'u1', jour: j, maj: version(k),
+    donnees: { weight: null, goal: null, steps: 0, workouts: [], meals: { breakfast: [], lunch: [{ name: 'Riz ' + j, grams: 100, kcal: 130, p: 3, c: 28, f: 0 }], snack: [], dinner: [] }, maj: version(k) } })) });
+  // Sur le téléphone, une vieille copie de la plus ancienne de ces journées, vide et jamais synchronisée.
+  await tel.evaluate(j => { getDay(j); ecrireBloc(STORAGE_KEY, appData); }, jours[1049]);
+  const avant = serveur.journal.length;
+  await synchro(tel, 'connexion');
+  assert.equal(await tel.evaluate(l => l.filter(j => appData[j] && appData[j].meals.lunch.length === 1 && appData[j].meals.lunch[0].name === 'Riz ' + j).length, jours), 1050, 'toutes les journées sont arrivées');
+  const demandes = serveur.journal.slice(avant).filter(q => q.table === 'journees');
+  assert.equal(demandes.filter(q => q.op === 'select').length, 2, 'deux pages lues');
+  // Seule la journée d'aujourd'hui (nouvelle) part : aucune journée du serveur n'est renvoyée par-dessus.
+  assert.deepEqual(demandes.filter(q => q.op === 'upsert').map(q => q.lignes.length), [1]);
+  assert.equal([...serveur.tables.get('journees').values()].filter(l => jours.includes(l.jour) && l.maj < Date.now() - 80000000 && l.donnees.meals.lunch.length === 1).length, 1050);
+  // Et la lecture incrémentale suivante reste une seule petite demande.
+  const apres = serveur.journal.length;
+  await synchro(tel);
+  assert.equal(serveur.journal.slice(apres).filter(q => q.table === 'journees' && q.op === 'select').length, 1);
+}));
+
 test("synchro : plus de 200 journées à envoyer et un lot qui échoue — une journée déjà partie, modifiée avant la reprise, n'est pas doublée", () => deuxAppareils(async (tel, tab, serveur) => {
   const aliment = nom => ({ name: nom, grams: 100, unite: 'g', kcal: 130, p: 3, c: 28, f: 0 });
   const jours = await tel.evaluate(a => {

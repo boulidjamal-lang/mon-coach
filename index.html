@@ -19675,6 +19675,26 @@ const SYNC_RELIRE_MAX = 60;
 const SYNC_COMPLETE_TOUTES_MS = 6 * 3600 * 1000;
 let syncCompleteLe = 0;
 
+/* Toutes les lignes d'une lecture. Le serveur n'en rend pas plus de 1 000 par demande, sans le dire : un compte de
+   plus de 1 000 journées (un import, près de trois ans d'usage) n'était relu qu'en partie, et l'appareil renvoyait
+   les journées « absentes » par-dessus celles du serveur. La lecture se fait donc par pages, chacune reprenant après
+   la dernière clé de la précédente (une ligne ajoutée entre deux pages ne décale rien). `fabriquer` rend une demande
+   neuve à chaque page ; `cle` est la colonne qui ordonne les lignes (le jour, l'identifiant). */
+const PAGE_LECTURE = 1000;
+async function lirePages(fabriquer, cle) {
+  const lignes = [];
+  let apres = null;
+  for (;;) {
+    let q = fabriquer().order(cle).limit(PAGE_LECTURE);
+    if (apres !== null) q = q.gt(cle, apres);
+    const { data, error } = await q;
+    if (error) return { data: null, error };
+    lignes.push(...(data || []));
+    if (!data || data.length < PAGE_LECTURE) return { data: lignes, error: null };
+    apres = data[data.length - 1][cle];
+  }
+}
+
 /* Journées modifiées ici et pas encore envoyées : { jour: compteur }. Le
    compteur avance à chaque modification ; après un envoi réussi, la marque
    n'est retirée que si la journée n'a pas rebougé pendant l'envoi. */
@@ -19915,7 +19935,7 @@ async function synchroniser(raison) {
     const connus = etat.connus.journees || (etat.connus.journees = {});
     const connusAvant = Object.assign({}, connus);
     if (complete) Object.keys(connus).forEach(j => delete connus[j]);   // le serveur fait foi
-    let requete = supa.from('journees').select('jour,donnees,maj').eq('utilisateur', id);
+    let filtrer = q => q;
     // Lecture incrémentale : ce qui a changé depuis le repère (avec une marge), ET les journées que cet appareil
     // s'apprête à envoyer, quelle que soit leur version. Sans elles, une journée modifiée ailleurs par un appareil à
     // l'horloge déréglée n'était pas relue, et l'envoi d'ici l'écrasait : ce qui y avait été noté disparaissait.
@@ -19926,10 +19946,10 @@ async function synchroniser(raison) {
       if (enAttente.length <= SYNC_RELIRE_MAX) {
         relues = new Set(enAttente);
         const depuis = Math.min(Number(etat.curseurs.journees) || 0, Date.now()) - MARGE_SYNC_MS;
-        requete = enAttente.length ? requete.or(`maj.gt.${depuis},jour.in.(${enAttente.join(',')})`) : requete.gt('maj', depuis);
+        filtrer = q => (enAttente.length ? q.or(`maj.gt.${depuis},jour.in.(${enAttente.join(',')})`) : q.gt('maj', depuis));
       }
     }
-    const { data, error } = await requete;
+    const { data, error } = await lirePages(() => filtrer(supa.from('journees').select('jour,donnees,maj').eq('utilisateur', id)), 'jour');
     exigerCompte(id);
     if (error) throw error;
     // Les journées modifiées ici PENDANT l'attente du serveur comptent aussi : relues maintenant. Sinon une journée
@@ -22978,11 +22998,13 @@ async function syncCollectionMusculation(nomTable, utilisateurId, lireCollection
   // autres gardent la version connue (une synchro complète refait le tour).
   etat = etat || { curseurs: {}, connus: {} };
   const connus = complete ? (etat.connus[nomTable] = {}) : (etat.connus[nomTable] || (etat.connus[nomTable] = {}));
-  let requete = supa.from(nomTable).select('id,donnees,maj').eq('utilisateur', utilisateurId);
   // Le repère de lecture ne dépasse pas l'heure de l'appareil (une ligne datée dans le futur par un appareil dont
   // l'horloge avance ne doit pas masquer ce que les autres écrivent ensuite).
-  if (!complete && etat.curseurs[nomTable]) requete = requete.gt('maj', Math.min(Number(etat.curseurs[nomTable]) || 0, Date.now()) - MARGE_SYNC_MS);
-  const { data, error } = await requete;
+  const depuis = !complete && etat.curseurs[nomTable] ? Math.min(Number(etat.curseurs[nomTable]) || 0, Date.now()) - MARGE_SYNC_MS : null;
+  const { data, error } = await lirePages(() => {
+    const q = supa.from(nomTable).select('id,donnees,maj').eq('utilisateur', utilisateurId);
+    return depuis === null ? q : q.gt('maj', depuis);
+  }, 'id');
   exigerCompte(utilisateurId);
   if (error) throw error;
   // La collection telle qu'elle est maintenant, pas telle qu'elle était avant l'attente : une suppression faite

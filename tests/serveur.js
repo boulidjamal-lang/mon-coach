@@ -1,6 +1,7 @@
 /* Faux serveur Supabase en mémoire, partagé entre plusieurs pages (plusieurs
    « appareils » d'un même compte) : tables, filtres eq / gt, upsert sur
    conflit. Comme jsonb, il ne rend pas les clés dans l'ordre d'écriture. */
+const MAX_LIGNES = 1000;
 function creerServeur() {
   const tables = new Map();
   const journal = [];
@@ -28,7 +29,7 @@ function creerServeur() {
       lignes = lignes.filter(l => {
         const v = valeur(l, col);
         if (op === 'eq') return String(v) === String(val);
-        if (op === 'gt') return Number(v) > Number(val);
+        if (op === 'gt') return isNaN(Number(val)) || isNaN(Number(v)) ? String(v) > String(val) : Number(v) > Number(val);
         if (op === 'in') return (val || []).map(String).includes(String(v));
         return true;
       });
@@ -43,6 +44,9 @@ function creerServeur() {
         return brut.replace(/^\(|\)$/g, '').split(',').includes(String(v));
       }));
     });
+    if (req.ordre) lignes.sort((a, b) => (String(valeur(a, req.ordre)) < String(valeur(b, req.ordre)) ? -1 : String(valeur(a, req.ordre)) > String(valeur(b, req.ordre)) ? 1 : 0));
+    // Comme le vrai serveur : 1 000 lignes au plus par demande (moins si la demande le dit), sans prévenir.
+    lignes = lignes.slice(0, Math.min(MAX_LIGNES, req.limite || MAX_LIGNES));
     lignes = lignes.map(desordre);
     return { data: req.single ? (lignes[0] || null) : lignes, error: null };
   }
@@ -62,7 +66,7 @@ async function brancherServeur(page, serveur, utilisateur) {
         gt(c, v) { q.filtres.push(['gt', c, v]); return api; },
         in(c, v) { q.filtres.push(['in', c, v]); return api; },
         or(expr) { (q.ou = q.ou || []).push(expr); return api; },
-        order() { return api; }, limit() { return api; }, range() { return api; }, not() { return api; }, is() { return api; },
+        order(c) { q.ordre = c; return api; }, limit(n) { q.limite = n; return api; }, range() { return api; }, not() { return api; }, is() { return api; },
         maybeSingle() { q.single = true; return api; }, single() { q.single = true; return api; },
         upsert(lignes, o) { q.op = 'upsert'; q.lignes = Array.isArray(lignes) ? lignes : [lignes]; q.onConflict = o && o.onConflict; return api; },
         insert(lignes) { q.op = 'upsert'; q.lignes = Array.isArray(lignes) ? lignes : [lignes]; return api; },
