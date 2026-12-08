@@ -3218,7 +3218,9 @@ html:root #opt-cardio .ic { background: linear-gradient(135deg, #22d3ee, #6366f1
 .pave-ctrl .pave-val:focus { outline: none; background: var(--s2); box-shadow: 0 0 0 2px var(--text); }
 /* En-tête du pavé : numéro de la série (type, RIR), perf précédente ; glisser pour supprimer. */
 .serie-pave > .pave-tete { grid-column: 1 / -1; margin: -4px -4px 2px; }
-.serie-ligne.serie-ligne--pave { display: flex; align-items: center; gap: 10px; padding: 4px; text-align: left; }
+/* Hauteur plancher : sans elle, la ligne suit la police de l'appareil (36 px avec certaines) et « Préc. », qui tient
+   dans cette ligne, perd sa zone de toucher. */
+.serie-ligne.serie-ligne--pave { display: flex; align-items: center; gap: 10px; padding: 4px; min-height: 38px; text-align: left; }
 .serie-ligne--pave .pave-titre { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 4px; padding: 6px 2px; border: 0; background: none; color: var(--text);
   font: inherit; font-weight: 800; font-size: .92rem; text-align: left; cursor: pointer; }
 .serie-ligne--pave .pave-titre .icone-ui { width: 16px; height: 16px; color: var(--text-muted); flex: none; }
