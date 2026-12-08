@@ -8887,6 +8887,7 @@ test("feuille d'ajout : ouvrir un résultat range le clavier de la recherche et 
     const t = todayStr();
     getDay(t).meals.breakfast = [{ name: 'Blanc de poulet grillé', grams: 150, unite: 'g', kcal: 248, p: 46, c: 0, f: 5 }]; saveData(t);
     getDay(shiftDate(t, -1)).meals.lunch = [{ name: 'Blanc de poulet grillé', grams: 150, unite: 'g', kcal: 248, p: 46, c: 0, f: 5 }]; saveData(shiftDate(t, -1));
+    invaliderHistorique();   // repas posés à la main : « Déjà mangé » est relu
     allerA('repas'); ouvrirFeuilleRepas('lunch'); await attendre(200);
     const q = document.getElementById('ajout-q');
     q.focus(); hauteurClavier(336); window.dispatchEvent(new Event('keyboardDidShow'));
@@ -9083,6 +9084,317 @@ test("demandes au serveur : sans réponse au bout du délai la demande est aband
   assert.equal(r.coupe, phrase);
   assert.deepEqual(r.normal, [200, '{"ok":true}']);
   assert.equal(r.arretAppelant, 'AbortError');
+}));
+
+test("messages et bandeaux flottants du bas : affichés ensemble (séance réduite, invitation d'un gymbro, « Nouvelle version », « Annuler », info), ils s'empilent sans se recouvrir, et reprennent leur place quand l'un s'en va", () => avecAppli({}, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const tous = toutesLesExercices();
+    musculationProgrammes = [{ id: 'pf', nom: 'Push', creeLe: Date.now(), maj: Date.now(), exercices: tous.slice(0, 2).map(e => ({ exerciceId: e.id, series: [{ poids: 40, reps: 8, technique: null }], supersetSuivant: false })) }];
+    allerA('seance'); demarrerSeance('pf'); allerA('repas'); await attendre(150);
+    duosGymbro = [{ id: 'duo1', hote: false, statut: 'attente', pseudo: 'alfomoso', creeLe: Date.now() - 60000, programme: { nom: 'Dos', ex: [{ id: tous[0].id, nom: 'x', n: 3, ss: false }] } }];
+    directActif = true; sessionUtilisateur = { id: 'u1' }; majBandeauInvitation();
+    proposerMiseAJour();
+    afficherAnnulation('« Riz » retiré', () => {});
+    afficherInfo('Copié');
+    await attendre(450);
+    const rect = id => { const el = document.getElementById(id), q = el.getBoundingClientRect(); return { id, haut: Math.round(q.top), bas: Math.round(q.bottom), visible: getComputedStyle(el).opacity !== '0' && getComputedStyle(el).display !== 'none' }; };
+    const ids = ['bandeau-seance-flottant', 'duo-invitation', 'toast-maj', 'toast-annuler', 'toast-info'];
+    const res = { tous: ids.map(rect) };
+    // « Nouvelle version » refermée : ceux du dessus redescendent d'un étage.
+    const avant = rect('toast-annuler').bas;
+    document.getElementById('toast-maj').classList.remove('visible');
+    await attendre(120);
+    res.redescend = rect('toast-annuler').bas > avant;
+    musculationSessionActive = null; sauvegarderSessionActive(); majBandeauSeanceFlottant();
+    return res;
+  });
+  assert.ok(r.tous.every(x => x.visible), 'les cinq sont affichés : ' + JSON.stringify(r.tous));
+  // Du plus durable en bas au plus bref en haut, sans recouvrement.
+  for (let i = 1; i < r.tous.length; i++) assert.ok(r.tous[i].bas <= r.tous[i - 1].haut, `${r.tous[i].id} (${r.tous[i].haut}–${r.tous[i].bas}) est au-dessus de ${r.tous[i - 1].id} (${r.tous[i - 1].haut}–${r.tous[i - 1].bas})`);
+  assert.ok(r.tous[r.tous.length - 1].haut > 60, 'la pile tient sous le haut de l\'écran');
+  assert.equal(r.redescend, true);
+}));
+
+test("app iPhone (barre d'onglets d'iOS 26) : les fenêtres et feuilles prennent la marge du bas donnée par l'app (sans la barre), elles ne bougent donc pas quand la barre se cache à leur ouverture", () => avecAppli({ natif: true }, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const cdp = await page.context().newCDPSession(page);
+  const marges = bas => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: bas, left: 0, right: 0 } });
+  const boite = id => page.evaluate(id => { const b = document.querySelector('#' + id + ' :is(.modal-content, .feuille-contenu)').getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }, id);
+  // L'app annonce la barre d'iOS et la marge du bas de l'écran (34) ; barre visible, iOS annonce 83 à la page.
+  await marges(83);
+  await page.evaluate(async () => { window.__reponsesNatives['Onglets.etat'] = { actif: true, onglet: 'repas', page: 'repas', basFenetre: 34 }; await initOngletsNatifs(); });
+  assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--bas-fenetre')), '34px');
+  await page.evaluate(() => { allerA('seance'); ouvrirFeuilleActivite(); });
+  await page.waitForTimeout(150);
+  const feuilleBarreVisible = await boite('feuille-activite');
+  await marges(34);   // la barre s'est cachée : iOS n'annonce plus que la marge de l'écran
+  await page.waitForTimeout(150);
+  assert.deepEqual(await boite('feuille-activite'), feuilleBarreVisible, 'la feuille ne bouge pas quand la barre se cache');
+  await page.evaluate(() => { fermerFeuilles(); ouvrirModal('sync-info-modal'); });
+  await page.waitForTimeout(100);
+  const fenetreSansBarre = await boite('sync-info-modal');
+  await marges(83);
+  await page.waitForTimeout(150);
+  assert.deepEqual(await boite('sync-info-modal'), fenetreSansBarre, 'la fenêtre centrée ne bouge pas quand la barre revient');
+  // Sans cette marge (site, anciens iPhone) : la marge d'iOS sert, comme avant.
+  await page.evaluate(() => { fermerModal('sync-info-modal'); document.documentElement.style.removeProperty('--bas-fenetre'); ouvrirFeuilleActivite(); });
+  await page.waitForTimeout(150);
+  const avec83 = await boite('feuille-activite');
+  await marges(34);
+  await page.waitForTimeout(150);
+  assert.notDeepEqual(await boite('feuille-activite'), avec83, "sans la marge de l'app, la feuille suit la marge d'iOS");
+}));
+
+test("la dernière fenêtre ouverte passe devant : « Gérer » (le compte) et l'état de la synchronisation, ouverts depuis Réglages, se posent par-dessus lui (ils s'ouvraient derrière) ; une fenêtre ouverte depuis une feuille aussi ; refermée, chacune retrouve son rang", () => avecAppli({}, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    // Le rang est lu une fois l'écran redessiné (en mouvement réduit, tout changement de style passe par une transition de 0,01 ms).
+    const attendre = ms => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, ms))));
+    const devant = id => { const c = document.getElementById(id), b = (c.querySelector('.modal-content, .feuille-contenu') || c).getBoundingClientRect();
+      const d = document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(b.height / 2, 160)); return !!d && c.contains(d); };
+    const res = {};
+    allerA('reglages');
+    ouvrirModal('reglages-modal', true); await attendre(40);
+    // Les deux boutons de Réglages, touchés pour de vrai.
+    document.querySelector('#reglages-modal [onclick*="sync-info-modal"]').click(); await attendre(40);
+    res.synchro = devant('sync-info-modal');
+    fermerModal('sync-info-modal'); await attendre(20);
+    res.rangRendu = document.getElementById('sync-info-modal').style.zIndex === '';
+    document.querySelector('#reglages-modal [onclick*="compte-modal"]').click(); await attendre(40);
+    res.compte = devant('compte-modal');
+    document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte(); await attendre(20);
+    // Une fenêtre de rang inférieur ouverte depuis une feuille.
+    allerA('seance'); ouvrirFeuilleActivite(); await attendre(40);
+    ouvrirModal('aide-routine-modal', true); await attendre(40);
+    res.depuisFeuille = devant('aide-routine-modal');
+    // Redemandée alors qu'elle est déjà ouverte derrière une autre : elle revient devant.
+    ouvrirModal('sync-info-modal', true); await attendre(40);
+    ouvrirModal('aide-routine-modal', true); await attendre(40);
+    res.redemandee = devant('aide-routine-modal');
+    document.querySelectorAll('.modal.show, .feuille.show').forEach(m => m.classList.remove('show')); majCoucheOuverte(); await attendre(20);
+    // Seule, une fenêtre garde le rang de la feuille de style.
+    ouvrirModal('aide-routine-modal', true); await attendre(20);
+    res.seule = document.getElementById('aide-routine-modal').style.zIndex;
+    fermerModal('aide-routine-modal');
+    return res;
+  });
+  assert.deepEqual(r, { synchro: true, rangRendu: true, compte: true, depuisFeuille: true, redemandee: true, seule: '' });
+}));
+
+test("au lancement sans compte connecté et sans réseau, la fenêtre de connexion verrouille déjà la page (elle restait posée sur une page qui défilait, barre d'onglets par-dessus)", async () => {
+  for (const natif of [false, true]) {
+    const ctx = await navigateur.newContext({ viewport: { width: 393, height: 852 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    try {
+      // Aucun réseau : la bibliothèque de connexion ne se charge pas, personne ne répond jamais « pas de session ».
+      await ctx.route(/^https?:/, r => /\/npm\/chart\.js@/.test(r.request().url())
+        ? r.fulfill({ path: path.join(RACINE, 'node_modules', 'chart.js', 'dist', 'chart.umd.min.js'), contentType: 'application/javascript' }) : r.abort());
+      await ctx.addInitScript(() => { try { localStorage.setItem('installPopupVu', String(Date.now())); } catch (e) {} });
+      if (natif) await ctx.addInitScript(() => {
+        const module = () => new Proxy({}, { get: () => () => Promise.resolve({}) });
+        window.AppNatif = new Proxy({ plateforme: 'ios', version: 'test', disponible: () => true }, { get: (c, n) => n in c ? c[n] : (c[n] = module()) });
+      });
+      const page = await ctx.newPage();
+      const erreurs = [];
+      page.on('pageerror', e => erreurs.push(e.message));
+      await page.goto('file://' + path.join(RACINE, 'index.html'), { waitUntil: 'load' });
+      await page.waitForFunction(() => typeof allerA === 'function' && typeof Chart !== 'undefined');
+      await page.waitForTimeout(600);
+      const r = await page.evaluate(() => ({
+        connexion: document.getElementById('compte-modal').classList.contains('show'),
+        verrou: document.body.classList.contains('couche-ouverte'),
+        figee: getComputedStyle(document.body).position === 'fixed'
+      }));
+      // Sur le site, la page est bloquée par le verrou seul ; dans l'app iPhone, elle est en plus figée.
+      assert.deepEqual(r, { connexion: true, verrou: true, figee: natif }, natif ? 'app iPhone' : 'site');
+      assert.deepEqual(erreurs, []);
+    } finally { await ctx.close(); }
+  }
+});
+
+test("une fenêtre qui s'ouvre toute seule attend son tour : le questionnaire de départ ne passe pas devant la fenêtre ouverte, et la demande du nom d'utilisateur laisse d'abord finir la synchro du compte (elle s'affichait, puis le questionnaire venait la recouvrir en pleine saisie)", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const ouverte = id => document.getElementById(id).classList.contains('show');
+    const res = {};
+    sessionUtilisateur = { id: 'u1', email: 'u1@test.fr' };
+    delete userProfile.onboarding;
+    // Questionnaire : une fenêtre est ouverte, il attend ; refermée, il s'ouvre.
+    ouvrirModal('reglages-modal', true);
+    verifierBilanInitial();
+    res.pendantReglages = ouverte('modal-bienvenue');
+    fermerModal('reglages-modal');
+    await attendre(1200);
+    res.apresReglages = ouverte('modal-bienvenue');
+    // Nom d'utilisateur : synchro en cours, il attend ; puis le questionnaire est là, il attend encore.
+    monPseudo = null; monPseudoIndispo = false;
+    bilanForce = false; fermerModal('modal-bienvenue');
+    syncEnCours = true;
+    proposerPseudoQuandLibre(0);
+    await attendre(100);
+    res.pendantSynchro = ouverte('pseudo-modal');
+    syncEnCours = false;
+    await attendre(800);
+    res.apresSynchro = ouverte('pseudo-modal');
+    fermerModal('pseudo-modal');
+    userProfile.onboarding = new Date().toISOString();
+    return res;
+  });
+  assert.deepEqual(r, { pendantReglages: false, apresReglages: true, pendantSynchro: false, apresSynchro: true });
+}));
+
+test("« Réduire les animations » : une fenêtre redemandée reste devant (la fenêtre de connexion, à la déconnexion, retombait derrière celle encore ouverte)", () => avecAppli({}, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  const r = await page.evaluate(async () => {
+    const attendre = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 30))));
+    const devant = id => { const c = document.getElementById(id), b = (c.querySelector('.modal-content, .feuille-contenu') || c).getBoundingClientRect();
+      const d = document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(b.height / 2, 120)); return !!d && c.contains(d); };
+    const res = { reduit: matchMedia('(prefers-reduced-motion: reduce)').matches };
+    // « Par où veux-tu commencer ? » vient après la fenêtre du compte dans la page : à rang égal, c'est elle qui passe devant.
+    ouvrirModal('modal-interets', true); await attendre();
+    ouvrirModal('compte-modal', true);
+    res.aussitot = devant('compte-modal');
+    await attendre();
+    res.ouverte = devant('compte-modal');
+    ouvrirModal('compte-modal', true);   // redemandée, comme à la déconnexion
+    res.redemandeeAussitot = devant('compte-modal');
+    await attendre();
+    res.redemandee = devant('compte-modal');
+    document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte();
+    return res;
+  });
+  assert.deepEqual(r, { reduit: true, aussitot: true, ouverte: true, redemandeeAussitot: true, redemandee: true });
+}));
+
+test("déconnexion : la séance en cours est annoncée perdue avant (et abandonnée), les fenêtres ouvertes se referment, ce qui n'existait que sur l'appareil part avec le compte (recettes perso, programme en cours d'écriture, photos des repas), et l'accueil du jour revient ; les badges et défis mémorisés ne passent pas au compte suivant, mais restent pour la même personne", () => avecAppli({}, async ({ page, dialogues }) => {
+  const serveur = creerServeur();
+  await brancherServeur(page, serveur, 'u1');
+  const r = await page.evaluate(async () => {
+    const res = {};
+    const accord = { consentement: { conditions: 1, sante: true } };
+    supa.auth.signOut = async () => { definirSessionUtilisateur(null); return { error: null }; };
+    localStorage.setItem('mc_compte_local', 'u1'); localStorage.setItem('mc_dernier_compte', 'u1');
+    // Ce que la personne a sur l'appareil.
+    localStorage.setItem(RECETTES_PERSO_KEY, JSON.stringify([{ id: 'r1', nom: 'Ma recette', portions: 1, ingredients: [] }]));
+    recettesPerso = JSON.parse(localStorage.getItem(RECETTES_PERSO_KEY));
+    localStorage.setItem(PHOTOS_REPAS_LS, JSON.stringify({ [todayStr() + '_lunch']: 'data:image/jpeg;base64,AAAA' }));
+    localStorage.setItem('anqaa_trophees', JSON.stringify({ niveau: 9, badges: ['equipe'], niveaux: {}, saison: 's', palier: 2 }));
+    localStorage.setItem('askesis_defis_gagnes', JSON.stringify([{ fin: '2026-01-01', exercice: 'squat' }]));
+    allerA('seance'); choisirModeSeance('muscu'); demarrerSeanceLibre();
+    ajouterExerciceASession(toutesLesExercices()[0].id);
+    document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte();
+    ouvrirCreationProgramme(); sauvegarderProgrammeEnEdition();
+    res.brouillon = !!localStorage.getItem(MUSCU_PROGRAMME_EDITION_KEY);
+    document.querySelectorAll('.modal.show, .feuille.show').forEach(m => m.classList.remove('show')); majCoucheOuverte();
+    choisirJour ? (currentDate = shiftDate(todayStr(), -3)) : null;
+    allerA('reglages'); ouvrirModal('reglages-modal', true); ouvrirModal('compte-modal', true);
+    await deconnexionCompte();
+    await new Promise(ok => setTimeout(ok, 50));
+    res.apres = {
+      seance: !!musculationSessionActive, seanceGardee: !!localStorage.getItem(MUSCU_SESSION_KEY),
+      brouillon: !!programmeEnEdition || !!localStorage.getItem(MUSCU_PROGRAMME_EDITION_KEY),
+      recettes: recettesPerso.length + (localStorage.getItem(RECETTES_PERSO_KEY) ? 1 : 0),
+      photos: !!localStorage.getItem(PHOTOS_REPAS_LS),
+      couches: [...document.querySelectorAll('.modal.show, .feuille.show')].map(c => c.id),
+      ecran: ecranActif, jour: currentDate === todayStr(), verrou: document.body.classList.contains('couche-ouverte'),
+      souvenirs: !!localStorage.getItem('anqaa_trophees') && !!localStorage.getItem('askesis_defis_gagnes')
+    };
+    // La même personne revient : ses badges mémorisés sont toujours là.
+    supa.auth.getSession = async () => ({ data: { session: null } });
+    definirSessionUtilisateur({ id: 'u1', email: 'u1@test.fr', user_metadata: accord });
+    res.memePersonne = !!localStorage.getItem('anqaa_trophees') && !!localStorage.getItem('askesis_defis_gagnes');
+    definirSessionUtilisateur(null);
+    // Une autre personne se connecte : rien de la première ne lui est montré.
+    definirSessionUtilisateur({ id: 'u2', email: 'u2@test.fr', user_metadata: accord });
+    res.autrePersonne = !!localStorage.getItem('anqaa_trophees') || !!localStorage.getItem('askesis_defis_gagnes');
+    res.dernier = localStorage.getItem('mc_dernier_compte');
+    return res;
+  });
+  assert.equal(r.brouillon, true);
+  assert.deepEqual(r.apres, { seance: false, seanceGardee: false, brouillon: false, recettes: 0, photos: false, couches: ['compte-modal'], ecran: 'repas', jour: true, verrou: true, souvenirs: true });
+  assert.equal(r.memePersonne, true, 'la même personne retrouve ses badges mémorisés');
+  assert.equal(r.autrePersonne, false, 'une autre personne ne voit pas les badges ni les défis de la première');
+  assert.equal(r.dernier, 'u2');
+  assert.ok(dialogues.some(d => /Une séance est en cours : te déconnecter l'abandonne/.test(d)), 'la perte de la séance en cours est annoncée');
+}));
+
+test("déconnexion pendant une synchro : la réponse du serveur arrivée après ne remet pas les données de la personne partie sur l'appareil (elles repartaient vers le compte suivant), et la déconnexion attend la synchro en vol avant son dernier envoi", () => avecAppli({}, async ({ page }) => {
+  const serveur = creerServeur();
+  await brancherServeur(page, serveur, 'u1');
+  const jour = await page.evaluate(() => todayStr());
+  // Le serveur a une journée, une séance et une recette de u1.
+  await serveur.traiter({ table: 'journees', op: 'upsert', onConflict: 'utilisateur,jour', lignes: [{ utilisateur: 'u1', jour, maj: 5000, donnees: { meals: { lunch: [{ name: 'Repas de u1', grams: 100, kcal: 100, p: 1, c: 1, f: 1 }] }, workouts: [], maj: 5000 } }] });
+  await serveur.traiter({ table: 'seances_musculation', op: 'upsert', onConflict: 'utilisateur,id', lignes: [{ utilisateur: 'u1', id: 's1', maj: 5000, donnees: { id: 's1', date: jour, debut: 1, fin: 2, dureeMin: 30, exercices: [], maj: 5000 } }] });
+  await serveur.traiter({ table: 'recettes_perso', op: 'upsert', onConflict: 'utilisateur,id', lignes: [{ utilisateur: 'u1', id: 'r1', maj: 1, donnees: { id: 'r1', nom: 'Recette de u1', portions: 1, ingredients: [] } }] });
+  const r = await page.evaluate(async () => {
+    const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+    const res = {};
+    // Serveur lent : chaque lecture met 250 ms.
+    const vrai = supa.from;
+    supa.from = t => { const q = vrai(t), then = q.then; q.then = (ok, ko) => new Promise(f => setTimeout(f, 250)).then(() => then.call(q, ok, ko)); return q; };
+    supa.auth.signOut = async () => { definirSessionUtilisateur(null); return { error: null }; };
+    localStorage.setItem('mc_compte_local', 'u1');
+    // 1) Synchro en vol, la personne s'en va (session terminée, appareil vidé) avant la réponse.
+    const vol = synchroniser('manuel');
+    chargerRecettesPerso();
+    await attendre(60);
+    definirSessionUtilisateur(null);
+    viderDonneesLocales();
+    await vol; await attendre(900);
+    res.apresDepart = {
+      repas: Object.values(appData).some(j => j && j.meals && (j.meals.lunch || []).length),
+      seances: musculationHistorique.length, recettes: recettesPerso.length,
+      stock: [MUSCU_HISTORIQUE_KEY, RECETTES_PERSO_KEY].filter(k => { const v = localStorage.getItem(k); return v && v !== '[]'; }),
+      enCours: syncEnCours, etat: document.getElementById('puce-sync').getAttribute('data-etat')
+    };
+    // 2) Reconnectée : une modification notée pendant une synchro en vol part bien avant la déconnexion.
+    sessionUtilisateur = { id: 'u1', email: 'u1@test.fr' };
+    connexionObligatoire = false; document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte();
+    await synchroniser('manuel');
+    res.revenu = ((appData[todayStr()] || { meals: {} }).meals.lunch || []).map(a => a.name);
+    const vol2 = synchroniser('manuel');
+    await attendre(30);
+    const j = getDay(todayStr()); j.meals.dinner = [{ name: 'Noté au dernier moment', grams: 50, kcal: 50, p: 1, c: 1, f: 1 }];
+    saveData(todayStr());
+    await deconnexionCompte();
+    await vol2;
+    return res;
+  });
+  assert.deepEqual(r.apresDepart, { repas: false, seances: 0, recettes: 0, stock: [], enCours: false, etat: r.apresDepart.etat });
+  assert.notEqual(r.apresDepart.etat, 'erreur', "une synchro interrompue par le départ n'est pas une erreur");
+  assert.deepEqual(r.revenu, ['Repas de u1']);
+  const ligne = [...serveur.tables.get('journees').values()].find(l => l.utilisateur === 'u1' && l.jour === jour);
+  assert.deepEqual((ligne.donnees.meals.dinner || []).map(a => a.name), ['Noté au dernier moment'], 'la dernière modification est partie avant la déconnexion');
+}));
+
+test("déconnexion sans réseau : ce qui n'a pas pu être envoyé n'est plus effacé sans rien dire — la perte est annoncée, « Annuler » garde tout (compte et données), « Se déconnecter quand même » déconnecte", () => avecAppli({}, async ({ page, dialogues }) => {
+  const serveur = creerServeur();
+  await brancherServeur(page, serveur, 'u1');
+  const r = await page.evaluate(async () => {
+    const res = {};
+    supa.auth.signOut = async () => { definirSessionUtilisateur(null); return { error: null }; };
+    localStorage.setItem('mc_compte_local', 'u1');
+    await synchroniser('manuel');
+    // Le serveur ne répond plus : un aliment est noté, il reste sur l'appareil.
+    const vrai = supa.from;
+    supa.from = t => { const q = vrai(t); q.then = (ok, ko) => Promise.resolve({ data: null, error: { message: 'Connexion impossible' } }).then(ok, ko); return q; };
+    const j = getDay(todayStr()); j.meals.lunch = [{ name: 'Noté sans réseau', grams: 100, kcal: 100, p: 1, c: 1, f: 1 }];
+    saveData(todayStr());
+    // « Annuler » : rien ne bouge.
+    const confirmerTest = confirmer;
+    confirmer = async t => { window.__noterDialogue(String(t)); return false; };
+    await deconnexionCompte();
+    res.annule = { session: !!sessionUtilisateur, repas: (getDay(todayStr()).meals.lunch || []).map(a => a.name), enAttente: Object.keys(joursModifies()).length };
+    // « Se déconnecter quand même ».
+    confirmer = confirmerTest;
+    await deconnexionCompte();
+    res.confirme = { session: !!sessionUtilisateur, repas: ((appData[todayStr()] || { meals: {} }).meals.lunch || []).length };
+    return res;
+  });
+  assert.deepEqual(r.annule, { session: true, repas: ['Noté sans réseau'], enAttente: 1 });
+  assert.deepEqual(r.confirme, { session: false, repas: 0 });
+  assert.equal(dialogues.filter(d => /n'a pas pu être envoyé et sera perdu si tu te déconnectes maintenant/.test(d)).length, 2);
 }));
 
 test("app iPhone : ouvrir une fenêtre n'appelle jamais Keyboard.setScroll (il cassait les touchers de toute l'appli sur iOS)", () => {

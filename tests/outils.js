@@ -101,7 +101,7 @@ function installerFauxNatif() {
 }
 
 async function preparer(page, theme) {
-  await page.evaluate(theme => {
+  await page.evaluate(async theme => {
     connexionObligatoire = false;
     window.__confirmerReel = confirmer; window.__informerReel = informer;
     confirmer = texte => { window.__noterDialogue(String(texte)); return Promise.resolve(true); };
@@ -112,6 +112,10 @@ async function preparer(page, theme) {
     document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show'));
     document.body.classList.remove('couche-ouverte');
     if (theme) appliquerTheme(theme);
+    // La fenêtre de connexion verrouille la page dès le lancement (barre d'onglets cachée) : le test commence
+    // une fois la barre revenue à sa place, comme pour quelqu'un qui vient de se connecter.
+    const barre = document.getElementById('onglets');
+    for (let i = 0; i < 40 && barre && getComputedStyle(barre).opacity !== '1'; i++) await new Promise(ok => requestAnimationFrame(() => setTimeout(ok, 15)));
   }, theme || null);
 }
 

@@ -71,7 +71,7 @@
   </script>
 
   <!-- Les styles vivent dans assets/styles.css (lot 14) ; seule la règle qui vise le dégradé SVG de la page reste ici. -->
-  <link rel="stylesheet" href="assets/styles.css?v=8130e6ab1c">
+  <link rel="stylesheet" href="assets/styles.css?v=4b8e3e14f8">
   <style>
     .onglet.actif .icone-ui { stroke: url(#grad-onglet); }
   </style>
@@ -7862,7 +7862,9 @@ function changerDate(delta) {
 function ouvrirModal(id, sansFocus) {
   const el = document.getElementById(id);
   if (!el) return;
+  // Elle passe devant celles déjà ouvertes ; déjà ouverte (derrière une autre) et redemandée, elle y revient (voir monterCouche).
   el.classList.add('show');
+  if (typeof monterCouche === 'function') monterCouche(el);
   document.body.classList.add('couche-ouverte');
   // Le bilan initial ouvre d'abord un choix de boutons (Sexe) avant tout
   // champ texte : focus auto dessus ferait surgir le clavier tactile juste
@@ -8848,8 +8850,11 @@ async function chargerRecettesPerso() {
   try { recettesPerso = JSON.parse(localStorage.getItem(RECETTES_PERSO_KEY)) || []; } catch (e) { recettesPerso = []; }
   renderRecettesPerso();
   if (!supa || !sessionUtilisateur) return;
+  const moi = sessionUtilisateur.id;
   try {
-    const { data, error } = await supa.from('recettes_perso').select('id,donnees').eq('utilisateur', sessionUtilisateur.id);
+    const { data, error } = await supa.from('recettes_perso').select('id,donnees').eq('utilisateur', moi);
+    // Réponse arrivée après une déconnexion : les recettes de la personne partie ne reviennent pas sur l'appareil.
+    if (!sessionUtilisateur || sessionUtilisateur.id !== moi) return;
     if (error) throw error;
     recettesPerso = (data || []).filter(r => r.donnees).map(r => Object.assign({}, r.donnees, { id: r.id }));
     try { localStorage.setItem(RECETTES_PERSO_KEY, JSON.stringify(recettesPerso)); } catch (e) {}
@@ -12783,9 +12788,15 @@ function appelOnglets(methode, options) {
 var ongletsAccessoireEtat = JSON.stringify({ cacher: true });
 async function initOngletsNatifs() {
   if (!NATIF || !NATIF.Onglets) return;
-  try { const r = await NATIF.Onglets.etat(); if (!r || !r.actif) return; } catch (e) { return; }
+  let etatBarre;
+  try { etatBarre = await NATIF.Onglets.etat(); if (!etatBarre || !etatBarre.actif) return; } catch (e) { return; }
   ONGLETS_NATIFS = true;
   document.documentElement.classList.add('onglets-natifs');
+  // La marge sûre du bas sans la barre d'onglets (voir --bas-fenetre dans les styles) : les fenêtres ne bougent plus
+  // quand la barre se cache à leur ouverture.
+  if (typeof etatBarre.basFenetre === 'number' && etatBarre.basFenetre >= 0 && etatBarre.basFenetre < 200) {
+    document.documentElement.style.setProperty('--bas-fenetre', etatBarre.basFenetre + 'px');
+  }
   const ecouter = (nom, f) => { try { Promise.resolve(NATIF.Onglets.addListener(nom, f)).catch(() => {}); } catch (e) {} };
   ecouter('onglet', e => { if (e && e.nom && e.nom !== ecranActif) allerA(e.nom); });
   // L'onglet déjà en surbrillance touché à nouveau : retour en haut, ou à son
@@ -14263,6 +14274,10 @@ function definirSessionUtilisateur(user) {
     try { compteLocalPrecedent = localStorage.getItem(MUSCU_COMPTE_LOCAL_LS); } catch (e) {}
     if (compteLocalPrecedent && compteLocalPrecedent !== sessionUtilisateur.id) viderDonneesLocales();
     try { localStorage.setItem(MUSCU_COMPTE_LOCAL_LS, sessionUtilisateur.id); } catch (e) {}
+    let dernierCompte = null;
+    try { dernierCompte = localStorage.getItem(DERNIER_COMPTE_LS); } catch (e) {}
+    if (dernierCompte && dernierCompte !== sessionUtilisateur.id) oublierSouvenirsAppareil();
+    try { localStorage.setItem(DERNIER_COMPTE_LS, sessionUtilisateur.id); } catch (e) {}
   }
 
   majUICompte();
@@ -14327,6 +14342,18 @@ function viderDonneesLocales() {
   appData = {};
   userProfile = { height: 175, age: 25, gender: 'm', weight: 70 };
   musculationProgrammes = []; musculationHistorique = []; musculationExosPerso = [];
+  // Ce qui n'existe que sur l'appareil part aussi : la séance en cours (elle se terminait dans l'historique du compte
+  // suivant), le programme en cours d'écriture, les recettes perso (elles restaient affichées au compte suivant tant
+  // que le serveur n'avait pas répondu) et les photos des repas.
+  musculationSessionActive = null; reposActifs = {}; palierOuvert = {};
+  programmeEnEdition = null;
+  recettesPerso = []; recettesPartagees = [];
+  try { sauvegarderSessionActive(); } catch (e) {}
+  try {
+    localStorage.removeItem(MUSCU_PROGRAMME_EDITION_KEY);
+    localStorage.removeItem(RECETTES_PERSO_KEY);
+    localStorage.removeItem(PHOTOS_REPAS_LS);
+  } catch (e) {}
   try {
     effacerBloc(STORAGE_KEY);
     effacerBloc(PROFILE_KEY);
@@ -14342,9 +14369,36 @@ function viderDonneesLocales() {
   } catch (e) {}
   syncCompleteFaite = false;
   invaliderHistorique();
+  fermerCouchesDuCompte();
   renderApp();
   if (ecranActif === 'stats') prepareStats();
   if (ecranActif === 'seance') renderSeance();
+}
+/* Les fenêtres et feuilles encore ouvertes appartenaient à la personne qui s'en va (réglages, fiche, recette en
+   cours…) : refermées proprement, caméra du scanner et question en attente comprises. Restent la fenêtre de
+   connexion et un message en cours d'affichage. */
+function fermerCouchesDuCompte() {
+  bilanForce = false;
+  try { stopperScanner(); } catch (e) {}
+  try { fermerMediasFiche(); } catch (e) {}
+  try { if (typeof fermerMenuTechnique === 'function') fermerMenuTechnique(); } catch (e) {}
+  try { if (confirmCompteResolve) { confirmCompteResolve(false); confirmCompteResolve = null; } } catch (e) {}
+  document.querySelectorAll('.modal.show, .feuille.show').forEach(el => {
+    if (el.id === 'compte-modal' || el.id === 'modal-dialogue' || el.id === 'accord-modal') return;
+    el.classList.remove('show');
+  });
+  const actif = document.activeElement;
+  if (actif && actif !== document.body && actif.blur && !actif.closest('#compte-modal, #modal-dialogue, #accord-modal')) actif.blur();
+  majCoucheOuverte();
+}
+/* Ce que l'appareil retient d'une personne sans le tenir du serveur (badges déjà fêtés, défis gagnés, bilan de
+   saison à montrer, encouragements déjà vus) ne passe pas à la suivante : le compte d'après affichait les badges
+   et les défis gagnés du précédent. La même personne qui se reconnecte, elle, les retrouve. */
+const DERNIER_COMPTE_LS = 'mc_dernier_compte';
+function oublierSouvenirsAppareil() {
+  ['anqaa_trophees', 'askesis_defis_gagnes', 'askesis_defis_rangs', 'anqaa_bilan_saison', 'mc_encouragements_vus'].forEach(k => {
+    try { localStorage.removeItem(k); } catch (e) {}
+  });
 }
 
 /* Un compte suspendu ou marqué supprimé garde des identifiants valides côté
@@ -14590,16 +14644,34 @@ async function supprimerMonCompte() {
 
 async function deconnexionCompte() {
   if (!supa) return;
+  // Une séance en cours n'existe que sur cet appareil : la déconnexion l'efface avec le reste. On le dit avant.
+  if (musculationSessionActive && !musculationSessionActive.demo) {
+    if (!(await confirmer("Une séance est en cours : te déconnecter l'abandonne, rien ne sera enregistré dans ton historique.", { ok: 'Se déconnecter', danger: true }))) return;
+    abandonnerSeanceMaintenant();
+  }
   // On force un dernier envoi avant de couper : sans ça, une modification
   // faite dans les 2,5 dernières secondes (le délai de planifierSync)
   // pourrait ne pas être encore partie vers le serveur au moment où on
   // vide l'appareil juste après.
+  // Une synchro déjà en vol finit d'abord : sinon ce dernier envoi était sauté, et ce qui venait d'être noté
+  // partait avec le reste.
+  for (let i = 0; syncEnCours && i < 80; i++) await new Promise(ok => setTimeout(ok, 100));
   try { await synchroniser('avant-deconnexion'); } catch (e) {}
+  // Sans réseau (ou envoi refusé), ce qui a été noté depuis la dernière synchro n'est que sur cet appareil : la
+  // déconnexion l'effaçait sans rien dire. On prévient, et on laisse le choix.
+  const horsLigne = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (horsLigne || Object.keys(joursModifies()).length) {
+    if (!(await confirmer((horsLigne ? 'Pas de réseau : ' : "L'envoi au serveur n'a pas abouti : ") + "ce que tu as noté depuis la dernière synchronisation n'a pas pu être envoyé et sera perdu si tu te déconnectes maintenant.", { ok: 'Se déconnecter quand même', danger: true }))) return;
+  }
   try { await supa.auth.signOut(); } catch (e) {}
   // Téléphone partagé entre plusieurs comptes : une fois les données bien
   // transférées, on ne laisse plus les repas/poids de cette personne
   // traîner sur l'appareil pour la suivante.
   viderDonneesLocales();
+  // La prochaine connexion repart de l'accueil, à la date du jour (pas de l'écran ni du jour où l'autre s'est arrêté).
+  currentDate = todayStr();
+  allerA('repas');
+  renderApp();
 }
 
 /* =====================================================================
@@ -15369,7 +15441,9 @@ function erreurFormatPseudo(p) {
 async function chargerMonPseudo() {
   if (!supa || !sessionUtilisateur) return;
   try {
-    const { data, error } = await supa.from('pseudos').select('pseudo,partage_seances').eq('utilisateur', sessionUtilisateur.id).maybeSingle();
+    const moi = sessionUtilisateur.id;
+    const { data, error } = await supa.from('pseudos').select('pseudo,partage_seances').eq('utilisateur', moi).maybeSingle();
+    if (!sessionUtilisateur || sessionUtilisateur.id !== moi) return;
     if (error) throw error;
     monPseudoIndispo = false;
     if (data) { monPseudo = data; majUIPseudo(); return; }
@@ -15413,6 +15487,9 @@ async function enregistrerPseudo(brut) {
 }
 function proposerPseudoQuandLibre(essai) {
   if (!sessionUtilisateur || monPseudo || monPseudoIndispo || essai > 40) return;
+  // Pendant la synchro du compte, on ne sait pas encore si le questionnaire de départ va s'ouvrir : il passe
+  // d'abord (cette demande s'affichait la première, puis le questionnaire venait la recouvrir en pleine saisie).
+  if (syncEnCours && essai < 20) { setTimeout(() => proposerPseudoQuandLibre(essai + 1), 600); return; }
   if (document.querySelector('.modal.show, .feuille.show') || ecranDemarrageAffiche()) {
     setTimeout(() => proposerPseudoQuandLibre(essai + 1), 3000);
     return;
@@ -15600,6 +15677,14 @@ function ouvrirInvitationGymbro() {
   let p = invitationGymbro;
   try { p = p || sessionStorage.getItem('mc_invitation_gymbro'); } catch (e) {}
   if (!p || !sessionUtilisateur || !gymbroLiensActifs) return;
+  // Elle s'ouvre toute seule (lien d'invitation suivi) : jamais par-dessus une fenêtre en cours, les conditions à
+  // accepter ou le questionnaire de départ en particulier. Elle attend qu'il n'y ait plus rien d'ouvert.
+  if (document.querySelector('.modal.show, .feuille.show') || ecranDemarrageAffiche()) {
+    invitationGymbro = p;
+    clearTimeout(ouvrirInvitationGymbro.minuteur);
+    ouvrirInvitationGymbro.minuteur = setTimeout(ouvrirInvitationGymbro, 1500);
+    return;
+  }
   invitationGymbro = null;
   try { sessionStorage.removeItem('mc_invitation_gymbro'); } catch (e) {}
   if (monPseudo && monPseudo.pseudo.toLowerCase() === p) return;
@@ -17584,9 +17669,16 @@ const onbReponses = { gender: null, pasHabituels: null, goal: null };
    sinon un utilisateur existant sur un nouvel appareil le verrait passer
    avant l'arrivée de ses propres données. */
 function verifierBilanInitial() {
+  clearTimeout(verifierBilanInitial.minuteur);
   if (!sessionUtilisateur) return;
   if (userProfile && userProfile.onboarding) return;
   if (document.getElementById('modal-bienvenue').classList.contains('show')) return;
+  // Il s'ouvre tout seul (à la fin de la synchro) : jamais par-dessus la fenêtre que la personne a sous les yeux
+  // (conditions à accepter, fenêtre qu'elle vient d'ouvrir…). Il attend qu'il n'y ait plus rien d'ouvert.
+  if (document.querySelector('.modal.show, .feuille.show') || ecranDemarrageAffiche()) {
+    verifierBilanInitial.minuteur = setTimeout(verifierBilanInitial, 1000);
+    return;
+  }
   ouvrirBilanInitial();
 }
 
@@ -19322,6 +19414,11 @@ function fusionnerProfil(base, local, distant, localPlusRecent) {
 const sansMaj = p => Object.assign({}, p, { maj: undefined });
 const memeProfil = (a, b) => canonique(sansMaj(a)) === canonique(sansMaj(b));
 
+/* Une réponse du serveur arrivée après un changement de compte (déconnexion pendant une synchro) ne s'applique plus :
+   les données de la personne partie revenaient sur l'appareil, d'où elles repartaient vers le compte suivant. */
+const SYNCHRO_INTERROMPUE = new Error('compte changé pendant la synchronisation');
+function exigerCompte(id) { if (!sessionUtilisateur || sessionUtilisateur.id !== id) throw SYNCHRO_INTERROMPUE; }
+
 async function synchroniser(raison) {
   if (!supa) {
     if (raison === 'manuel') majEtatSync('attente', "Renseigne l'URL et la clé du projet pour activer la synchronisation.");
@@ -19355,6 +19452,7 @@ async function synchroniser(raison) {
     // Ce marqueur, lui, ne dépend d'aucun minutage : l'appareil l'obéit dès
     // qu'il le voit, quel que soit le moment où il se reconnecte.
     const rp = await supa.from('profil').select('donnees,maj').eq('utilisateur', id).maybeSingle();
+    exigerCompte(id);
     if (rp.error) throw rp.error;
     const resetLe = (rp.data && rp.data.donnees && Number(rp.data.donnees.resetLe)) || 0;
     let derniereReset = 0;
@@ -19393,6 +19491,7 @@ async function synchroniser(raison) {
     let requete = supa.from('journees').select('jour,donnees,maj').eq('utilisateur', id);
     if (!complete && etat.curseurs.journees) requete = requete.gt('maj', etat.curseurs.journees - MARGE_SYNC_MS);
     const { data, error } = await requete;
+    exigerCompte(id);
     if (error) throw error;
     // Les journées modifiées ici PENDANT l'attente du serveur comptent aussi : relues maintenant. Sinon une journée
     // changée à cet instant, et changée entre-temps sur un autre appareil, était remplacée par la version du serveur.
@@ -19454,6 +19553,7 @@ async function synchroniser(raison) {
       const lot = aPousser.slice(i, i + 200);
       const { error: e2 } = await supa.from('journees')
         .upsert(lot.map(({ compteur, ...ligne }) => ligne), { onConflict: 'utilisateur,jour' });
+      exigerCompte(id);
       if (e2) throw e2;
       lot.forEach(l => {
         connus[l.jour] = l.maj;
@@ -19488,11 +19588,13 @@ async function synchroniser(raison) {
       if (!commeDistant) {
         const { error: e3 } = await supa.from('profil')
           .upsert([{ utilisateur: id, donnees: userProfile, maj: userProfile.maj }], { onConflict: 'utilisateur' });
+        exigerCompte(id);
         if (e3) throw e3;
       }
     } else if (!profilDistant) {
       const { error: e3 } = await supa.from('profil')
         .upsert([{ utilisateur: id, donnees: userProfile, maj: majProfilLocal || 1 }], { onConflict: 'utilisateur' });
+      exigerCompte(id);
       if (e3) throw e3;
     } else if (majProfilLocal !== majProfilDistant) {
       userProfile.maj = Math.max(majProfilLocal, majProfilDistant);
@@ -19521,7 +19623,9 @@ async function synchroniser(raison) {
     // chaque synchro complète (ouverture, connexion, demande), pas après
     // chaque aliment noté.
     if (complete) await chargerBaseOverrides();
+    exigerCompte(id);
     await synchroniserMuscu(id, complete);
+    exigerCompte(id);
     // Les exercices personnalisés des AUTRES comptes, eux, doivent être
     // visibles ici (comme les aliments partagés) : chargement à part, en
     // lecture seule, sans bloquer le rendu si ça échoue.
@@ -19544,7 +19648,7 @@ async function synchroniser(raison) {
   } catch (e) {
     // Une panne de synchro ne doit jamais bloquer l'usage : les données sont
     // déjà en sécurité en local, on se contente de le signaler.
-    majEtatSync('erreur', 'Synchronisation impossible : ' + (e.message || e) + " — tes données restent sur cet appareil.");
+    if (e !== SYNCHRO_INTERROMPUE) majEtatSync('erreur', 'Synchronisation impossible : ' + (e.message || e) + " — tes données restent sur cet appareil.");
   } finally {
     syncEnCours = false;
     if (syncRedemander) { syncRedemander = false; planifierSync(); }
@@ -22381,6 +22485,7 @@ async function syncCollectionMusculation(nomTable, utilisateurId, collectionLoca
   let requete = supa.from(nomTable).select('id,donnees,maj').eq('utilisateur', utilisateurId);
   if (!complete && etat.curseurs[nomTable]) requete = requete.gt('maj', etat.curseurs[nomTable] - MARGE_SYNC_MS);
   const { data, error } = await requete;
+  exigerCompte(utilisateurId);
   if (error) throw error;
   let curseur = Number(etat.curseurs[nomTable]) || 0;
   (data || []).forEach(r => { curseur = Math.max(curseur, Number(r.maj) || 0); });
@@ -22435,6 +22540,7 @@ async function syncCollectionMusculation(nomTable, utilisateurId, collectionLoca
   for (let i = 0; i < aPousser.length; i += 200) {
     const lot = aPousser.slice(i, i + 200);
     const { error: e2 } = await supa.from(nomTable).upsert(lot, { onConflict: 'utilisateur,id' });
+    exigerCompte(utilisateurId);
     if (e2) throw e2;
     lot.forEach(l => { connus[l.id] = l.maj; curseur = Math.max(curseur, l.maj); });
   }
@@ -22448,6 +22554,7 @@ async function syncCollectionMusculation(nomTable, utilisateurId, collectionLoca
 
 async function synchroniserMuscu(utilisateurId, complete = true) {
   await viderSuppressionsMuscu();
+  exigerCompte(utilisateurId);
   const etat = etatSync(utilisateurId);
   const c1 = await syncCollectionMusculation('programmes_musculation', utilisateurId, musculationProgrammes, etat, complete);
   const c2 = await syncCollectionMusculation('seances_musculation', utilisateurId, musculationHistorique, etat, complete);
@@ -27422,6 +27529,7 @@ async function chargerAbonnementPro() {
   // « * » : la colonne source (achat Apple ou non) n'existe pas sur un
   // serveur qui n'a pas encore le dernier SQL Pro ; la nommer ferait échouer la lecture.
   const { data: ligne, error } = await supa.from('abonnements').select('*').eq('utilisateur', moi).maybeSingle();
+  if (!sessionUtilisateur || sessionUtilisateur.id !== moi) return;
   const data = ligne ? { formule: ligne.formule, statut: ligne.statut, fin: ligne.fin, source: ligne.source || null } : null;
   if (error) {
     // Table absente : le SQL Pro n'est pas encore exécuté. Autre erreur
@@ -32314,6 +32422,81 @@ document.addEventListener('keydown', e => {
 });
 
 /* =====================================================================
+   LA DERNIÈRE FENÊTRE OUVERTE PASSE DEVANT. Les fenêtres et feuilles ont un
+   rang fixe (z-index) et, à rang égal, c'est l'ordre dans la page qui
+   décidait : « Gérer » (le compte) et l'état de la synchronisation, ouverts
+   depuis Réglages, s'ouvraient DERRIÈRE lui. Le bouton semblait sans effet,
+   et la fenêtre cachée n'apparaissait qu'en refermant les réglages.
+   Chaque fenêtre qui s'ouvre prend donc un rang au-dessus de celles déjà
+   ouvertes, par où qu'elle soit ouverte ; refermée, elle retrouve le sien.
+   ===================================================================== */
+function monterCouche(el) {
+  // Lu et posé sans transition : avec « Réduire les animations », tout changement de style passe par une transition
+  // (0,01 ms), et la valeur lue juste après est encore l'ancienne. Une fenêtre redemandée (déjà montée) retombait
+  // alors à son rang d'origine : la fenêtre de connexion, à la déconnexion, restait derrière celle encore ouverte.
+  const transition = el.style.transition;
+  el.style.transition = 'none';
+  el.style.zIndex = '';
+  const rang = c => parseInt(c.style.zIndex, 10) || parseInt(getComputedStyle(c).zIndex, 10) || 0;
+  let max = 0;
+  document.querySelectorAll('.modal.show, .feuille.show').forEach(c => { if (c !== el) max = Math.max(max, rang(c)); });
+  const sien = parseInt(getComputedStyle(el).zIndex, 10) || 0;
+  if (max >= sien) el.style.zIndex = String(max + 1);
+  void el.offsetWidth;
+  el.style.transition = transition;
+}
+(function suivreCouches() {
+  if (typeof MutationObserver !== 'function') return;
+  const suivi = new MutationObserver(liste => liste.forEach(m => {
+    const el = m.target, avant = /(^|\s)show(\s|$)/.test(m.oldValue || ''), maintenant = el.classList.contains('show');
+    if (maintenant && !avant) monterCouche(el);
+    else if (!maintenant && avant) el.style.zIndex = '';
+  }));
+  document.querySelectorAll('.modal, .feuille').forEach(el => suivi.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }));
+})();
+
+/* =====================================================================
+   MESSAGES ET BANDEAUX FLOTTANTS DU BAS — affichés ensemble, ils
+   s'empilent. Le bandeau de la séance réduite, l'invitation d'un gymbro et
+   les messages brefs (« Annuler », « Nouvelle version », info, défi) se
+   posaient tous au même endroit : deux à la fois, l'un cachait l'autre (le
+   bouton « Annuler » sous « Nouvelle version disponible »). Chacun reçoit
+   son étage (--etage : la hauteur de ceux qui sont sous lui, voir CSS), du
+   plus durable en bas au plus bref en haut.
+   ===================================================================== */
+let empilagePrevu = false;
+function empilerFlottants() {
+  empilagePrevu = false;
+  const visible = el => el.classList.contains('toast-annuler') ? el.classList.contains('visible')
+    : !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none' && !document.body.classList.contains('couche-ouverte');
+  const ordre = [document.getElementById('bandeau-seance-flottant'), document.getElementById('duo-invitation'),
+    document.getElementById('toast-maj'), ...document.querySelectorAll('.toast-annuler:not(#toast-maj)')].filter(Boolean);
+  let etage = 0;
+  ordre.forEach(el => {
+    const v = etage + 'px';
+    if (el.style.getPropertyValue('--etage') !== v) el.style.setProperty('--etage', v);
+    if (visible(el)) etage += el.offsetHeight + 8;
+  });
+}
+function planifierEmpilage() {
+  if (empilagePrevu) return;
+  empilagePrevu = true;
+  requestAnimationFrame(empilerFlottants);
+}
+// Tout message bref ajouté à la page, tout affichage ou retrait de l'un de ces éléments : les étages sont refaits.
+(function suivreFlottants() {
+  if (typeof MutationObserver !== 'function') return;
+  const suivi = new MutationObserver(planifierEmpilage);
+  const suivre = el => suivi.observe(el, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true, characterData: true });
+  ['bandeau-seance-flottant', 'duo-invitation'].forEach(id => { const el = document.getElementById(id); if (el) suivre(el); });
+  new MutationObserver(liste => liste.forEach(m => m.addedNodes.forEach(n => {
+    if (n.nodeType === 1 && n.classList.contains('toast-annuler')) { suivre(n); planifierEmpilage(); }
+  }))).observe(document.body, { childList: true });
+  // Une fenêtre qui s'ouvre ou se ferme cache ou rend le bandeau et l'invitation.
+  new MutationObserver(planifierEmpilage).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+})();
+
+/* =====================================================================
    BOUTONS QUI ATTENDENT LE SERVEUR — ils le montrent. Une action lancée
    par un bouton et qui attend une réponse (invitation, demande de gymbro,
    synchronisation, suppression…) laissait l'écran muet pendant ce temps :
@@ -32514,6 +32697,10 @@ window.addEventListener('load', async () => {
   document.getElementById('bloc-sql-withings').textContent = SQL_WITHINGS;
   });
   etape(retourPaiementPro);
+  // La fenêtre de connexion est ouverte dès le HTML : le verrou de la page est posé avec elle, sans attendre la
+  // réponse du serveur. Sans réponse (hors ligne au lancement, bibliothèque non chargée), elle restait ouverte sans
+  // verrou : barre d'onglets visible par-dessus, page derrière qui défile, clavier non préparé.
+  etape(majCoucheOuverte);
   // Pas de synchroniser('démarrage') ici : la vérification de session est
   // asynchrone, donc juste après initAuth() sessionUtilisateur est encore
   // null pendant un court instant. Une synchro lancée pile à ce moment-là

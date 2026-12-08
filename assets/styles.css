@@ -752,7 +752,7 @@ body.couche-ouverte { overflow: hidden; touch-action: none; }
   align-items: center; justify-content: center;
   animation: fadeInModal 0.25s ease;
   /* Jamais sous la barre d'état ni sous la barre d'accueil de l'iPhone. */
-  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + var(--bas-fenetre, env(safe-area-inset-bottom, 0px)));
 }
 :root[data-theme="light"] .modal { background-color: rgba(180, 195, 220, 0.42); }
 @keyframes fadeInModal { from { opacity: 0; } to { opacity: 1; } }
@@ -763,7 +763,7 @@ body.couche-ouverte { overflow: hidden; touch-action: none; }
   backdrop-filter: blur(var(--verre-flou)) saturate(var(--verre-sat));
   border: 0;
   border-radius: 26px; padding: 22px; max-width: 520px; width: 100%;
-  max-height: min(88dvh, 88vh, calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); overflow-y: auto;
+  max-height: min(88dvh, 88vh, calc(100dvh - 32px - env(safe-area-inset-top, 0px) - var(--bas-fenetre, env(safe-area-inset-bottom, 0px)))); overflow-y: auto;
   /* Le geste tactile doit fonctionner ici malgré le touch-action:none
      posé sur le body, et rester confiné à la modale. */
   touch-action: pan-y;
@@ -844,7 +844,7 @@ html:root #manual-modal .modal-entete { position: sticky; top: 0; z-index: 40; m
   border: 0;
   border-radius: 26px 26px 0 0;
   box-shadow: var(--ombre-haute);
-  padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px calc(20px + var(--bas-fenetre, env(safe-area-inset-bottom, 0px)));
   animation: feuilleIn 0.34s cubic-bezier(0.16, 1, 0.3, 1);
   overflow-y: auto;
   overflow-x: hidden;
@@ -897,7 +897,7 @@ html:root #manual-modal .modal-entete { position: sticky; top: 0; z-index: 40; m
 .feuille-ajout .feuille-contenu {
   display: flex; flex-direction: column; overflow: hidden;
   height: min(88dvh, 88vh); max-height: min(88dvh, 88vh);
-  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(12px + var(--bas-fenetre, env(safe-area-inset-bottom, 0px)));
 }
 /* Ouvertes depuis la feuille d'ajout, la saisie détaillée, le code-barres et
    la photo se posent par-dessus : la feuille reste dessous pour enchaîner. */
@@ -2206,7 +2206,7 @@ body.couche-ouverte .bandeau-seance-flottant { opacity: 0; pointer-events: none;
 .fh-courbe { position: relative; height: 220px; border-radius: 12px; margin: 6px 0 14px; transition: height 0.25s ease; }
 .fh-courbe.grand { height: 380px; }
 .video-zoom { position: fixed; inset: 0; z-index: 4100; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 16px) 14px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 14px calc(var(--bas-fenetre, env(safe-area-inset-bottom, 0px)) + 16px); }
 .video-zoom.hidden { display: none; }
 .video-zoom-cadre { width: 100%; max-width: 560px; background: var(--bg); border-radius: 20px; padding: 12px; box-shadow: var(--ombre-haute); }
 .video-zoom-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
@@ -2216,7 +2216,7 @@ body.couche-ouverte .bandeau-seance-flottant { opacity: 0; pointer-events: none;
 .video-zoom-media video.hd { opacity: 0; transition: opacity 0.25s; }
 .video-zoom-media video.hd.prete { opacity: 1; }
 .courbe-pe { position: fixed; inset: 0; z-index: 4000; background: var(--bg); display: flex; flex-direction: column; gap: 8px;
-  padding: calc(env(safe-area-inset-top, 0px) + 10px) calc(env(safe-area-inset-right, 0px) + 14px) calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 14px); }
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) calc(env(safe-area-inset-right, 0px) + 14px) calc(var(--bas-fenetre, env(safe-area-inset-bottom, 0px)) + 10px) calc(env(safe-area-inset-left, 0px) + 14px); }
 .courbe-pe.hidden { display: none; }
 .courbe-pe-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .courbe-pe-tete b { font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3346,7 +3346,7 @@ html:root .admin-apercu { grid-template-columns: repeat(5, minmax(0, 1fr)); gap:
    FENÊTRES — socle commun (modales et feuilles du bas)
    ===================================================================== */
 html:root .modal-content { padding: 20px 18px 22px; border-radius: 30px; }
-html:root .feuille-contenu { padding: 8px 18px calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: 30px 30px 0 0; }
+html:root .feuille-contenu { padding: 8px 18px calc(22px + var(--bas-fenetre, env(safe-area-inset-bottom, 0px))); border-radius: 30px 30px 0 0; }
 html:root .feuille-poignee { width: 44px; height: 5px; margin: 2px auto 14px; background: color-mix(in srgb, var(--text-muted) 45%, transparent); }
 html:root .modal-entete { gap: 12px; margin-bottom: 18px; }
 html:root .modal-entete h3, html:root .feuille-entete .feuille-titre { display: block; min-width: 0; margin: 0;
@@ -3467,7 +3467,8 @@ html:root .pc-options { width: 36px; height: 36px; }
 html:root .saisie-rapide-valeur input { width: 100%; max-width: 170px; height: auto; padding: 4px 0; border: 0; background: transparent !important; box-shadow: none !important; text-align: center;
   font-family: 'Manrope', 'Inter', sans-serif; font-size: 2.8rem; font-weight: 800; letter-spacing: -.05em; color: var(--text); }
 .saisie-rapide-valeur span { font-size: .9rem; font-weight: 800; color: var(--text-muted); }
-.toast-annuler { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 1300; display: flex; align-items: center; gap: 14px; max-width: min(92vw, 420px);
+/* --etage : la hauteur des messages et bandeaux déjà posés dessous (voir empilerFlottants). */
+.toast-annuler { position: fixed; left: 50%; bottom: calc(96px + var(--etage, 0px) + env(safe-area-inset-bottom, 0px)); z-index: 2500; display: flex; align-items: center; gap: 14px; max-width: min(92vw, 420px);
   padding: 10px 10px 10px 16px; border-radius: 18px; color: #fff; background: rgba(15,18,28,.94); box-shadow: 0 16px 36px -12px rgba(0,0,0,.5);
   transform: translate(-50%, 160%); opacity: 0; transition: transform .35s cubic-bezier(.2,1.2,.3,1), opacity .25s; pointer-events: none; }
 .toast-annuler.visible { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
@@ -3945,12 +3946,12 @@ html:root .direct-ex--fait .direct-m .icone-ui { width: 15px; height: 15px; colo
 .duo-mini { display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; font-size: .74rem; font-weight: 800; color: var(--text-muted); }
 .duo-mini:empty { display: none; }
 /* L'invitation, chez celui qu'on invite : juste au-dessus de la barre d'onglets */
-.duo-invit { position: fixed; left: 12px; right: 12px; bottom: calc(18px + 60px + 14px + env(safe-area-inset-bottom, 0px)); z-index: 80; margin: 0 auto; max-width: 520px;
+.duo-invit { position: fixed; left: 12px; right: 12px; bottom: calc(18px + 60px + 14px + var(--etage, 0px) + env(safe-area-inset-bottom, 0px)); z-index: 80; margin: 0 auto; max-width: 520px;
   display: flex; align-items: center; gap: 11px; padding: 9px; border: 0; border-radius: 24px; background: var(--inv); color: var(--sur-inv);
   box-shadow: var(--ombre-haute); font: inherit; text-align: left; cursor: pointer; --gav-fond: var(--inv);
   transition: opacity .25s ease, transform .25s ease; }
-.duo-invit--haut { bottom: calc(18px + 60px + 14px + 58px + env(safe-area-inset-bottom, 0px)); }
-body.mode-seance .duo-invit { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+/* (.duo-invit--haut : au-dessus du bandeau de séance. La place vient maintenant de --etage.) */
+body.mode-seance .duo-invit { bottom: calc(18px + var(--etage, 0px) + env(safe-area-inset-bottom, 0px)); }
 body.couche-ouverte .duo-invit { opacity: 0; pointer-events: none; transform: translateY(14px) scale(.96); }
 .duo-invit-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .duo-invit-t b, .duo-invit-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4986,12 +4987,16 @@ html.app-ios body .feuille { padding-bottom: var(--leve, 0px); }
 html.app-ios body #feuille-saisie-rapide { align-items: flex-start; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 0; }
 html.app-ios body #feuille-saisie-rapide .feuille-contenu { border-radius: 26px; padding: 18px 16px 16px; animation: modalIn 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
 html.app-ios body #feuille-saisie-rapide .feuille-poignee { display: none; }
+/* --bas-fenetre (posée par l'app, voir initOngletsNatifs) : la marge sûre du bas SANS la barre d'onglets d'iOS.
+   Les fenêtres et feuilles s'en servent à la place de env(safe-area-inset-bottom) : la barre se cache quand l'une
+   d'elles s'ouvre, et la marge qu'iOS annonce change alors en pleine animation — la feuille bougeait d'une
+   cinquantaine de points juste après s'être ouverte. Absente (site, anciens iPhone), la marge d'iOS sert comme avant. */
 /* iOS 26 et plus : la vraie barre d'iOS remplace celle de la page (voir
    initOngletsNatifs) ; l'espace du bas et ce qui flotte au-dessus se
    règlent sur elle (sa hauteur est dans la zone sûre du bas). */
 html.onglets-natifs body :is(.onglets, .bandeau-seance-flottant) { display: none !important; }
 html.onglets-natifs body { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important; }
-html.onglets-natifs body :is(.toast-annuler, .duo-invit) { bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important; }
+html.onglets-natifs body :is(.toast-annuler, .duo-invit) { bottom: calc(12px + var(--etage, 0px) + env(safe-area-inset-bottom, 0px)) !important; }
 /* Pictogramme d'un groupe (mannequin cadré, voir svgSilhouetteGroupe) : posé sur
    une tuile, il prend des gris relatifs au texte pour rester lisible sur
    n'importe quelle surface, clair ou sombre ; le groupe garde l'accent. */
