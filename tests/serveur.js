@@ -33,6 +33,16 @@ function creerServeur() {
         return true;
       });
     });
+    // or('maj.gt.123,jour.in.(a,b)') : une ligne passe si l'un des termes est vrai.
+    (req.ou || []).forEach(expr => {
+      const termes = expr.split(/,(?![^(]*\))/).map(t => /^(\w+)\.(gt|in|eq)\.(.*)$/.exec(t)).filter(Boolean);
+      lignes = lignes.filter(l => termes.some(([, col, op, brut]) => {
+        const v = valeur(l, col);
+        if (op === 'gt') return Number(v) > Number(brut);
+        if (op === 'eq') return String(v) === brut;
+        return brut.replace(/^\(|\)$/g, '').split(',').includes(String(v));
+      }));
+    });
     lignes = lignes.map(desordre);
     return { data: req.single ? (lignes[0] || null) : lignes, error: null };
   }
@@ -51,6 +61,7 @@ async function brancherServeur(page, serveur, utilisateur) {
         eq(c, v) { q.filtres.push(['eq', c, v]); return api; },
         gt(c, v) { q.filtres.push(['gt', c, v]); return api; },
         in(c, v) { q.filtres.push(['in', c, v]); return api; },
+        or(expr) { (q.ou = q.ou || []).push(expr); return api; },
         order() { return api; }, limit() { return api; }, range() { return api; }, not() { return api; }, is() { return api; },
         maybeSingle() { q.single = true; return api; }, single() { q.single = true; return api; },
         upsert(lignes, o) { q.op = 'upsert'; q.lignes = Array.isArray(lignes) ? lignes : [lignes]; q.onConflict = o && o.onConflict; return api; },

@@ -19,8 +19,12 @@ const REPAS = ['breakfast', 'lunch', 'snack', 'dinner'];
 const TABLES = ['programmes_musculation', 'seances_musculation', 'exercices_perso_musculation'];
 
 function hasard(graine) {
-  let g = graine >>> 0;
+  // La graine est brassée d'abord : sans cela, deux graines voisines (1, 2, 3…) donnaient presque le même premier
+  // tirage — et tous les scénarios commençaient pareil (aucune horloge décalée, par exemple).
+  let g = Math.imul((graine ^ 0x9e3779b9) >>> 0, 0x85ebca6b) >>> 0;
+  g = (g ^ (g >>> 13)) >>> 0;
   const alea = () => { g = (Math.imul(g, 1664525) + 1013904223) >>> 0; return g / 4294967296; };
+  alea(); alea(); alea();
   alea.entier = (a, b) => a + Math.floor(alea() * (b - a + 1));
   alea.choix = l => l[alea.entier(0, l.length - 1)];
   alea.chance = p => alea() < p;
@@ -131,6 +135,8 @@ async function jouerScenario(navigateur, scenario, suivre) {
       for (const d of Object.values(appareils)) { d.horloge += e.t === 'attendre' ? e.ms : 1000; await d.page.clock.setFixedTime(d.horloge); }
       if (e.t === 'attendre') continue;
       const dev = appareils[e.dev];
+      // L'horloge de l'appareil est réglée (remise à l'heure, ou déréglée) : elle saute de e.ms.
+      if (e.t === 'reglerHorloge') { dev.horloge += e.ms; await dev.page.clock.setFixedTime(dev.horloge); continue; }
       if (e.t === 'synchro') {
         dev.pannes = e.panne ? [Object.assign({ rang: 1 }, e.panne)] : [];
         dev.pendant = e.pendant ? [Object.assign({ rang: 1 }, e.pendant)] : [];
@@ -264,6 +270,34 @@ function scenariosChoisis() {
     { nom: "l'appli rouverte refait une synchro complète ; une journée du serveur changée par un appareil très en retard est reprise", decalage: -20 * 3600e3, etapes: [
       noter('tel', 'Flocons'), sync('tel'), sync('tab'), sync('tel'), noter('tab', 'Pain'), sync('tab'), sync('tel'), { dev: 'tel', t: 'rouvrir' }, sync('tel'), sync('tab')] }
   ];
+  // Les horloges déréglées. La lecture « seulement ce qui a changé » se fie aux versions, qui viennent de l'heure des
+  // appareils : il ne faut pas pour autant écraser ce qu'on n'a pas vu.
+  const H = jourMoins(1);
+  liste.push({ nom: "tablette en retard de 20 h : ce qu'elle a noté n'est pas écrasé par l'envoi du téléphone", decalage: -20 * 3600e3, etapes: [
+    noter('tel', 'Flocons'), sync('tel'), sync('tab'), sync('tel'),
+    noter('tab', 'Pain', 'breakfast', H), sync('tab'),
+    { dev: 'tel', t: 'eau', jour: H, ml: 250 }, sync('tel'), sync('tab'), sync('tel')],
+    attendu: fin => ['tel', 'tab'].flatMap(d => {
+      const j = fin[d].journees[H] || { meals: {} }, vu = JSON.stringify({ matin: (j.meals.breakfast || []).map(a => a.name), eau: j.eauMl });
+      return vu === JSON.stringify({ matin: ['Pain'], eau: 250 }) ? [] : [`${d} : journée du ${H} ${vu}`];
+    }) });
+  liste.push({ nom: "tablette en avance de 26 h puis remise à l'heure : ce qu'elle note ensuite n'est pas écrasé", decalage: 26 * 3600e3, etapes: [
+    noter('tab', 'Riz', 'lunch'), sync('tab'), sync('tel'), noter('tel', 'Flocons'), sync('tel'), sync('tab'),
+    { dev: 'tab', t: 'reglerHorloge', ms: -26 * 3600e3 },
+    noter('tab', 'Pain', 'breakfast', H), sync('tab'),
+    { dev: 'tel', t: 'eau', jour: H, ml: 250 }, sync('tel'), sync('tab'), sync('tel')],
+    attendu: fin => ['tel', 'tab'].flatMap(d => {
+      const j = fin[d].journees[H] || { meals: {} }, vu = JSON.stringify({ matin: (j.meals.breakfast || []).map(a => a.name), eau: j.eauMl });
+      return vu === JSON.stringify({ matin: ['Pain'], eau: 250 }) ? [] : [`${d} : journée du ${H} ${vu}`];
+    }) });
+  liste.push({ nom: "une journée notée pendant la lecture part à la synchro suivante, sans rien écraser", decalage: -20 * 3600e3, etapes: [
+    noter('tel', 'Flocons'), sync('tel'), sync('tab'), sync('tel'),
+    noter('tab', 'Pain', 'breakfast', H), sync('tab'),
+    sync('tel', { pendant: { table: 'journees', op: 'select', geste: { t: 'eau', jour: H, ml: 250 } } }), sync('tel'), sync('tab'), sync('tel')],
+    attendu: fin => ['tel', 'tab'].flatMap(d => {
+      const j = fin[d].journees[H] || { meals: {} }, vu = JSON.stringify({ matin: (j.meals.breakfast || []).map(a => a.name), eau: j.eauMl });
+      return vu === JSON.stringify({ matin: ['Pain'], eau: 250 }) ? [] : [`${d} : journée du ${H} ${vu}`];
+    }) });
   // Plus de 200 journées à envoyer d'un coup, et le second lot échoue ; une journée déjà partie est modifiée avant la reprise.
   // Les journées sont notées de la plus ancienne à la plus récente : les lots se font dans l'ordre des dates, le même
   // pour l'appli web (ordre d'arrivée des journées) et pour le cœur Swift (ordre des dates). La journée modifiée est

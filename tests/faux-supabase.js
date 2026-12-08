@@ -48,6 +48,12 @@ function creerFauxSupabase() {
   function filtrer(lignes, params) {
     for (const [col, v] of params) {
       if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(col)) continue;
+      // or=(maj.gt.123,jour.in.(a,b)) : une ligne passe si l'un des termes est vrai.
+      if (col === 'or') {
+        const termes = v.replace(/^\(|\)$/g, '').split(/,(?![^(]*\))/).map(t => /^([\w>-]+)\.([a-z]+)\.(.*)$/s.exec(t)).filter(Boolean);
+        lignes = lignes.filter(l => termes.some(([, c, op, brut]) => filtrer([l], [[c, op + '.' + brut]]).length));
+        continue;
+      }
       const m = /^(not\.)?(eq|neq|gt|gte|lt|lte|is|in|ilike|like)\.(.*)$/s.exec(v);
       if (!m) continue;
       const [, non, op, brut] = m;

@@ -19664,6 +19664,16 @@ const MARGE_SYNC_MS = 12 * 3600 * 1000;
 const JOURS_BASES_SYNC = 60;
 const JOURS_MODIFIES_LS = 'mc_jours_modifies';
 let syncCompleteFaite = false;
+/* La lecture « seulement ce qui a changé » se fie aux versions, qui viennent de l'heure des appareils. Un appareil
+   dont l'horloge retarde de plus que la marge écrit des lignes qu'elle ne voit pas ; un appareil dont l'horloge
+   avance fait croire aux autres que tout est déjà lu. Trois garde-fous, pour que rien ne dépende de ces horloges :
+   - un appareil relit toujours la version du serveur des journées qu'il s'apprête à envoyer, et n'envoie que
+     celles-là (au-delà de SYNC_RELIRE_MAX journées, il relit tout) : il n'écrase jamais ce qu'il n'a pas vu ;
+   - le repère de lecture ne dépasse jamais l'heure de l'appareil ;
+   - une synchro complète a lieu de toute façon toutes les 6 heures (l'app iPhone reste ouverte des jours). */
+const SYNC_RELIRE_MAX = 60;
+const SYNC_COMPLETE_TOUTES_MS = 6 * 3600 * 1000;
+let syncCompleteLe = 0;
 
 /* Journées modifiées ici et pas encore envoyées : { jour: compteur }. Le
    compteur avance à chaque modification ; après un envoi réussi, la marque
@@ -19899,14 +19909,26 @@ async function synchroniser(raison) {
     // ---------- 1. Ce que le serveur a de plus récent ----------
     // Complète à la première synchro de l'ouverture, à la connexion et sur
     // demande ; sinon seulement les journées modifiées depuis la dernière.
-    const complete = !syncCompleteFaite || ['manuel', 'connexion', 'réglages'].includes(raison);
+    const complete = !syncCompleteFaite || ['manuel', 'connexion', 'réglages'].includes(raison) || Math.abs(Date.now() - syncCompleteLe) > SYNC_COMPLETE_TOUTES_MS;
     const etat = etatSync(id), bases = basesSync(id);
     let marques = joursModifies();
     const connus = etat.connus.journees || (etat.connus.journees = {});
     const connusAvant = Object.assign({}, connus);
     if (complete) Object.keys(connus).forEach(j => delete connus[j]);   // le serveur fait foi
     let requete = supa.from('journees').select('jour,donnees,maj').eq('utilisateur', id);
-    if (!complete && etat.curseurs.journees) requete = requete.gt('maj', etat.curseurs.journees - MARGE_SYNC_MS);
+    // Lecture incrémentale : ce qui a changé depuis le repère (avec une marge), ET les journées que cet appareil
+    // s'apprête à envoyer, quelle que soit leur version. Sans elles, une journée modifiée ailleurs par un appareil à
+    // l'horloge déréglée n'était pas relue, et l'envoi d'ici l'écrasait : ce qui y avait été noté disparaissait.
+    // `relues` : les journées dont la version du serveur est lue par cette synchro (null : toutes).
+    let relues = null;
+    if (!complete && etat.curseurs.journees) {
+      const enAttente = Object.keys(appData).filter(jourValide).filter(j => (j in marques) || !(j in connus));
+      if (enAttente.length <= SYNC_RELIRE_MAX) {
+        relues = new Set(enAttente);
+        const depuis = Math.min(Number(etat.curseurs.journees) || 0, Date.now()) - MARGE_SYNC_MS;
+        requete = enAttente.length ? requete.or(`maj.gt.${depuis},jour.in.(${enAttente.join(',')})`) : requete.gt('maj', depuis);
+      }
+    }
     const { data, error } = await requete;
     exigerCompte(id);
     if (error) throw error;
@@ -19968,9 +19990,11 @@ async function synchroniser(raison) {
     // (y compris celles d'avant la synchronisation). Chaque envoi porte une
     // version supérieure à celle du serveur, quelle que soit l'heure de
     // l'appareil : les autres appareils voient toujours qu'elle a changé.
-    const aPousser = Object.keys(appData)
-      .filter(jourValide)
-      .filter(j => (j in marques) || !(j in connus))
+    // Seules partent les journées dont la version du serveur vient d'être lue : une journée modifiée pendant
+    // l'attente, que cette lecture ne couvrait pas, part à la synchro suivante (redemandée plus bas).
+    const enAttente = Object.keys(appData).filter(jourValide).filter(j => (j in marques) || !(j in connus));
+    const aPousser = enAttente
+      .filter(j => !relues || relues.has(j))
       .map(j => {
         const maj = Math.max(Number(appData[j].maj) || 1, (Number(connus[j]) || 0) + 1);
         appData[j].maj = maj;
@@ -20005,6 +20029,7 @@ async function synchroniser(raison) {
     if (changementLocal || aPousser.length) {
       ecrireBloc(STORAGE_KEY, appData);
     }
+    if (aPousser.length < enAttente.length) syncRedemander = true;
 
     // ---------- 3. Le profil ----------
     // Deux appareils peuvent l'avoir changé chacun de leur côté (une pesée
@@ -20086,7 +20111,7 @@ async function synchroniser(raison) {
     verifierBilanInitial();
 
     const recus = (data || []).length;
-    if (complete) syncCompleteFaite = true;
+    if (complete) { syncCompleteFaite = true; syncCompleteLe = Date.now(); }
     majEtatSync('ok', `À jour · ${accord(aPousser.length, 'journée envoyée', 'journées envoyées')}, ${complete ? recus + ' sur le serveur' : accord(recus, 'reçue')}.`);
   } catch (e) {
     // Une panne de synchro ne doit jamais bloquer l'usage : les données sont
@@ -22954,7 +22979,9 @@ async function syncCollectionMusculation(nomTable, utilisateurId, lireCollection
   etat = etat || { curseurs: {}, connus: {} };
   const connus = complete ? (etat.connus[nomTable] = {}) : (etat.connus[nomTable] || (etat.connus[nomTable] = {}));
   let requete = supa.from(nomTable).select('id,donnees,maj').eq('utilisateur', utilisateurId);
-  if (!complete && etat.curseurs[nomTable]) requete = requete.gt('maj', etat.curseurs[nomTable] - MARGE_SYNC_MS);
+  // Le repère de lecture ne dépasse pas l'heure de l'appareil (une ligne datée dans le futur par un appareil dont
+  // l'horloge avance ne doit pas masquer ce que les autres écrivent ensuite).
+  if (!complete && etat.curseurs[nomTable]) requete = requete.gt('maj', Math.min(Number(etat.curseurs[nomTable]) || 0, Date.now()) - MARGE_SYNC_MS);
   const { data, error } = await requete;
   exigerCompte(utilisateurId);
   if (error) throw error;

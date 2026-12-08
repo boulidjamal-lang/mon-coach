@@ -5630,7 +5630,13 @@ test("synchro : après la première, seules les nouveautés sont téléchargées
   await noterAliment(tab, 'lunch', 'Riz');
   await synchro(tab); await synchro(tel);
   const suivantes = lectures().slice(avant);
-  assert.ok(suivantes.length >= 2 && suivantes.every(q => q.filtres.some(f => f[0] === 'gt')), 'lecture incrémentale : ' + JSON.stringify(suivantes.map(q => q.filtres)));
+  // Lecture incrémentale : ce qui a changé depuis le repère — et, pour l'appareil qui a une journée à envoyer, cette
+  // journée-là aussi, quelle que soit sa version (il n'écrase jamais ce qu'il n'a pas relu).
+  const depuis = q => q.filtres.some(f => f[0] === 'gt' && f[1] === 'maj') || (q.ou || []).some(o => /^maj\.gt\.\d+,jour\.in\.\(/.test(o));
+  assert.ok(suivantes.length >= 2 && suivantes.every(depuis), 'lecture incrémentale : ' + JSON.stringify(suivantes.map(q => [q.filtres, q.ou])));
+  const jourTab = await tab.evaluate(() => todayStr());
+  assert.ok(suivantes[0].ou && suivantes[0].ou[0].includes(`jour.in.(${jourTab})`), 'la tablette relit la journée qu\'elle envoie : ' + JSON.stringify(suivantes[0].ou));
+  assert.ok(!suivantes[1].ou, 'le téléphone, qui n\'a rien à envoyer, ne relit que ce qui a changé');
   assert.deepEqual((await journee(tel)).midi, ['Riz']);
   // Recettes et exercices des autres : relus seulement lors d'une synchro complète.
   const recettes = serveur.journal.filter(q => q.table === 'recettes_perso').length;
