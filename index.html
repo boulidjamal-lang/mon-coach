@@ -6325,6 +6325,9 @@ function ouvrirPoidsAliment(el) {
   const g = Number(item.grams) > 0 ? Number(item.grams) : 100;
   poidsEdition = {
     mealId, index, unite: item.unite === 'ml' ? 'ml' : 'g',
+    // La quantité de départ, et ce que le changement d'unité y ajoute (la densité) : fibres, sucres, sel, gras
+    // saturés et poids cuit suivent la quantité dans la même proportion que les calories.
+    depart: g, facteur: 1,
     base: {
       kcal: (Number(item.kcal) || 0) / g, p: (Number(item.p) || 0) / g,
       c: (Number(item.c) || 0) / g, f: (Number(item.f) || 0) / g
@@ -6352,6 +6355,7 @@ function choisirUnitePoids(unite) {
   const item = day.meals[poidsEdition.mealId] && day.meals[poidsEdition.mealId][poidsEdition.index];
   const d = densiteLiquide(item && item.name), b = poidsEdition.base, k = unite === 'ml' ? d : 1 / d;
   for (const cle of Object.keys(b)) b[cle] *= k;
+  poidsEdition.facteur *= k;
   poidsEdition.unite = unite;
   marquerSegmentUnite('macros-popup-unite', unite);
   recalculerApercuPoids();
@@ -6384,9 +6388,14 @@ function validerPoidsAliment() {
   if (item) {
     const b = poidsEdition.base;
     const eauAvant = eauDeLaBoisson(item);
-    const avant = { grams: item.grams, kcal: item.kcal, p: item.p, c: item.c, f: item.f, unite: item.unite, eauMl: item.eauMl };
+    const avant = JSON.parse(JSON.stringify(item));
     item.grams = g;
     item.kcal = b.kcal * g; item.p = b.p * g; item.c = b.c * g; item.f = b.f * g;
+    /* Fibres, sucres, sel, gras saturés et poids cuit suivent la quantité, comme les calories : ils gardaient
+       leur valeur d'avant (200 g de riz affichaient les fibres de 100 g, et le total du jour avec). */
+    const proportion = g * (poidsEdition.facteur || 1) / (poidsEdition.depart || g);
+    ['fib', 'suc', 'sel', 'ags'].forEach(k => { if (item[k] != null && item[k] !== '') item[k] = Math.round(Number(item[k]) * proportion * 100) / 100; });
+    if (item.cuit) item.cuit = Math.round(Number(item.cuit) * proportion);
     // L'unité : en ml, une boisson (sans alcool) compte dans l'eau bue ; en g, plus.
     item.unite = poidsEdition.unite;
     if (item.unite === 'ml' && !estAlcool(item.name)) item.eauMl = Math.round(g); else delete item.eauMl;
@@ -6400,9 +6409,9 @@ function validerPoidsAliment() {
       const date = currentDate, eauNouv = eauDeLaBoisson(item);
       confirmer(questionAliment(item, hors), { ok: 'Garder', annuler: 'Annuler' }).then(ok => {
         if (ok) return;
+        // L'aliment redevient exactement ce qu'il était.
+        Object.keys(item).forEach(k => { delete item[k]; });
         Object.assign(item, avant);
-        if (avant.unite === undefined) delete item.unite;
-        if (!eauAvant) delete item.eauMl;
         saveData(date);
         if (eauAvant !== eauNouv) ajusterEauJour(date, eauAvant - eauNouv);
         invaliderHistorique();
@@ -13320,8 +13329,12 @@ function dupliquerAliment(mealId, index) {
   const date = currentDate, day = getDay(date);
   const liste = day.meals[mealId];
   if (!liste || !liste[index]) return;
-  liste.splice(index + 1, 0, JSON.parse(JSON.stringify(liste[index])));
+  const copie = JSON.parse(JSON.stringify(liste[index]));
+  liste.splice(index + 1, 0, copie);
   saveData(date);
+  // Une boisson dupliquée compte aussi dans l'eau bue : sa copie portait son eau sans l'ajouter au jour, et la
+  // retirer ensuite en enlevait autant — l'eau du jour baissait d'un verre jamais compté.
+  if (eauDeLaBoisson(copie)) ajusterEauJour(date, eauDeLaBoisson(copie));
   invaliderHistorique();
   renderMeals(day); updateSummary(day);
   vibrer('leger');

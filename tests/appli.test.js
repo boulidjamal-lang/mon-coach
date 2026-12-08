@@ -5542,6 +5542,49 @@ test("boissons : l'hydratation suit la boisson (ajout, suppression, annulation, 
   assert.deepEqual(r, { lait: 250, biere: 250, sansAlcool: 580, suppression: 330, annulation: 580, quantite: 730 });
 }));
 
+test("quantité modifiée : fibres, sucres, sel, gras saturés et poids cuit suivent, comme les calories ; une boisson dupliquée compte dans l'eau bue", () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const jour = getDay(currentDate);
+    const eau = () => Number(getDay(currentDate).eauMl) || 0;
+    jour.meals.lunch = [
+      { name: 'Riz basmati', grams: 100, unite: 'g', kcal: 352, p: 7.2, c: 78, f: 0.9, fib: 1.4, suc: 0.5, sel: 0.01, ags: 0.2, cuit: 280 },
+      { name: 'Poulet', grams: 150, kcal: 165, p: 31, c: 0, f: 3.6, fib: '', suc: null },
+      { name: 'Jus de pomme', grams: 200, unite: 'ml', kcal: 100, p: 0.2, c: 23, f: 0.2, suc: 20, eauMl: 200 },
+    ];
+    jour.eauMl = 200;
+    saveData(currentDate); renderMeals(jour);
+    const info = nom => document.querySelector('#meals-container .food-info[data-nom="' + nom + '"]');
+    const aliment = nom => JSON.parse(JSON.stringify(getDay(currentDate).meals.lunch.find(i => i.name === nom)));
+    const res = {};
+    // Le riz passe de 100 g à 250 g.
+    ouvrirPoidsAliment(info('Riz basmati')); document.getElementById('macros-popup-poids').value = 250; validerPoidsAliment();
+    res.riz = aliment('Riz basmati');
+    // Un détail inconnu (vide, absent) le reste : il ne devient pas un zéro.
+    ouvrirPoidsAliment(info('Poulet')); document.getElementById('macros-popup-poids').value = 300; validerPoidsAliment();
+    res.poulet = aliment('Poulet');
+    // Le jus passe de ml à g, à 300 : la densité (1,04) fait le lien pour les sucres comme pour les calories.
+    ouvrirPoidsAliment(info('Jus de pomme')); document.querySelector('#macros-popup-unite button[data-unite="g"]').click();
+    document.getElementById('macros-popup-poids').value = 300; validerPoidsAliment();
+    res.jus = aliment('Jus de pomme'); res.eauApresG = eau();
+    // Une boisson dupliquée compte dans l'eau ; la retirer rend l'eau d'avant.
+    getDay(currentDate).meals.lunch.push({ name: 'Lait', grams: 250, unite: 'ml', kcal: 115, p: 8, c: 12, f: 4, eauMl: 250 });
+    ajusterEauJour(currentDate, 250); saveData(currentDate);
+    res.eauAvantCopie = eau();
+    dupliquerAliment('lunch', getDay(currentDate).meals.lunch.findIndex(i => i.name === 'Lait'));
+    res.laits = getDay(currentDate).meals.lunch.filter(i => i.name === 'Lait').length; res.eauApresCopie = eau();
+    supprimerAliment('lunch', getDay(currentDate).meals.lunch.findIndex(i => i.name === 'Lait'));
+    res.eauApresRetrait = eau();
+    return res;
+  });
+  const cent = x => Math.round(x * 100) / 100;
+  assert.deepEqual(Object.assign({}, r.riz, { kcal: cent(r.riz.kcal), p: cent(r.riz.p), c: cent(r.riz.c), f: cent(r.riz.f) }),
+    { name: 'Riz basmati', grams: 250, unite: 'g', kcal: 880, p: 18, c: 195, f: 2.25, fib: 3.5, suc: 1.25, sel: 0.03, ags: 0.5, cuit: 700 });
+  assert.deepEqual([r.poulet.grams, r.poulet.kcal, r.poulet.fib, r.poulet.suc], [300, 330, '', null]);
+  assert.deepEqual([r.jus.unite, r.jus.grams, r.jus.eauMl, Math.round(r.jus.kcal * 100) / 100, r.jus.suc], ['g', 300, undefined, 144.23, 28.85]);
+  assert.equal(r.eauApresG, 0);
+  assert.deepEqual([r.eauAvantCopie, r.laits, r.eauApresCopie, r.eauApresRetrait], [250, 2, 500, 250]);
+}));
+
 test("unité g / ml : choisie à la saisie d'un nouvel aliment et changée sur un aliment du jour (densité, eau bue)", () => avecAppli({}, async ({ page }) => {
   const r = await page.evaluate(async () => {
     const eau = () => Number(getDay(currentDate).eauMl) || 0, presse = id => [...document.querySelectorAll('#' + id + ' button')].map(b => b.dataset.unite + ':' + b.getAttribute('aria-pressed'));
