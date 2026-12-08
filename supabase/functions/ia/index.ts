@@ -32,6 +32,8 @@ const TEXTE_MAX = 20_000;     // caractères de texte par demande (consignes + d
 // plus anciennes) peut être un programme : même plafond.
 const TEXTE_MAX_PROGRAMME = 150_000;
 const IMAGES_MAX = 1;
+// Au-delà, on rend la main (et les essais) plutôt que de laisser l'appli attendre jusqu'à la coupure de la plateforme.
+const DELAI_GEMINI_MS = 90_000;
 
 const ROLE = "Tu es l'assistant d'Askēsis, une application de suivi nutritionnel et de musculation. " +
   "Tu réponds uniquement à la tâche demandée, dans le format demandé, en français. " +
@@ -158,11 +160,22 @@ Deno.serve(async (req: Request) => {
     contents: [{ parts }],
   };
   if (candidats > 1) corps.generationConfig = { candidateCount: candidats };
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cle },
-    body: JSON.stringify(corps),
-  });
+  // Gemini injoignable ou muet (panne réseau, délai dépassé) : les essais sont rendus, comme pour un refus. Sans cela
+  // la fonction tombait en erreur et l'essai restait compté pour rien.
+  let r: Response;
+  try {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cle },
+      body: JSON.stringify(corps),
+      signal: AbortSignal.timeout(DELAI_GEMINI_MS),
+    });
+  } catch (e) {
+    await rendre(comptes);
+    console.error('gemini (injoignable)', String(e).slice(0, 200));
+    const message = "L'IA n'a pas répondu à temps. Réessaie dans un instant.";
+    return json({ erreur: message, error: { code: 504, message }, pro, restant: pro ? null : Math.max(0, ESSAIS_GRATUITS - (total - comptes)) }, 504);
+  }
   const reponse = await r.json().catch(() => ({}));
   if (r.ok) return json({ ...reponse, pro, restant: pro ? null : Math.max(0, ESSAIS_GRATUITS - total) }, 200);
 

@@ -6,7 +6,8 @@
     "test": "npm run test:fonctions && npm run test:sql && node --test --test-concurrency=1 tests/appli.test.js",
     "test:fonctions": "node --test --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning --import ./tests/fonctions/chargeur.mjs tests/fonctions.test.js",
     "test:sql": "node --test tests/sql.test.js",
-    "exporter-sql": "node scripts/exporter-sql.mjs"
+    "exporter-sql": "node scripts/exporter-sql.mjs",
+    "versions": "node scripts/versions.mjs"
   },
   "devDependencies": {
     "chart.js": "4.5.1",

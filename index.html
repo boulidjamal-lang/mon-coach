@@ -71,7 +71,7 @@
   </script>
 
   <!-- Les styles vivent dans assets/styles.css (lot 14) ; seule la règle qui vise le dégradé SVG de la page reste ici. -->
-  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/styles.css?v=8130e6ab1c">
   <style>
     .onglet.actif .icone-ui { stroke: url(#grad-onglet); }
   </style>
@@ -3062,7 +3062,7 @@
 </div>
 
 <!-- Données lourdes (exercices, vidéos, silhouettes) : fichier à part, mis en cache. -->
-<script src="assets/donnees.js"></script>
+<script src="assets/donnees.js?v=73c5710b04"></script>
 <!-- Recettes Askēsis (Wikilivres et Askēsis, valeurs CIQUAL) : assets/recettes.js,
      2,2 Mo chargés après le premier affichage ou dès qu'un écran en a besoin
      (voir chargerRecettesAskesis), plus en bloquant la page. -->
@@ -3278,7 +3278,35 @@ function plateformeAppareil() {
 
 var fileErreurs = [], erreursVues = {}, erreursNotees = 0, erreursIndispo = false, envoiErreursEnCours = false;
 function estMessageReseau(m) {
-  return /Failed to fetch|NetworkError|Load failed|network connection|connexion au serveur|hors ligne|offline|Internet connection/i.test(String(m || ''));
+  return /Failed to fetch|NetworkError|Load failed|network connection|connexion au serveur|pas de réponse du serveur|hors ligne|offline|Internet connection/i.test(String(m || ''));
+}
+/* Toutes les demandes au serveur passent par ici (client Supabase).
+   - Un délai : sans réponse du serveur au bout de 20 s (2 min pour l'IA et l'envoi de photos, qui sont longs), la
+     demande est abandonnée. Sans cela, en salle ou dans le métro, elle restait en suspens jusqu'à une minute et plus :
+     synchronisation bloquée « en cours », bouton sans effet. Le délai court jusqu'à la réponse du serveur, pas
+     pendant la réception des données (une longue synchronisation sur un réseau lent va au bout).
+   - Un message lisible : une panne de réseau s'affichait telle que le navigateur la dit (« TypeError: Load
+     failed », « Failed to fetch »). Elle dit maintenant ce qui se passe et quoi faire. */
+const MESSAGE_PANNE_RESEAU = 'pas de réponse du serveur (réseau lent ou coupé). Réessaie dans un instant.';
+function erreurPanneReseau() {
+  const e = new Error(MESSAGE_PANNE_RESEAU);
+  // Le client écrit « nom: message » : le nom fait le début de la phrase (« Connexion : pas de réponse… »).
+  e.name = 'Connexion ';
+  return e;
+}
+function delaiDemande(url) {
+  return /\/functions\/v1\//.test(url) || /\/storage\/v1\//.test(url) ? 120000 : 20000;
+}
+function fetchSupabase(entree, options) {
+  const url = typeof entree === 'string' ? entree : String((entree && entree.url) || '');
+  // L'appelant a déjà son propre arrêt : on ne s'en mêle pas.
+  if ((options && options.signal) || typeof AbortController === 'undefined') {
+    return fetch(entree, options).catch(e => { throw (e && e.name === 'AbortError' ? e : erreurPanneReseau()); });
+  }
+  const arret = new AbortController();
+  const minuterie = setTimeout(() => arret.abort(), delaiDemande(url));
+  return fetch(entree, Object.assign({}, options, { signal: arret.signal }))
+    .then(reponse => { clearTimeout(minuterie); return reponse; }, () => { clearTimeout(minuterie); throw erreurPanneReseau(); });
 }
 function noterErreur(type, message, detail) {
   try {
@@ -8951,7 +8979,7 @@ function chargerRecettesAskesis() {
   if (!chargementRecettes) {
     chargementRecettes = new Promise((ok, ko) => {
       const s = document.createElement('script');
-      s.src = 'assets/recettes.js';
+      s.src = 'assets/recettes.js?v=7a22effb08';
       s.onload = () => { recettesAskesisCache = null; ok(); };
       s.onerror = () => { chargementRecettes = null; s.remove(); ko(new Error('Recettes indisponibles pour le moment.')); };
       document.head.appendChild(s);
@@ -16538,6 +16566,18 @@ async function repondreInvitationDuo(accepter) {
     if (accepter) { fermerModal('duo-rejoindre-modal'); retablir(); await rejoindreDuo(inv, nettoyerProgrammeDuo(data) || inv.programme); }
   } catch (e) {
     if (accepter) {
+      /* « Plus valable » alors qu'on vient de l'accepter : la première réponse du serveur s'est perdue en route
+         (réseau de la salle) et il avait déjà noté l'acceptation. On le vérifie, et la séance démarre quand même
+         avec les exercices de l'invitation, au lieu d'un refus définitif. */
+      if (/invitation_expiree/.test((e && e.message) || '')) {
+        try { await chargerDirect(true); } catch (err) {}
+        const etat = duosGymbro.find(x => x.id === inv.id);
+        if (etat && !etat.hote && etat.statut === 'acceptee') {
+          fermerModal('duo-rejoindre-modal'); retablir();
+          await rejoindreDuo(inv, inv.programme);
+          return;
+        }
+      }
       // Échec (réseau, séance terminée entre-temps) : l'invitation reste proposée, on peut réessayer.
       duoIgnores.delete(inv.id);
       fermerModal('duo-rejoindre-modal');
@@ -19033,7 +19073,7 @@ function initSupabase() {
     return false;
   }
   try {
-    supa = window.supabase.createClient(c.url, c.cle);
+    supa = window.supabase.createClient(c.url, c.cle, { global: { fetch: fetchSupabase } });
     majEtatSync('attente', 'En attente');
     return true;
   } catch (e) {
@@ -19345,7 +19385,8 @@ async function synchroniser(raison) {
     // Complète à la première synchro de l'ouverture, à la connexion et sur
     // demande ; sinon seulement les journées modifiées depuis la dernière.
     const complete = !syncCompleteFaite || ['manuel', 'connexion', 'réglages'].includes(raison);
-    const etat = etatSync(id), bases = basesSync(id), marques = joursModifies();
+    const etat = etatSync(id), bases = basesSync(id);
+    let marques = joursModifies();
     const connus = etat.connus.journees || (etat.connus.journees = {});
     const connusAvant = Object.assign({}, connus);
     if (complete) Object.keys(connus).forEach(j => delete connus[j]);   // le serveur fait foi
@@ -19353,6 +19394,9 @@ async function synchroniser(raison) {
     if (!complete && etat.curseurs.journees) requete = requete.gt('maj', etat.curseurs.journees - MARGE_SYNC_MS);
     const { data, error } = await requete;
     if (error) throw error;
+    // Les journées modifiées ici PENDANT l'attente du serveur comptent aussi : relues maintenant. Sinon une journée
+    // changée à cet instant, et changée entre-temps sur un autre appareil, était remplacée par la version du serveur.
+    marques = joursModifies();
 
     let changementLocal = false, curseur = Number(etat.curseurs.journees) || 0;
     const limiteBases = shiftDate(todayStr(), -JOURS_BASES_SYNC);
@@ -32320,8 +32364,14 @@ function empreinteTexte(s) {
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 }
+// Les fichiers à part (feuille de style, données) comptent aussi : leur adresse porte leur empreinte (?v=…, voir
+// scripts/versions.mjs) et change avec eux. Sans cela, une version qui ne touchait que la feuille de style n'était
+// jamais proposée. (Les recettes, chargées à la demande, ont leur adresse dans le code de la page.)
+const SELECTEUR_FICHIERS_PAGE = 'head > link[rel="stylesheet"][href^="assets/"], body > script[src^="assets/"]';
 function empreinteDocument(doc) {
-  return empreinteTexte([...doc.querySelectorAll(SELECTEUR_CODE_PAGE)].map(e => e.textContent).join('\u0001'));
+  const code = [...doc.querySelectorAll(SELECTEUR_CODE_PAGE)].map(e => e.textContent);
+  const fichiers = [...doc.querySelectorAll(SELECTEUR_FICHIERS_PAGE)].map(e => e.getAttribute('href') || e.getAttribute('src') || '');
+  return empreinteTexte(code.concat(fichiers).join('\u0001'));
 }
 async function verifierNouvelleVersion(sansDelai) {
   if (empreintePage === null || versionProposee || navigator.onLine === false) return;
@@ -32354,9 +32404,17 @@ function proposerMiseAJour() {
 }
 /* Les fichiers de l'appli sont d'abord repris sur le réseau (le service
    worker garde ces copies fraîches), puis la page se recharge. */
+// Les fichiers que demande la page en ligne, avec leur empreinte : la feuille de style en fait partie (elle
+// manquait : après « Mettre à jour », la nouvelle page tournait une fois avec l'ancienne feuille de style).
+const MOTIF_FICHIERS_APPLI = /assets\/[\w.-]+\.(?:css|js)\?v=[0-9a-f]+/g;
 async function mettreAJourAppli(bouton) {
   if (bouton) { bouton.disabled = true; bouton.textContent = 'Mise à jour…'; }
-  const fichiers = Promise.all(['./', 'index.html', 'assets/donnees.js', 'assets/recettes.js'].map(u => fetch(u, { cache: 'reload' }).catch(() => null)));
+  const fichiers = (async () => {
+    const pages = await Promise.all(['./', 'index.html'].map(u => fetch(u, { cache: 'reload' }).catch(() => null)));
+    const texte = pages[1] && pages[1].ok ? await pages[1].text().catch(() => '') : '';
+    const liste = [...new Set(texte.match(MOTIF_FICHIERS_APPLI) || [])];
+    await Promise.all(liste.map(u => fetch(u, { cache: 'reload' }).catch(() => null)));
+  })();
   await Promise.race([fichiers, new Promise(ok => setTimeout(ok, 8000))]);
   rechargerPage();
 }
@@ -33242,7 +33300,7 @@ async function compterErreursAdmin() {
    --------------------------------------------------------------------- */
 var etatServeurAdmin = null;
 function estErreurReseauAdmin(e) {
-  return /Failed to fetch|NetworkError|Load failed|network|fetch failed|AbortError/i.test(String((e && (e.message || e)) || ''));
+  return /Failed to fetch|NetworkError|Load failed|network|fetch failed|AbortError|pas de réponse du serveur/i.test(String((e && (e.message || e)) || ''));
 }
 async function sonderAdmin(type, nom, args) {
   try {

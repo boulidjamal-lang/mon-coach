@@ -109,6 +109,13 @@ test('fonction « ia » : Pro sans limite pratique ; un échec de Gemini rend l\
   assert.deepEqual([echec.status, echec.corps.restant], [503, 3]);
   reponseGemini = 200;
   assert.equal((await appelIA(h, 'jeton-libre')).corps.restant, 2);
+  // Gemini injoignable (panne réseau, délai dépassé) : réponse 504 propre, et l'essai est rendu lui aussi.
+  const fetchNormal = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+  const muet = await appelIA(h, 'jeton-libre');
+  assert.deepEqual([muet.status, muet.corps.restant, /n'a pas répondu à temps/.test(muet.corps.erreur)], [504, 2, true]);
+  globalThis.fetch = fetchNormal;
+  assert.equal((await appelIA(h, 'jeton-libre')).corps.restant, 1, "l'essai n'a pas été consommé par la panne");
   // Modèle inconnu : celui de l'appli. Demande vide : refusée.
   assert.equal((await appelIA(h, 'jeton-pro', 'POST', { parts: [] })).status, 400);
 });

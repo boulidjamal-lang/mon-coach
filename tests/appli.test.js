@@ -98,15 +98,46 @@ test('les versions des bibliothèques sont figées', () => {
 
 test('hors ligne : le service worker garde la page, ses données et ses recettes', () => {
   const sw = fs.readFileSync(path.join(RACINE, 'sw.js'), 'utf8');
+  // La page est préchargée ; ses fichiers le sont à l'adresse qu'elle leur donne (empreinte comprise), lue dans index.html.
   const liste = sw.match(/const A_PRECHARGER = \[([^\]]*)\]/)[1];
-  for (const f of ["'index.html'", "'assets/styles.css'", "'assets/donnees.js'", "'assets/recettes.js'"]) assert.ok(liste.includes(f), f);
+  assert.ok(liste.includes("'index.html'"));
+  assert.match(sw, /html\.match\(MOTIF_FICHIERS\)/);
+  const motif = new RegExp(sw.match(/const MOTIF_FICHIERS = \/(.*)\/g;/)[1], 'g');
   const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
-  assert.ok(html.includes('<script src="assets/donnees.js"></script>'));
+  const fichiers = [...new Set(html.match(motif) || [])].map(u => u.replace(/\?v=.*/, '')).sort();
+  assert.deepEqual(fichiers, ['assets/donnees.js', 'assets/recettes.js', 'assets/styles.css'], 'les trois fichiers de la page sont préchargés');
+  assert.match(html, /<script src="assets\/donnees\.js\?v=[0-9a-f]{10}"><\/script>/);
   // Les recettes ne bloquent plus la page : chargées à part, mais toujours préchargées hors ligne.
-  assert.ok(!html.includes('<script src="assets/recettes.js"></script>'), 'plus de balise bloquante pour les recettes');
-  assert.ok(html.includes("s.src = 'assets/recettes.js'"), 'chargeur à la demande');
+  assert.ok(!/<script src="assets\/recettes\.js/.test(html), 'plus de balise bloquante pour les recettes');
+  assert.match(html, /s\.src = 'assets\/recettes\.js\?v=[0-9a-f]{10}'/, 'chargeur à la demande');
   for (const f of ['assets/styles.css', 'assets/donnees.js', 'assets/recettes.js']) assert.ok(fs.existsSync(path.join(RACINE, f)), f);
 });
+
+test("fichiers à empreinte : l'adresse de la feuille de style, des données et des recettes porte l'empreinte de leur contenu (sinon : npm run versions), le service worker sert la copie de cette adresse exacte et jette les anciennes, et la version en ligne se reconnaît aussi à ces adresses", () => avecAppli({}, async ({ page }) => {
+  const crypto = require('crypto');
+  const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
+  for (const f of ['assets/styles.css', 'assets/donnees.js', 'assets/recettes.js']) {
+    const attendu = crypto.createHash('sha256').update(fs.readFileSync(path.join(RACINE, f))).digest('hex').slice(0, 10);
+    const trouve = [...html.matchAll(new RegExp('["\']' + f.replace(/[.]/g, '\\.') + '(\\?v=[0-9a-f]+)?["\']', 'g'))].map(m => m[1] || '');
+    assert.ok(trouve.length >= 1, f + ' référencé dans la page');
+    assert.deepEqual([...new Set(trouve)], ['?v=' + attendu], f + " : empreinte à jour (lance « npm run versions » après avoir modifié le fichier)");
+  }
+  const sw = fs.readFileSync(path.join(RACINE, 'sw.js'), 'utf8');
+  assert.match(sw, /async function fichierAEmpreinte\(req\)/);
+  assert.match(sw, /e\.respondWith\(fichierAEmpreinte\(req\)\)/);
+  // Une version qui ne change que la feuille de style (donc son adresse) est bien vue comme nouvelle.
+  const r = await page.evaluate(html => {
+    const doc = s => new DOMParser().parseFromString(s, 'text/html');
+    const meme = empreinteDocument(doc(html)) === empreinteDocument(document);
+    const autreStyle = empreinteDocument(doc(html.replace(/assets\/styles\.css\?v=[0-9a-f]+/, 'assets/styles.css?v=0000000000'))) !== empreinteDocument(doc(html));
+    const autresDonnees = empreinteDocument(doc(html.replace(/assets\/donnees\.js\?v=[0-9a-f]+/, 'assets/donnees.js?v=0000000000'))) !== empreinteDocument(doc(html));
+    return { meme, autreStyle, autresDonnees };
+  }, html);
+  assert.deepEqual(r, { meme: true, autreStyle: true, autresDonnees: true });
+  // Les recettes chargées à la demande n'y changent rien (leur balise est ajoutée en route).
+  const apres = await page.evaluate(async html => { await chargerRecettesAskesis(); return empreinteDocument(document) === empreinteDocument(new DOMParser().parseFromString(html, 'text/html')); }, html);
+  assert.equal(apres, true);
+}));
 
 test('recettes à la demande (lot 11) : la liste se remplit à leur arrivée et une recette se retrouve par son identifiant', () => avecAppli({ recettes: false }, async ({ page }) => {
   const r = await page.evaluate(async () => {
@@ -1490,7 +1521,7 @@ test("feuille de style externe (lot 14) : le CSS vit dans assets/styles.css, la 
   const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(RACINE, 'assets', 'styles.css'), 'utf8');
   const inline = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m => m[1].trim());
-  assert.ok(html.includes('<link rel="stylesheet" href="assets/styles.css">'));
+  assert.match(html, /<link rel="stylesheet" href="assets\/styles\.css\?v=[0-9a-f]{10}">/);
   assert.deepEqual(inline.map(b => b.split('\n').length), [1], 'une seule règle encore dans la page');
   assert.match(inline[0], /url\(#grad-onglet\)/);
   assert.ok(css.length > 150000, 'la feuille contient le dessin : ' + css.length + ' octets');
@@ -1499,7 +1530,7 @@ test("feuille de style externe (lot 14) : le CSS vit dans assets/styles.css, la 
     const cs = getComputedStyle(document.documentElement);
     return { bg: cs.getPropertyValue('--bg').trim() !== '', texte: cs.getPropertyValue('--text').trim() !== '', police: getComputedStyle(document.body).fontFamily,
       // Sous file://, les règles d'une feuille externe ne se lisent pas (origine) : sa présence et ses effets suffisent.
-      feuille: [...document.styleSheets].some(s => (s.href || '').endsWith('assets/styles.css')),
+      feuille: [...document.styleSheets].some(s => /assets\/styles\.css(\?v=[0-9a-f]+)?$/.test(s.href || '')),
       onglet: getComputedStyle(document.querySelector('.onglet')).display !== 'inline' };
   });
   assert.deepEqual([r.bg, r.texte, r.feuille, r.onglet], [true, true, true, true]);
@@ -2287,7 +2318,16 @@ test("des données piégées venant d'autres comptes ne s'exécutent jamais (Adm
     () => { ouvrirGymbro('mes'); return comparerGymbro(document.querySelector('#gymbro-favoris :is(.gli, .gdem) b').textContent.replace(/^@/, '')); },
     () => { const P = __seancePiegee(1).notes; gymbroLiens = [{ pseudo: P, sens: 'envoyee', statut: 'acceptee' }]; profilsGymbros[P.toLowerCase()] = { bio: P, avatar: P, membreDepuis: Date.now() }; return comparerGymbro(P); },
     () => { renderRangeesGymbros(); ouvrirGymbro('fil'); choisirOngletGymbro('classement'); choisirOngletGymbro('mes'); },
-    () => { const P = __seancePiegee(1).notes; monProfil = { bio: P, avatar: 'data:image/jpeg;base64,AA" onerror="window.__xss=1' }; majUIProfilPerso(); }
+    () => { const P = __seancePiegee(1).notes; monProfil = { bio: P, avatar: 'data:image/jpeg;base64,AA" onerror="window.__xss=1' }; majUIProfilPerso(); },
+    // Séance à plusieurs : l'invitation d'un autre compte (bandeau puis fenêtre), les séances en direct, l'invitation côté hôte.
+    () => { document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte(); const P = __seancePiegee(1).notes; duosGymbro = [{ id: 'duo1', hote: false, statut: 'attente', pseudo: P, creeLe: Date.now() - 60000, programme: { nom: P, ex: [{ id: 'x' + P, nom: P, n: 3, ss: false }, { id: toutesLesExercices()[0].id, nom: P, n: 2, ss: false }] } }]; directActif = true; gymbroLiensActifs = true; allerA('seance'); majBandeauInvitation(); ouvrirInvitationDuo(); },
+    () => { document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte(); return chargerDirect(true).then(() => { allerA('seance'); renderRangeesGymbros(); }); },
+    () => chargerDefis(true).then(() => { ouvrirGymbro(); choisirOngletGymbro('classement'); }),
+    () => chargerSaisonsGymbros().then(() => { document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte(); allerA('reglages'); renderApp(); }),
+    // Recettes et aliments partagés par d'autres comptes, exercices de la communauté.
+    () => chargerRecettesPartagees().then(() => { allerA('repas'); repasFeuille = 'lunch'; depuisFeuille('recette'); }),
+    () => { fermerFeuilles(); ouvrirFeuilleRepas('lunch'); const q = document.getElementById('ajout-q'); q.value = 'img'; q.dispatchEvent(new Event('input', { bubbles: true })); return new Promise(ok => setTimeout(ok, 900)); },
+    () => { fermerFeuilles(); return chargerExercicesCommunaute('admin').then(() => { allerA('seance'); ouvrirPickerExercices('biblio'); const q = document.getElementById('picker-recherche'); q.value = 'img'; q.dispatchEvent(new Event('input', { bubbles: true })); }); }
   ];
   for (const etape of etapes) {
     await page.evaluate(`(${etape.toString()})()`);
@@ -4661,7 +4701,10 @@ test('nouvelle version en ligne : bandeau « Mettre à jour » au retour dans l\
   assert.equal(r.memeEmpreinte, true);
   assert.deepEqual([r.identique, r.portail, r.tropTot, r.nouvelle], [false, false, false, true]);
   assert.equal(r.texte, 'Nouvelle version disponibleMettre à jour×');
-  assert.deepEqual(r.miseAJour, [true, [['', 'reload'], ['index.html', 'reload'], ['donnees.js', 'reload'], ['recettes.js', 'reload']]]);
+  // La page est reprise sur le réseau, puis les fichiers qu'elle demande (feuille de style comprise), à leur adresse à empreinte.
+  assert.equal(r.miseAJour[0], true);
+  assert.deepEqual(r.miseAJour[1].slice(0, 2), [['', 'reload'], ['index.html', 'reload']]);
+  assert.deepEqual(r.miseAJour[1].slice(2).map(a => [a[0].replace(/\?v=[0-9a-f]+$/, '?v='), a[1]]).sort(), [['donnees.js?v=', 'reload'], ['recettes.js?v=', 'reload'], ['styles.css?v=', 'reload']]);
 }));
 
 test('bilan de fin de séance : récapitulatif (tonnage, séries, records, écart), plus d\'avis IA', () => avecAppli({}, async ({ page }) => {
@@ -8897,8 +8940,22 @@ test("séance à plusieurs : « Rejoindre la séance » garde la fenêtre ouvert
     res.apres = { ouverte: document.getElementById('duo-rejoindre-modal').classList.contains('show'), seance: musculationSessionActive ? musculationSessionActive.programmeNom + ' ' + musculationSessionActive.exercices.length : null,
       ecran: ecranActif, envois: appels.filter(a => a === 'duo_repondre').length, bouton: bouton.textContent + '/' + bouton.disabled };
     musculationSessionActive = null; sauvegarderSessionActive();
+    // 3. Réponse perdue en route : le serveur avait noté l'acceptation, le second essai reçoit « plus valable ».
+    //    La séance démarre quand même, avec les exercices de l'invitation.
+    document.querySelectorAll('.modal.show').forEach(m => m.classList.remove('show')); majCoucheOuverte();
+    inviter();
+    gymbroLiens = [{ pseudo: 'alfomoso', sens: 'envoyee', statut: 'acceptee' }]; gymbroLiensActifs = true; directDernier = 0;
+    supa.rpc = (nom) => { appels.push(nom); return Promise.resolve(nom === 'duo_repondre' ? { data: null, error: { message: 'invitation_expiree' } }
+      : nom === 'gymbro_direct' ? { data: { direct: [], duos: [{ id: 'duo1', pseudo: 'alfomoso', statut: 'acceptee', hote: false, programme: null, cree_le: new Date().toISOString() }] }, error: null }
+      : { data: [], error: null }); };
+    allerA('repas'); ouvrirInvitationDuo(); await attendre(60);
+    bouton.click(); await attendre(300);
+    res.perdue = { seance: musculationSessionActive ? musculationSessionActive.programmeNom + ' ' + musculationSessionActive.exercices.length : null, ecran: ecranActif,
+      ouverte: document.getElementById('duo-rejoindre-modal').classList.contains('show') };
+    musculationSessionActive = null; sauvegarderSessionActive();
     return res;
   });
+  assert.deepEqual(r.perdue, { seance: 'Dos Biceps 3', ecran: 'seance', ouverte: false }, "l'acceptation déjà notée par le serveur n'empêche pas de rejoindre");
   assert.deepEqual(r.apresEchec, { invitation: true, seance: false, bouton: 'Rejoindre la séance/false' });
   assert.deepEqual(r.pendant, { ouverte: true, texte: 'Connexion à la séance…', inactif: true, seance: false });
   assert.deepEqual(r.apres, { ouverte: false, seance: 'Dos Biceps 3', ecran: 'seance', envois: 1, bouton: 'Rejoindre la séance/false' });
@@ -8988,6 +9045,44 @@ test("touche « retour » du clavier dans une fenêtre : champ suivant quand il 
   });
   assert.deepEqual(r, { indiceEmail: 'next', versMdp: true, indiceMdp: 'go', clics: 1, indiceNote: 'done', noteRangee: true, rienEnregistre: true,
     indiceRecherche: 'search', rechercheRangee: true, zoneTexte: true });
+}));
+
+test("demandes au serveur : sans réponse au bout du délai la demande est abandonnée (elle ne reste plus en suspens), une panne de réseau se dit en clair, et une réponse normale passe telle quelle", () => avecAppli({}, async ({ page }) => {
+  const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
+  assert.match(html, /createClient\(c\.url, c\.cle, \{ global: \{ fetch: fetchSupabase \} \}\)/, 'le client du serveur passe par fetchSupabase');
+  const r = await page.evaluate(async () => {
+    const res = { delais: [delaiDemande('https://x.supabase.co/rest/v1/journees'), delaiDemande('https://x.supabase.co/functions/v1/ia'), delaiDemande('https://x.supabase.co/storage/v1/object/photos/a.jpg')] };
+    const vraiFetch = window.fetch, vraiDelai = delaiDemande;
+    const dire = e => e.name + ': ' + e.message;
+    // 1. Le serveur ne répond jamais : abandon au bout du délai.
+    let arrete = false;
+    window.fetch = (u, o) => new Promise((ok, ko) => o.signal.addEventListener('abort', () => { arrete = true; ko(new DOMException('aborted', 'AbortError')); }));
+    delaiDemande = () => 60;
+    const t0 = Date.now();
+    const e1 = await fetchSupabase('https://x.supabase.co/rest/v1/journees', { method: 'GET' }).catch(e => e);
+    res.muet = [dire(e1), arrete, Date.now() - t0 < 1500, estMessageReseau(e1.message)];
+    // 2. Réseau coupé (le navigateur refuse) : même phrase.
+    window.fetch = () => Promise.reject(new TypeError('Load failed'));
+    res.coupe = dire(await fetchSupabase('https://x.supabase.co/rest/v1/profil').catch(e => e));
+    // 3. Réponse normale : rendue telle quelle, sans attendre le délai.
+    window.fetch = async (u, o) => new Response('{"ok":true}', { status: 200 });
+    const rep = await fetchSupabase('https://x.supabase.co/rest/v1/profil', { headers: { apikey: 'x' } });
+    res.normal = [rep.status, await rep.text()];
+    // 4. L'appelant a son propre arrêt : respecté, et son abandon n'est pas maquillé en panne.
+    const sien = new AbortController();
+    window.fetch = (u, o) => new Promise((ok, ko) => o.signal.addEventListener('abort', () => ko(new DOMException('aborted', 'AbortError'))));
+    const p4 = fetchSupabase('https://x.supabase.co/rest/v1/profil', { signal: sien.signal }).catch(e => e.name);
+    sien.abort();
+    res.arretAppelant = await p4;
+    window.fetch = vraiFetch; delaiDemande = vraiDelai;
+    return res;
+  });
+  const phrase = 'Connexion : pas de réponse du serveur (réseau lent ou coupé). Réessaie dans un instant.';
+  assert.deepEqual(r.delais, [20000, 120000, 120000], "20 s, et 2 min pour l'IA et l'envoi de photos");
+  assert.deepEqual(r.muet, [phrase, true, true, true]);
+  assert.equal(r.coupe, phrase);
+  assert.deepEqual(r.normal, [200, '{"ok":true}']);
+  assert.equal(r.arretAppelant, 'AbortError');
 }));
 
 test("app iPhone : ouvrir une fenêtre n'appelle jamais Keyboard.setScroll (il cassait les touchers de toute l'appli sur iOS)", () => {
