@@ -777,6 +777,36 @@ test('les statistiques s\'affichent sur chaque onglet et chaque période', () =>
   assert.deepEqual(r, { semaines: true, allure: true, records: 3 });
 }));
 
+test('Progrès › Cardio : à vélo, la note parle de « ta courbe de vitesse » (et non « d\'vitesse »)', () => avecAppli({}, async ({ page }) => {
+  const notes = await page.evaluate(() => {
+    const t = todayStr(), lire = () => document.getElementById('note-cardio-allure').textContent;
+    const d = getDay(t);
+    d.workouts.push({ type: 'cyclisme', time: 60, distance: 24, intensite: 2 }); saveData(t);
+    allerA('stats'); choisirOngletStats('activite'); renderStatsCardio();
+    const velo = lire();
+    d.workouts[0] = { type: 'course', time: 30, distance: 5, intensite: 2 }; saveData(t);
+    cardioAllureType = null; renderStatsCardio();
+    return [velo, lire()];
+  });
+  assert.equal(notes[0], 'Encore 2 sorties avec la distance pour voir ta courbe de vitesse (dernière : 24 km/h).');
+  assert.equal(notes[1], "Encore 2 sorties avec la distance pour voir ta courbe d'allure (dernière : 6:00 /km).");
+}));
+
+test('Progrès › Cardio : sur « Tout », un historique de plus de deux ans montre les 104 dernières semaines', () => avecAppli({}, async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const t = todayStr();
+    for (const k of [0, 400, 1100]) { const d = getDay(shiftDate(t, -k)); d.workouts.push({ type: 'course', time: 40, distance: 6, intensite: 2 }); saveData(shiftDate(t, -k)); }
+    allerA('stats'); choisirOngletStats('activite'); choisirPeriodeStats('tout'); renderStatsCardio();
+    const c = cardioSemainesChartInstance, n = c.data.labels.length;
+    return { n, derniere: c.data.datasets[1].data[n - 1], total: c.data.datasets[1].data.reduce((a, b) => a + b, 0), note: document.getElementById('note-cardio-semaines').textContent };
+  });
+  assert.equal(r.n, 104);
+  // La semaine en cours est la dernière barre ; la séance d'il y a 400 jours y est aussi, celle d'il y a 3 ans non.
+  assert.equal(r.derniere, 40);
+  assert.equal(r.total, 80);
+  assert.match(r.note, /sur 104\./);
+}));
+
 test("barre d'onglets : Repas, Activité, +, Progrès, Profil ; plus de bouton flottant", () => avecAppli({}, async ({ page }) => {
   await page.evaluate(() => allerA('repas'));
   let r = await page.evaluate(() => {

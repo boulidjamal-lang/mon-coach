@@ -6173,6 +6173,10 @@ function renderStatsCardio() {
     : debut;
   let lundi = lundiDe(premier);
   const derLundi = lundiDe(fin);
+  // 104 semaines au plus, et ce sont les plus récentes : sur un historique de plus de deux ans, on partait de la
+  // première séance et le graphique s'arrêtait deux ans plus tard, sans les dernières semaines.
+  const plusAncien = shiftDate(derLundi, -7 * 103);
+  if (lundi < plusAncien) lundi = plusAncien;
   const semaines = [];
   while (lundi <= derLundi && semaines.length < 104) { semaines.push(lundi); lundi = shiftDate(lundi, 7); }
   const parSemaine = semaines.map(() => ({ 1: 0, 2: 0, 3: 0 }));
@@ -6250,7 +6254,7 @@ function renderStatsCardio() {
   if (noteA) {
     noteA.classList.toggle('pg-vide', pts.length < 3);
     if (!pts.length) noteA.textContent = "Indique la distance de tes séances (course, vélo, natation, marche, rameur) pour suivre ton allure.";
-    else if (pts.length < 3) noteA.textContent = `Encore ${3 - pts.length} sortie${3 - pts.length > 1 ? 's' : ''} avec la distance pour voir ta courbe d'${enMin ? 'allure' : 'vitesse'} (dernière : ${pts[pts.length - 1].a.texte}).`;
+    else if (pts.length < 3) noteA.textContent = `Encore ${3 - pts.length} sortie${3 - pts.length > 1 ? 's' : ''} avec la distance pour voir ta courbe ${enMin ? "d'allure" : 'de vitesse'} (dernière : ${pts[pts.length - 1].a.texte}).`;
     else {
       const n = Math.min(3, Math.floor(pts.length / 2));
       const moy = arr => arr.reduce((t, x) => t + x.a.valeur, 0) / arr.length;
