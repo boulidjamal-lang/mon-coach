@@ -11391,7 +11391,7 @@ async function lancerAnalyseJour() {
   const prevueDesc = t.seancePrevue ? ` Séance de musculation prévue ${momentSeance(t.seancePrevue)} (${t.seancePrevue.nom}, ~${t.prevueKcal} kcal), déjà comptée dans l'objectif.` : '';
 
   const prompt = `Tu es un coach nutrition & sport haut de gamme. Analyse cette journée et donne un clair, motivant et actionnable en français (max 180 mots, sans markdown).
-Objectif: ${t.goal}. Poids: ${t.poids} kg. Pas: ${day.steps}. Eau bue: ${Number(day.eauMl) || 0} / ${quotaEauSuggere(currentDate)} ml. Sports: ${workoutsDesc}.${prevueDesc}${seanceMuscuDesc ? `
+Objectif: ${t.goal}. Poids: ${t.poids} kg. Pas: ${Number(day.steps) || 0}. Eau bue: ${Number(day.eauMl) || 0} / ${quotaEauSuggere(currentDate)} ml. Sports: ${workoutsDesc}.${prevueDesc}${seanceMuscuDesc ? `
 Détail de la séance de musculation du jour: ${seanceMuscuDesc}.` : ''}
 Calories consommées: ${totals.kcal} / objectif ${t.target} kcal. Protéines ${totals.p}/${t.protein}g, Glucides ${totals.c}/${t.carbs}g, Lipides ${totals.f}/${t.fat}g.`;
   try {

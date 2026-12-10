@@ -161,6 +161,8 @@ test("les consignes envoyées à l'IA sont du texte : pas de balisage (une flèc
   const consignes = [...html.matchAll(/const prompt = `([\s\S]*?)`;/g)].map(m => m[1]);
   assert.ok(consignes.length >= 4, 'les consignes ne se retrouvent plus : ' + consignes.length);
   consignes.forEach(c => assert.ok(!/<svg|<path|<\/?(div|span|b)\b/.test(c), 'balisage dans une consigne : ' + c.slice(0, 80)));
+  // Une journée sans pas notés disait « Pas: undefined » à l'IA.
+  assert.ok(!consignes.some(c => /\$\{day\.steps\}/.test(c)), 'les pas de la journée doivent valoir 0 quand ils manquent');
 });
 
 test('chaque script de la page se compile', () => {
