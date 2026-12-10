@@ -156,6 +156,13 @@ test('recettes à la demande (lot 11) : la liste se remplit à leur arrivée et 
   assert.ok(r.lignes > 0, 'la bibliothèque affiche les recettes');
 }));
 
+test("les consignes envoyées à l'IA sont du texte : pas de balisage (une flèche y devenait une icône SVG)", () => {
+  const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
+  const consignes = [...html.matchAll(/const prompt = `([\s\S]*?)`;/g)].map(m => m[1]);
+  assert.ok(consignes.length >= 4, 'les consignes ne se retrouvent plus : ' + consignes.length);
+  consignes.forEach(c => assert.ok(!/<svg|<path|<\/?(div|span|b)\b/.test(c), 'balisage dans une consigne : ' + c.slice(0, 80)));
+});
+
 test('chaque script de la page se compile', () => {
   const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
   const blocs = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)];

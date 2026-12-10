@@ -11522,12 +11522,12 @@ async function lancerAnalysePeriode() {
   const nf = v => (v == null ? 'inconnu' : v);
   const prompt = `Tu es un coach nutrition et préparateur physique. Analyse cette période en français, maximum 200 mots, sans markdown, en t'adressant directement à la personne (tutoiement).
 
-Période : ${labels[0]} <svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg> ${labels[labels.length - 1]} (${b.jours} jours, dont ${b.joursRemplis} renseignés).
+Période : ${labels[0]} → ${labels[labels.length - 1]} (${b.jours} jours, dont ${b.joursRemplis} renseignés).
 Calories consommées : ${b.moyConso} kcal/j en moyenne, pour un objectif de ${b.moyCible} kcal/j.
 Écart moyen : ${b.ecartMoyen > 0 ? '+' : ''}${b.ecartMoyen} kcal/j, soit ${b.ecartCumule} kcal cumulés.
 Jours à ± 10 % de l'objectif : ${b.dansLaCible} sur ${b.joursRemplis} (${b.partCible} %).
 Protéines : ${b.protParKg == null ? 'inconnu' : (Math.round(b.protParKg * 10) / 10) + ' g par kg de poids'}.
-Poids : ${nf(b.poidsDebut)} kg <svg class="icone-ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg> ${nf(b.poidsFin)} kg (tendance lissée sur 7 jours, ${b.pesees} pesées).
+Poids : ${nf(b.poidsDebut)} kg → ${nf(b.poidsFin)} kg (tendance lissée sur 7 jours, ${b.pesees} pesées).
 Variation réelle : ${b.deltaPoids == null ? 'inconnue' : (Math.round(b.deltaPoids * 10) / 10) + ' kg'} ; variation prédite par la balance énergétique : ${b.deltaPrevu == null ? 'inconnue' : (Math.round(b.deltaPrevu * 10) / 10) + ' kg'}.
 Activité : ${b.minutesParSemaine} min de sport par semaine sur ${b.joursSport} jours actifs, ${b.moyPas} pas par jour.
 Musculation : ${seancesPeriode.length} séance${seancesPeriode.length > 1 ? 's' : ''} sur la période, ${seriesPeriode} séries faites.
